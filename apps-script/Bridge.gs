@@ -12,7 +12,7 @@ function doPost(e){
   if(!bridgeEqual_(expected,envelope.signature))return bridgeResponse_({ok:false,error:'Unauthorized'});
   const p=JSON.parse(envelope.payload);
   if(!Number.isFinite(p.ts)||Math.abs(Date.now()-p.ts)>120000||!/^([a-f0-9]{36})$/.test(p.nonce)||!Array.isArray(p.args)||p.args.length>4)throw Error('Invalid request');
-  const operations={adminStatus,adminList,adminGetProduct,adminSaveProduct,adminRemoveProduct,adminUploadImage,adminSetCover,adminRemoveImage,adminCreateCategory,adminCreateBrand,adminSync};
+  const operations={adminSync,adminPreview,adminImport,adminProvision:mirrorAuth_};
   if(!Object.prototype.hasOwnProperty.call(operations,p.method))throw Error('Invalid operation');
   const cache=CacheService.getScriptCache(),lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Busy');
   try{const key='bridge:'+p.nonce;if(cache.get(key))throw Error('Duplicate request');cache.put(key,'1',150)}finally{lock.releaseLock()}

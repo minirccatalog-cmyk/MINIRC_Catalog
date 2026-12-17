@@ -1,3 +1,5 @@
+import {routeD1} from './admin-d1.js';
+import {mirror} from './mirror.js';
 import {internal} from './sync-worker.js';
 const PAGE_SIZE=12;
 const json=(data,status=200,cache=false)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':cache?'public, max-age=30, s-maxage=60':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -57,6 +59,7 @@ export async function catalog(url,env){
 }
 export default {async fetch(request,env,ctx){
  const url=new URL(request.url);
+ if(url.pathname==='/api/admin-d1/rpc'||url.pathname.startsWith('/api/internal/mirror/'))return routeD1(request,env,(path,b,e)=>mirror(path,b,e,env.MERGE_ENGINE));
  if(url.pathname.startsWith('/api/internal/')) return internal(request,env);
  if(url.pathname==='/api/catalog'&&request.method==='GET'){
   try{

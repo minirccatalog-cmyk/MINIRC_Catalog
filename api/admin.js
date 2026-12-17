@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 
-const operations = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync']);
+const operations = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync','adminPreview','adminImport']);
 const client = new OAuth2Client();
 const SESSION='__Host-minirc-admin', NONCE='__Host-minirc-nonce';
 const MAX=620000;
@@ -34,6 +34,15 @@ export async function handle(request,env=process.env,verify=async token=>{const 
  if(action==='logout')return response({authenticated:false},200,[cookie(SESSION,'',0),cookie(NONCE,'',0)]);
  if(!authorized)return response({error:'Authentication required'},401);
  if(action!=='rpc'||!operations.has(body.method)||!Array.isArray(body.args)||body.args.length>4)return response({error:'Invalid operation'},400);
- try{return await bridge(c,body.method,body.args,fetcher)}catch{return response({error:'Backend connection failed'},502)}
+ try{
+  if(['adminSync','adminPreview','adminImport'].includes(body.method))return await bridge(c,body.method,body.args,fetcher);
+  const token=createHmac('sha256',c.bridgeSecret).update('MINIRC-D1-v1').digest('hex');
+  const send=()=>fetcher('https://minirc-api.minirc-catalog.workers.dev/api/admin-d1/rpc',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({method:body.method,args:body.args}),redirect:'error',signal:AbortSignal.timeout(45000)});
+  let r=await send();
+  if(r.status===428){const setup=await bridge(c,'adminProvision',[],fetcher);if(!setup.ok)return setup;r=await send()}
+  const d=await r.json();
+  if(!r.ok||!d.ok)return response({error:d.error||'D1 unavailable'},r.status===400?400:502);
+  return response({result:d.result})
+ }catch{return response({error:'Backend connection failed'},502)}
 }
 export default {fetch: request=>handle(request)};

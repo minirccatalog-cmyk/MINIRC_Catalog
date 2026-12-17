@@ -1,6 +1,6 @@
 {
   "name": "minirc-api",
-  "main": "backend/catalog-worker.js",
+  "main": "backend/entry.js",
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -19,6 +19,7 @@
     }
   ],
   "vars": {
+    "CATALOG_AUTHORITY":"d1",
     "IMAGE_STORAGE_PROVIDER": "imagekit",
     "IMAGEKIT_URL_ENDPOINT": "https://ik.imagekit.io/minirccatalog"
   }

@@ -39,6 +39,7 @@ export async function syncCatalog(payload,env) {
  const incoming=await normalizeSnapshot(payload);
  const state=await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();
  if(!state)throw new Error('Catalog state is missing');
+ if(payload.expectedRevision!==undefined&&state.revision!==payload.expectedRevision)throw Error('D1 revision changed');
  const v=state.active_version||'live-v1';
  const names=Object.keys(specs);
  const existing=state.active_version?await env.DB.batch(names.map(n=>env.DB.prepare('SELECT '+specs[n].fields.join(',')+' FROM '+n+' WHERE version=?').bind(v))):names.map(()=>({results:[]}));
@@ -49,6 +50,7 @@ export async function syncCatalog(payload,env) {
  if(!changeCount&&state.active_version)return {ok:true,revision:state.revision,added:0,updated:0,removed:0,changedRows:0};
  if(changeCount>350)throw new Error('Change set exceeds safe atomic batch size (350); use a staged bulk import workflow');
  const stmts=[];
+ if(payload.expectedRevision!==undefined)stmts.push(env.DB.prepare("INSERT INTO catalog_write_guard(ok) SELECT CASE WHEN revision=? THEN 1 ELSE 0 END FROM catalog_state WHERE id=1").bind(payload.expectedRevision),env.DB.prepare("DELETE FROM catalog_write_guard"));
  if(!state.active_version)stmts.push(env.DB.prepare("INSERT OR IGNORE INTO catalog_versions(version,created_at,state) VALUES(?,?,'published')").bind(v,new Date().toISOString()));
  const del=(n,r)=>env.DB.prepare('DELETE FROM '+n+' WHERE version=? AND '+specs[n].key.map(f=>f+'=?').join(' AND ')).bind(v,...specs[n].key.map(f=>r[f]));
  const up=(n,r)=>{const s=specs[n],f=s.fields;return env.DB.prepare('INSERT INTO '+n+' (version,'+f.join(',')+') VALUES('+['version',...f].map(()=>'?').join(',')+') ON CONFLICT(version,'+s.key.join(',')+') DO UPDATE SET '+f.filter(x=>!s.key.includes(x)).map(x=>x+'=excluded.'+x).join(',')).bind(v,...f.map(x=>r[x]??null))};
@@ -80,7 +82,7 @@ export async function uploadImage(payload,env,fetcher=fetch){
 }
 export async function internal(request,env){
  if(!await authorized(request,env))return res({error:'Unauthorized'},401);
- const path=new URL(request.url).pathname;
+ const path=new URL(request.url).pathname; if(env.CATALOG_AUTHORITY==='d1'&&path==='/api/internal/sync')return res({error:'Legacy import disabled'},409);
  if(request.method==='GET'&&path==='/api/internal/status'){const state=await env.DB.prepare('SELECT revision,active_version FROM catalog_state WHERE id=1').first();return res({ok:true,revision:state?.revision||0,imagekitConfigured:!!env.IMAGEKIT_PRIVATE_KEY})}
  if(request.method!=='POST')return res({error:'Method not allowed'},405);
  const max=path==='/api/internal/image'?600000:4000000;
