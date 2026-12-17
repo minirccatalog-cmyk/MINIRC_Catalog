@@ -16,6 +16,11 @@ async function prepare(p){
 async function coords(p,a,b){const first=p.locator('#queue img').nth(a),target=p.locator('#queue img').nth(b);await first.scrollIntoViewIfNeeded();await target.scrollIntoViewIfNeeded();const r=await first.boundingBox(),t=await target.boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2,tx:t.x+t.width/2,ty:t.y+t.height/2}}
 try{
  const p=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await prepare(p);
+ const extra=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=100;c.height=100;return c.toDataURL('image/png').split(',')[1]});
+ await p.locator('#files').setInputFiles({name:'extra.png',mimeType:'image/png',buffer:Buffer.from(extra,'base64')});
+ await p.waitForFunction(()=>document.querySelectorAll('#queue img').length===4&&!document.getElementById('files').disabled);
+ assert.deepEqual(await names(p),['image-1.png','image-2.png','image-3.png','extra.png']);
+ await p.locator('.queue-remove').last().click();assert.deepEqual(await names(p),['image-1.png','image-2.png','image-3.png']);
  const a=await coords(p,0,1);await p.mouse.move(a.x,a.y);await p.mouse.down();await p.waitForTimeout(150);await p.mouse.move(a.tx,a.ty,{steps:8});await p.waitForTimeout(80);await p.mouse.up();await p.waitForTimeout(150);
  assert.deepEqual(await names(p),['image-2.png','image-1.png','image-3.png']);
  await p.reload();await p.waitForFunction(()=>document.getElementById('draftStatus').textContent.includes('กู้คืน'));
