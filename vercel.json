@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/admin",
+      "destination": "https://script.google.com/macros/s/AKfycbzIaj_mUWyoBcgDOfhciXfDckLVxeHfF5xR-Mf0PcKEa7MUsNZQsOWSyeV1a3ImE7fzGg/exec",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/catalog",
+      "destination": "https://minirc-api.minirc-catalog.workers.dev/api/catalog"
+    }
+  ]
+}

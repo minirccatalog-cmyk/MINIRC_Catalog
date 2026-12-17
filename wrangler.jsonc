@@ -1,0 +1,26 @@
+{
+  "name": "minirc-api",
+  "main": "backend/catalog-worker.js",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  "account_id": "a1cc4c36037f406767faf691c2334848",
+  "compatibility_date": "2026-12-17",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "minirc-db",
+      "database_id": "0078f94c-659c-4cd9-af60-88b9312d4c91"
+    }
+  ],
+  "vars": {
+    "IMAGE_STORAGE_PROVIDER": "imagekit",
+    "IMAGEKIT_URL_ENDPOINT": "https://ik.imagekit.io/minirccatalog"
+  }
+  // Frontend assets and Worker entry point will be added after implementation. Private API key is a Worker secret, NOT a var.
+}

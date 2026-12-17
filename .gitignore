@@ -1,0 +1,35 @@
+# Local private information - never commit
+/G-mail.txt
+*.env
+.env.*
+!.env.example
+.dev.vars*
+!.dev.vars.example
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
+node_modules/
+dist/
+.wrangler/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# ImageKit credentials: local-only
+/docs/IMAGEKIT_PrivateAPI.txt
+*PrivateAPI*.txt
+*PrivateKey*.txt
+
+# Browser test artifacts
+/test-results/
+/playwright-report/
+
+# Apps Script local binding and auth
+.clasp.json
+.clasprc.json
+
+# Private Apps Script bindings (local clasp upload only)
+/apps-script/LocalConfig.gs
