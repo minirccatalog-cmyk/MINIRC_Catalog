@@ -33,3 +33,6 @@ Thumbs.db
 
 # Private Apps Script bindings (local clasp upload only)
 /apps-script/LocalConfig.gs
+
+# Vercel local project metadata
+.vercel/

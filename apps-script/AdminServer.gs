@@ -1,8 +1,7 @@
 
 const PROPS=()=>PropertiesService.getScriptProperties();
-function assertOwner_(){const email=Session.getActiveUser().getEmail();if(email!==OWNER_EMAIL)throw new Error('บัญชีนี้ไม่มีสิทธิ์ใช้งาน');}
+function assertOwner_(){if(bridgeAuthorized_)return;const email=Session.getActiveUser().getEmail();if(email!==OWNER_EMAIL)throw new Error('บัญชีนี้ไม่มีสิทธิ์ใช้งาน');}
 function ss_(){return SpreadsheetApp.openById(MINI_RC_SHEET_ID)}
-function doGet(){assertOwner_();return HtmlService.createHtmlOutputFromFile('Admin').setTitle('MINI RC | จัดการสินค้า').addMetaTag('viewport','width=device-width, initial-scale=1')}
 function readTable_(name){const sh=ss_().getSheetByName(name), headers=MINI_RC_HEADERS[name];if(!sh||!headers)throw new Error('ไม่พบแท็บ '+name);const n=sh.getLastRow();if(n>20001)throw new Error('จำนวนแถวเกินขีดจำกัด '+name);const actual=sh.getRange(1,1,1,headers.length).getDisplayValues()[0];if(actual.some((x,i)=>x!==headers[i]))throw new Error('หัวคอลัมน์เปลี่ยน: '+name);if(n<2)return [];return sh.getRange(2,1,n-1,headers.length).getValues().map((cells,i)=>({row:i+2,cells:cells.map(v=>v instanceof Date?v.toISOString():v)})).filter(x=>x.cells.some(v=>v!==''&&v!==null)).map(x=>({row:x.row,data:Object.fromEntries(headers.map((h,i)=>[h,x.cells[i]]))}));}
 function values_(name){return readTable_(name).map(x=>x.data)}
 function markDirty_(){PROPS().setProperty('DIRTY','1')}

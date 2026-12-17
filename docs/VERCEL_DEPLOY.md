@@ -1,11 +1,25 @@
-# Deploy MINI RC on Vercel
+# Vercel deployment: Catalog + Admin
 
-Import this repository in the dedicated MINI RC Vercel account. Select Vite framework, repository root, build command npm run build, output directory dist. No secret environment variables are needed for the public catalog. The included vercel.json proxies only the public catalog API to Cloudflare Workers. Internal write endpoints are not proxied.
+One Vercel project, same repository:
+- / — public React catalog
+- /admin — standalone Admin frontend, rendered on Vercel (no Apps Script UI)
+- /api/catalog — public read-only Cloudflare proxy
+- /api/admin — server-side Google Identity Services login, signed session cookie and signed headless Apps Script RPC bridge
 
-The /admin route redirects to the deployed Google Apps Script owner-only web app. Its source is in apps-script/. It must execute on Apps Script, not as a static Vercel HTML file; the Google account authentication and server-side script calls are required. Do not copy Admin.html into public/ or expose the Sync token.
+Vercel build: Vite, root ./, npm run build, dist. Google Cloud OAuth client: Web application, authorized JavaScript origin is the exact production origin (no path). Login uses Google ID token verified by google-auth-library on the Vercel server; no OAuth client secret or Sheets scope is needed for this sign-in. Set the authorized owner's verified email explicitly.
 
-Cloudflare D1 and ImageKit remain the existing backend. Google Sheets Sync requires the remaining Script Properties setup and trigger installation; it is not completed merely by deploying Vercel.
+Required Vercel production environment variables:
+- MINIRC_ADMIN_ORIGIN=https://minirc-catalog.vercel.app
+- MINIRC_ADMIN_EMAIL: dedicated owner email (not committed)
+- MINIRC_GOOGLE_CLIENT_ID: public OAuth web client ID
+- MINIRC_GAS_URL: deployed headless Apps Script /exec URL, not the legacy Admin webapp
+- MINIRC_SESSION_SECRET: 64-char random hex; separate from bridge token
+- MINIRC_BRIDGE_TOKEN: 64-char random hex shared ONLY with Apps Script ADMIN_BRIDGE_TOKEN
 
-Production catalogue is empty until actual products are entered and synced. Vercel deployment is handled by the repository owner.
+In Apps Script Project Settings, retain API_BASE and SYNC_TOKEN, add ADMIN_BRIDGE_TOKEN with same value as MINIRC_BRIDGE_TOKEN. All secrets are server-side; never use a VITE_ prefix. Keep existing Auto Sync triggers. Headless bridge deployment runs as deployer and has anonymous network reachability solely to allow server-to-server requests; each request is HMAC authenticated, timestamp- and nonce-checked, and restricted to operation allowlist. Anonymous GET is informational, unsigned POST is rejected. No admin UI served from this deployment.
 
-For Apps Script source updates on a new machine, copy docs/LocalConfig.gs.example to apps-script/LocalConfig.gs and fill the private bindings before clasp push. This file is Git-ignored. Existing deployed Apps Script is unchanged.
+On the dedicated PC the two new secrets are stored Windows DPAPI-encrypted outside Git. Do not print them; use clipboard only while transferring to the relevant secret fields, then clear it. Existing owner-only @1 Admin deployment may be kept temporarily during migration and retired after deployed Vercel Google login and actual sync/image test.
+
+Apps Script source changes on a new machine require creating apps-script/LocalConfig.gs from docs/LocalConfig.gs.example before clasp push. The local bindings are Git-ignored. No change to existing installed triggers required.
+
+If Vercel settings are incomplete the Admin API returns 503 and no protected operations can run. Production authentication still needs a real OAuth client and a Vercel deploy with these variables.

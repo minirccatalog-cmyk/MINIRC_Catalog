@@ -1,20 +1,13 @@
 # MINI RC Catalog
 
-Bilingual RC product catalog. Thai by default, browser locale detection and persisted language selection. No cart, checkout, user account or payment processing.
+Bilingual RC product catalog, Thai default, browser locale detection and persisted language selection. No cart, checkout or payment processing. Both the Catalog and Admin frontends are built from this repository and deployed on one Vercel project.
 
 ## Architecture
-Google Sheets is the sole source of truth. Apps Script publishes validated versions to Cloudflare Worker API and D1, a read-only projection for public catalog queries. ImageKit stores and serves optimized product images (ID minirccatalog). The private Admin UI writes through to Sheets and uploads images via authenticated API. Cloudflare Static Assets serves the frontend.
+Google Sheets is the authoritative source. The Vercel Admin uses Google sign-in and server-side owner validation. Vercel's protected API signs requests to a headless Google Apps Script endpoint which performs admin CRUD on Sheets and invokes the Cloudflare Worker Sync API. The Worker projects validated catalog records into D1, and ImageKit stores optimized WebP images. Vercel proxies only the public catalog API to Cloudflare. No secrets are exposed to the browser.
 
-## Current phase
-Phase 3 Admin and Sheet Sync are implemented and locally tested. The dedicated Google Sheet now has Products, Categories, Brands, Specifications, Product_Images, Settings and Sync_Log; initial categories are present and no demonstration products have been written. The Apps Script project is bound to the sheet and deployed owner-only. Worker and assets deployed to https://minirc-api.minirc-catalog.workers.dev; HTTPS verified: public catalog HTTP 200, internal unauthenticated request HTTP 401, authenticated status OK. Worker secrets are set. Live Sync, trigger authorisation and provider upload are pending. Demo products appear only in Vite development mode.
+## Current migration
+Cloudflare API and real Sheets Sync are live; first revision includes 13 initial categories. Admin UI has been migrated from Apps Script to Vercel as a standalone multipage build. Headless Apps Script deployment rejects unsigned calls. The new Vercel Admin requires Google OAuth client ID, protected Vercel environment variables and shared bridge secret in Script Properties before live login can be verified. The legacy owner-only Apps Script deployment is kept temporarily until the new Admin is verified. No demonstration products are published.
 
-Run `npm install`, then `npm run dev -- --port 5178 --strictPort` and open http://127.0.0.1:5178/. `npm run build`, `node tests/catalog-api.mjs` and `node tests/catalog-smoke.mjs` (dev server running, Chrome installed) verify the phase. See docs/PERFORMANCE.md for the high-refresh goal and limitations.
+Run npm install, then npm run dev -- --port 5178 --strictPort. Catalog: http://127.0.0.1:5178/. Admin mock: http://127.0.0.1:5178/admin/. Local mock data is separate from production. Run npm run build and node tests/vercel-admin-api.mjs, node tests/gas-bridge.mjs, node tests/catalog-api.mjs, node tests/sync-api.mjs; browser smoke tests require dev server and Chrome.
 
-- docs/ARCHITECTURE.md: data, sync and quota plan
-- docs/SHEET_SCHEMA.md: proposed tab structure
-- backend/schema.sql: initial D1 projection migration
-- prototype/: visual design comparison
-
-## Account isolation
-Repository origin: https://github.com/minirccatalog-cmyk/MINIRC_Catalog.git
-Use only dedicated MINI RC Cloudflare account and Google account. Do not change global Git identity or existing Cloudflare CLI login. Never commit credentials, local G-mail.txt, API tokens or real secrets. Verify repository visibility before first push.
+Deployment: docs/VERCEL_DEPLOY.md. Performance target and limitations: docs/PERFORMANCE.md. Account isolation: use only dedicated MINI RC Cloudflare and Google accounts. Keep local credentials and bindings out of Git.

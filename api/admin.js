@@ -1,0 +1,39 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { OAuth2Client } from 'google-auth-library';
+
+const operations = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync']);
+const client = new OAuth2Client();
+const SESSION='__Host-minirc-admin', NONCE='__Host-minirc-nonce';
+const MAX=620000;
+const eq=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
+const mac=(s,v)=>createHmac('sha256',s).update(v).digest('base64url');
+function seal(value,secret){const v=Buffer.from(JSON.stringify(value)).toString('base64url');return v+'.'+mac(secret,v)}
+function open(value,secret,type){try{const [v,s,...extra]=String(value||'').split('.');if(extra.length||!eq(s,mac(secret,v)))return null;const p=JSON.parse(Buffer.from(v,'base64url').toString());return p.type===type&&p.exp>Date.now()?p:null}catch{return null}}
+function cookies(req){return Object.fromEntries((req.headers.get('cookie')||'').split(';').map(v=>v.trim().split(/=(.*)/s).slice(0,2)).filter(v=>v.length===2))}
+function cookie(name,value,age){return name+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age}
+function response(data,status=200,set=[]){const h=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});for(const v of set)h.append('Set-Cookie',v);return new Response(JSON.stringify(data),{status,headers:h})}
+function settings(env){const config={clientId:env.MINIRC_GOOGLE_CLIENT_ID,owner:env.MINIRC_ADMIN_EMAIL?.trim().toLowerCase(),origin:env.MINIRC_ADMIN_ORIGIN,sessionSecret:env.MINIRC_SESSION_SECRET,bridgeSecret:env.MINIRC_BRIDGE_TOKEN,gasUrl:env.MINIRC_GAS_URL};if(!config.clientId||!config.owner||!/^https:\/\/[^/]+$/.test(config.origin||'')||!config.sessionSecret||config.sessionSecret.length<43||!config.bridgeSecret||config.bridgeSecret.length<43||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(config.gasUrl||''))return null;return config}
+async function bridge(c,method,args,fetcher){const payload=JSON.stringify({method,args,ts:Date.now(),nonce:randomBytes(18).toString('hex')});const signature=mac(c.bridgeSecret,payload);const r=await fetcher(c.gasUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({payload,signature}),redirect:'follow',signal:AbortSignal.timeout(45000)});if(!r.ok)throw Error('Backend unavailable');const d=await r.json();if(!d.ok)return response({error:String(d.error||'Operation failed').slice(0,250)},400);return response({result:d.result})}
+export async function handle(request,env=process.env,verify=async token=>{const ticket=await client.verifyIdToken({idToken:token,audience:env.MINIRC_GOOGLE_CLIENT_ID});return ticket.getPayload()},fetcher=fetch){
+ const c=settings(env);if(!c)return response({error:'Admin configuration incomplete'},503);
+ const action=new URL(request.url).searchParams.get('action')||'session', jar=cookies(request),session=open(jar[SESSION],c.sessionSecret,'session');
+ const authorized=!!session&&session.email===c.owner;
+ if(request.method==='GET'&&action==='session'){
+   const nonce=randomBytes(24).toString('base64url');
+   return response({authenticated:authorized,clientId:c.clientId,nonce},200,[cookie(NONCE,seal({type:'nonce',nonce,exp:Date.now()+5*60*1000},c.sessionSecret),300)]);
+ }
+ if(request.method!=='POST')return response({error:'Method not allowed'},405);
+ if(request.headers.get('origin')!==c.origin||!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))return response({error:'Invalid origin'},403);
+ if(Number(request.headers.get('content-length')||0)>MAX)return response({error:'Request too large'},413);
+ let body;try{const raw=await request.text();if(raw.length>MAX)return response({error:'Request too large'},413);body=JSON.parse(raw)}catch{return response({error:'Invalid JSON'},400)}
+ if(!body||typeof body!=='object'||Array.isArray(body))return response({error:'Invalid JSON'},400);
+ if(action==='login'){
+   const challenge=open(jar[NONCE],c.sessionSecret,'nonce');if(!challenge||typeof body.credential!=='string'||body.credential.length>12000)return response({error:'Login expired'},401);
+   try{const p=await verify(body.credential);if(!p||p.email_verified!==true||String(p.email).toLowerCase()!==c.owner||!p.sub||!eq(p.nonce,challenge.nonce))return response({error:'Account not authorized'},403,[cookie(NONCE,'',0)]);const value=seal({type:'session',email:c.owner,sub:p.sub,exp:Date.now()+8*3600*1000},c.sessionSecret);return response({authenticated:true},200,[cookie(SESSION,value,28800),cookie(NONCE,'',0)])}catch{return response({error:'Google login failed'},401,[cookie(NONCE,'',0)])}
+ }
+ if(action==='logout')return response({authenticated:false},200,[cookie(SESSION,'',0),cookie(NONCE,'',0)]);
+ if(!authorized)return response({error:'Authentication required'},401);
+ if(action!=='rpc'||!operations.has(body.method)||!Array.isArray(body.args)||body.args.length>4)return response({error:'Invalid operation'},400);
+ try{return await bridge(c,body.method,body.args,fetcher)}catch{return response({error:'Backend connection failed'},502)}
+}
+export default {fetch: request=>handle(request)};
