@@ -13,11 +13,11 @@ try{
  assert.equal(await page.locator('html').getAttribute('data-theme'),'industrial');
  const asset=await page.request.get('http://127.0.0.1:5178/demo/rc-packshots.webp');assert.equal(asset.status(),200);
  await page.screenshot({path:'test-results/desktop-industrial.png',fullPage:true});
- await page.getByRole('button',{name:'เปลี่ยนธีม'}).click();
+ await page.locator('.utility-menu summary').click(); await page.getByRole('button',{name:'เปลี่ยนธีม'}).click(); await page.keyboard.press('Escape');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'performance');
  await page.screenshot({path:'test-results/desktop-performance.png',fullPage:true});
  await page.reload();assert.equal(await page.locator('html').getAttribute('data-theme'),'performance');
- await page.getByRole('button',{name:'ภาษา'}).click();
+ await page.locator('.utility-menu summary').click(); await page.getByRole('button',{name:'ภาษา'}).click(); await page.keyboard.press('Escape');
  assert.equal(await page.locator('html').getAttribute('lang'),'en');
  await page.getByRole('textbox',{name:'Search products, models or SKU…'}).fill('980KV');
  assert.equal(await page.locator('.card').count(),1);
