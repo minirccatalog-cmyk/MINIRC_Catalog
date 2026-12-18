@@ -26,8 +26,36 @@ async function products(env,items){
   return {...item,sku:product.sku,name:product.name_th,nameEn:product.name_en,price:product.price_minor,availability:product.availability,publication:product.status,packed:0};
  }));
 }
+async function orderDashboard(env,data){
+ const where=[],args=[];
+ const search=String(data.search||'').trim().replace(/^#/,'').slice(0,120).toLowerCase();
+ if(search){
+  where.push(`(instr(lower(o.id),?)>0 OR instr(lower(coalesce(o.tracking,'')),?)>0 OR EXISTS (
+   SELECT 1 FROM json_each(o.items_json) AS item
+   WHERE instr(lower(json_extract(item.value,'$.sku')),?)>0
+      OR instr(lower(json_extract(item.value,'$.name')),?)>0
+      OR instr(lower(json_extract(item.value,'$.nameEn')),?)>0
+  ))`);
+  args.push(search,search,search,search,search);
+ }
+ if(['preparing','packed','shipped','cancelled'].includes(data.status)){where.push('o.status=?');args.push(data.status)}
+ if(data.paid==='1'||data.paid==='0'){where.push('o.paid=?');args.push(Number(data.paid))}
+ const clause=where.length?' WHERE '+where.join(' AND '):'';
+ const sorts={recent:'o.updated_at DESC',old:'o.created_at ASC',new:'o.created_at DESC',
+  high:'total DESC',low:'total ASC'};
+ const sort=Object.hasOwn(sorts,data.sort)?sorts[data.sort]:sorts.recent;
+ const totalSql="coalesce((SELECT sum(json_extract(value,'$.price')*json_extract(value,'$.quantity')) FROM json_each(o.items_json)),0)+coalesce((SELECT sum(json_extract(value,'$.amount')) FROM json_each(o.charges_json)),0)";
+ const count=await query(env,'SELECT count(*) AS n FROM orders o'+clause,...args).first();
+ const pages=Math.max(1,Math.ceil(count.n/25));
+ const page=Math.min(pages,Math.max(1,Math.trunc(Number(data.page))||1));
+ const [orders,counts]=await Promise.all([
+  list(env,'SELECT o.*, '+totalSql+' AS total FROM orders o'+clause+' ORDER BY '+sort+',o.id LIMIT 25 OFFSET ?',...args,(page-1)*25),
+  list(env,'SELECT status,count(*) AS n FROM orders GROUP BY status')
+ ]);
+ return {orders:orders.map(order=>({...view(order),createdAt:order.created_at})),counts:Object.fromEntries(counts.map(row=>[row.status,row.n])),page,pages,total:count.n};
+}
 export async function orderRpc(method,[data],env){
- if(method==='adminOrderList')return (await list(env,'SELECT * FROM orders ORDER BY updated_at DESC LIMIT 100')).map(view);
+ if(method==='adminOrderList')return orderDashboard(env,data||{});
  if(method==='adminOrderPreview')return products(env,data.items);
  requireValue(typeof data?.id==='string'&&idPattern.test(data.id),'Invalid order ID');
  const order=await row(env,data.id);

@@ -32,6 +32,14 @@ order=await rpc('Save',{...order,status:'packed',paid:true,charges:[{label:'ค�
 assert.equal(order.total,95000);
 order=await rpc('Save',{...order,status:'shipped',tracking:'EA123456789TH'});
 assert.equal((await lookup(token)).tracking,'EA123456789TH');
+const dashboard=await rpc('List',{search:'ea123456789th',status:'shipped',paid:'1',sort:'high',page:99});
+assert.equal(dashboard.total,1);
+assert.equal(dashboard.page,1);
+assert.equal(dashboard.orders[0].total,95000);
+assert.equal(dashboard.counts.shipped,1);
+assert.equal((await rpc('List',{search:'sku',status:'packed'})).total,0);
+assert.equal((await rpc('List',{search:'สินค้า',sort:'low'})).total,1);
+
 assert.equal((await orderArchive('orders-export',{},env)).orders.length,1);
 sqlite.prepare('UPDATE orders SET shipped_at=?').run(Date.now()-15*86400000);
 await orderArchive('orders-ack',{orders:[{id,version:order.version-1}]},env);

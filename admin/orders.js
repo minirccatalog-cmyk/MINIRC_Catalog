@@ -29,12 +29,80 @@ async function run(action){
  try{await action()}catch(error){notice.textContent=error.message}
  finally{busy=false}
 }
+const dashboard={search:'',status:'',paid:'',sort:'recent',page:1};
+const dateFormat=new Intl.DateTimeFormat('th-TH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'});
+function selectField(label,options,value,change){
+ const input=node('select');
+ input.setAttribute('aria-label',label);
+ for(const [key,text] of options)input.add(new Option(text,key));
+ input.value=value;
+ input.onchange=()=>change(input.value);
+ return input;
+}
 async function showList(){
  order=null;requestDraft=null;
- const orders=await rpc('adminOrderList');
- body.replaceChildren(node('h3','รายการออเดอร์'),button('ประวัติใน Google Sheets',async()=>{const {url}=await rpc('adminOrderHistory');if(!url)throw Error('ยังไม่มีประวัติใน Google Sheets');const link=node('a','เปิด Google Sheets');link.href=url;link.target='_blank';link.rel='noopener';notice.replaceChildren(link)}));
- if(!orders.length)body.append(node('p','ยังไม่มีออเดอร์'));
- for(const entry of orders)body.append(button('#'+entry.id.slice(0,8)+' · '+statusNames[entry.status]+' · '+money(entry.total),()=>{order=entry;render()}));
+ const controls=node('div');controls.className='order-filters';
+ const search=field('search',dashboard.search,'ค้นหาคำสั่งซื้อ',()=>{});
+ search.placeholder='ค้นหาเลขออเดอร์ เลขพัสดุ ชื่อสินค้า หรือ SKU';
+ const tabs=node('div');tabs.className='order-summary';
+ const results=node('div');results.className='order-results';
+ const footer=node('div');footer.className='order-pagination';
+ const headings=['ออเดอร์ / สินค้า','สถานะ','ชำระเงิน','ยอดรวม','อัปเดตล่าสุด'];
+ let revision=0,timer;
+ const filter=(key,value)=>{dashboard[key]=value;dashboard.page=1;void load()};
+ search.oninput=()=>{
+  dashboard.search=search.value;dashboard.page=1;revision++;
+  clearTimeout(timer);timer=setTimeout(load,250);
+ };
+ controls.append(search,selectField('สถานะชำระเงิน',[['','การชำระเงินทั้งหมด'],['1','ชำระแล้ว'],['0','ยังไม่ชำระ']],dashboard.paid,value=>filter('paid',value)),
+ selectField('เรียงคำสั่งซื้อ',[['recent','อัปเดตล่าสุด'],['new','ออเดอร์ใหม่สุด'],['old','ออเดอร์เก่าสุด'],['high','ยอดสูงสุด'],['low','ยอดต่ำสุด']],dashboard.sort,value=>filter('sort',value)));
+ const history=button('ประวัติใน Google Sheets',async()=>{
+  const {url}=await rpc('adminOrderHistory');
+  if(!url)throw Error('ยังไม่มีประวัติใน Google Sheets');
+  const link=node('a','เปิด Google Sheets');link.href=url;link.target='_blank';link.rel='noopener';notice.replaceChildren(link);
+ });
+ body.replaceChildren(tabs,controls,results,footer,history);
+ async function load(){
+  const request=++revision;
+  results.setAttribute('aria-busy','true');
+  try{
+   const data=await rpc('adminOrderList',{...dashboard});
+   if(request!==revision||!results.isConnected)return;
+   dashboard.page=data.page;
+   const states=[['','ทั้งหมด'],...Object.entries(statusNames)];
+   const total=Object.values(data.counts).reduce((sum,count)=>sum+count,0);
+   tabs.replaceChildren(...states.map(([key,label])=>{
+    const tab=node('button',label+' '+(key?data.counts[key]||0:total));
+    tab.type='button';tab.setAttribute('aria-pressed',String(dashboard.status===key));
+    tab.onclick=()=>filter('status',key);
+    return tab;
+   }));
+   const table=node('table'),head=node('thead'),headRow=node('tr'),rows=node('tbody');
+   for(const heading of headings){const cell=node('th',heading);cell.scope='col';headRow.append(cell)}
+   head.append(headRow);table.append(head,rows);
+   for(const entry of data.orders){
+    const row=node('tr'),first=node('td');
+    const link=button('#'+entry.id.slice(0,8).toUpperCase(),async()=>{
+     order=await rpc('adminOrderGet',{id:entry.id});render();
+    });
+    const items=entry.items.slice(0,2).map(item=>item.name).join(' · ');
+    first.append(link,node('small',items+(entry.items.length>2?' และอีก '+(entry.items.length-2)+' รายการ':'')));
+    if(entry.tracking)first.append(node('small',entry.tracking));
+    const status=node('td',statusNames[entry.status]);status.dataset.status=entry.status;
+    row.append(first,status,node('td',entry.paid?'ชำระแล้ว':'ยังไม่ชำระ'),node('td',money(entry.total)),node('td',dateFormat.format(entry.updatedAt)));
+    [...row.cells].forEach((cell,index)=>cell.dataset.label=headings[index]);
+    rows.append(row);
+   }
+   results.replaceChildren(data.orders.length?table:node('p','ไม่พบคำสั่งซื้อ'));
+   const previous=node('button','ก่อนหน้า'),next=node('button','ถัดไป');
+   previous.disabled=data.page<=1;next.disabled=data.page>=data.pages;
+   previous.onclick=()=>{dashboard.page--;void load()};next.onclick=()=>{dashboard.page++;void load()};
+   footer.replaceChildren(previous,node('span',data.total+' ออเดอร์ · หน้า '+data.page+'/'+data.pages),next);
+  }catch(error){
+   if(request===revision&&results.isConnected){results.replaceChildren(node('p',error.message));footer.replaceChildren()}
+  }finally{if(request===revision)results.removeAttribute('aria-busy')}
+ }
+ await load();
 }
 const statusNames={preparing:'รอจัดเตรียม',packed:'จัดเตรียมเรียบร้อย',shipped:'จัดส่งแล้ว',cancelled:'ยกเลิก'};
 function render(){

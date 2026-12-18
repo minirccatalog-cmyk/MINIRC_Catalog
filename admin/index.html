@@ -1258,9 +1258,24 @@ async function boot(){
 $('logoutBtn').onclick=async()=>{try{await sessionRequest('logout',{});location.reload()}catch(e){toast(e.message,true)}};
 boot();
 </script>
-<dialog id="orderDesk" style="width:min(780px,95vw);max-height:90dvh;color:#eee;background:#24292c;border:1px solid #50575c;border-radius:14px;padding:20px">
+<dialog id="orderDesk" style="width:min(1100px,95vw);max-height:90dvh;color:#eee;background:#24292c;border:1px solid #50575c;border-radius:14px;padding:20px">
 <button type="button" id="closeOrderDesk">ปิด</button><h2>คำสั่งซื้อ</h2>
 <p id="orderDeskNotice" role="status"></p><div id="orderDeskBody"></div></dialog>
-<style>.order-desk-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid #555}.order-desk-row strong{flex-basis:100%}.order-desk-row input{max-width:140px}#orderDesk video{display:block;width:min(100%,350px)}#orderDesk button{margin:3px}</style>
+<style>
+.order-filters,.order-summary,.order-pagination{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:12px}
+.order-filters input{flex:1;min-width:min(100%,260px)}
+.order-summary button[aria-pressed=true]{background:#ffa246;color:#17191b}
+.order-results{overflow:auto}.order-results table{width:100%;border-collapse:collapse;text-align:left}
+.order-results th,.order-results td{padding:11px 8px;border-bottom:1px solid #555}
+.order-results small{display:block;margin-top:4px;color:#cfd3d6}
+.order-results td[data-status=shipped]{color:#9bd7ff}.order-results td[data-status=packed]{color:#a5e8b2}
+.order-pagination{justify-content:space-between}
+@media(max-width:650px){
+ .order-results table,.order-results tbody{display:block}.order-results thead{position:absolute;clip-path:inset(50%)}
+ .order-results tr{display:grid;grid-template-columns:1fr 1fr;border:1px solid #555;border-radius:10px;margin-bottom:10px}
+ .order-results td{display:block;border:0;padding:6px 10px}.order-results td:first-child{grid-column:1/-1}
+ .order-results td:not(:first-child)::before{content:attr(data-label);display:block;font-size:11px;color:#cfd3d6}
+}
+.order-desk-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid #555}.order-desk-row strong{flex-basis:100%}.order-desk-row input{max-width:140px}#orderDesk video{display:block;width:min(100%,350px)}#orderDesk button{margin:3px}</style>
 <script type="module" src="./orders.js"></script></body>
 </html>
