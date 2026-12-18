@@ -8,7 +8,7 @@ try{
  await page.goto(url);await page.getByText('โหมดสาธิต',{exact:true}).waitFor();
 
  // Verify catalog navigation and the order desk entry point
- assert.equal(await page.locator('.nav-item[data-view]').count(),4);
+ assert.equal(await page.locator('.nav-item[data-view]').count(),5);
  assert.equal(await page.locator('#openOrderDesk').count(),1);
 
  // Create product with inline brand creation, specs, and image queued before initial save

@@ -1,4 +1,4 @@
-const dialog=document.getElementById('orderDesk');
+const viewOrders=document.getElementById('viewOrders');
 const body=document.getElementById('orderDeskBody');
 const notice=document.getElementById('orderDeskNotice');
 let order,requestDraft,products=[],busy=false;
@@ -61,7 +61,10 @@ async function showList(){
   if(!url)throw Error('ยังไม่มีประวัติใน Google Sheets');
   const link=node('a','เปิด Google Sheets');link.href=url;link.target='_blank';link.rel='noopener';notice.replaceChildren(link);
  });
- body.replaceChildren(tabs,controls,results,footer,history);
+ body.replaceChildren(tabs,controls,results,footer,button('ซิงก์ออเดอร์ลง Sheets',async()=>{
+  const {count}=await rpc('adminOrderSync');
+  notice.textContent=count?'ซิงก์ออเดอร์ '+count+' รายการแล้ว':'ไม่มีออเดอร์ใหม่ให้ซิงก์';
+ }),history);
  async function load(){
   const request=++revision;
   results.setAttribute('aria-busy','true');
@@ -169,7 +172,9 @@ async function scan(input){
  try{
   const result=new Promise((resolve,reject)=>{
    close=()=>resolve(null);
-   dialog.addEventListener('close',close,{once:true});
+   const observer=new MutationObserver(()=>{if(viewOrders.classList.contains('hidden'))resolve(null)});
+   observer.observe(viewOrders,{attributes:true,attributeFilter:['class']});
+   close=()=>observer.disconnect();
    timer=setTimeout(()=>reject(Error('ยังไม่พบเลขพัสดุ กรุณาลองใหม่')),20000);
    reader.decodeFromConstraints({video:{facingMode:{ideal:'environment'}}},video,(result,error,scanner)=>{
     controls=scanner;
@@ -181,13 +186,13 @@ async function scan(input){
   if(text){input.value=text;input.focus()}
  }finally{
   clearTimeout(timer);
-  dialog.removeEventListener('close',close);
+  close?.();
   controls?.stop();
   video.remove();
  }
 }
 async function open(){
- if(!dialog.open)dialog.showModal();
+
  if(!location.hash.startsWith('#order='))return showList();
  requestDraft=JSON.parse(decodeURIComponent(location.hash.slice(7)));
  products=await rpc('adminOrderPreview',requestDraft);
@@ -202,15 +207,15 @@ async function open(){
   render();notice.textContent='รับออเดอร์แล้ว';
  }));
 }
-document.getElementById('openOrderDesk').onclick=()=>run(open);
-document.getElementById('closeOrderDesk').onclick=()=>dialog.close();
+const ordersTab=document.getElementById('openOrderDesk');
+ordersTab.addEventListener('click',()=>void run(open));
 const gate=document.getElementById('loginGate');
 if(location.hash.startsWith('#order=')){
  const observer=new MutationObserver(openWhenSignedIn);
  function openWhenSignedIn(){
   if(gate.style.display!=='none')return;
   observer.disconnect();
-  void run(open);
+  ordersTab.click();
  }
  observer.observe(gate,{attributes:true,attributeFilter:['style']});
  openWhenSignedIn();

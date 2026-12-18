@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 
-const operations = new Set(["adminOrderHistory","adminOrderList","adminOrderPreview","adminOrderAccept","adminOrderGet","adminOrderShare","adminOrderRevoke","adminOrderSave"].concat(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync','adminPreview','adminImport']));
+const operations = new Set(["adminOrderHistory","adminOrderSync","adminOrderList","adminOrderPreview","adminOrderAccept","adminOrderGet","adminOrderShare","adminOrderRevoke","adminOrderSave"].concat(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync','adminPreview','adminImport']));
 const client = new OAuth2Client();
 const SESSION='__Host-minirc-admin', NONCE='__Host-minirc-nonce';
 const MAX=620000;
@@ -35,7 +35,7 @@ export async function handle(request,env=process.env,verify=async token=>{const 
  if(!authorized)return response({error:'Authentication required'},401);
  if(action!=='rpc'||!operations.has(body.method)||!Array.isArray(body.args)||body.args.length>4)return response({error:'Invalid operation'},400);
  try{
-  if(['adminSync','adminPreview','adminImport','adminOrderHistory'].includes(body.method))return await bridge(c,body.method,body.args,fetcher);
+  if(['adminSync','adminPreview','adminImport','adminOrderHistory','adminOrderSync'].includes(body.method))return await bridge(c,body.method,body.args,fetcher);
   const token=createHmac('sha256',c.bridgeSecret).update('MINIRC-D1-v1').digest('hex');
   const send=()=>fetcher('https://minirc-api.minirc-catalog.workers.dev/api/admin-d1/rpc',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({method:body.method,args:body.args}),redirect:'error',signal:AbortSignal.timeout(45000)});
   let r=await send();

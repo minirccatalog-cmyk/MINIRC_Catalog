@@ -331,7 +331,7 @@ a{color:#ffb582}
 
 <div class="shell" id="shell">
   <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
-    <button type="button" class="nav-item" id="openOrderDesk">คำสั่งซื้อ</button><button type="button" class="nav-item active" data-view="products"><span>สินค้า</span><span class="nav-badge" id="navProductCount">0</span></button>
+    <button type="button" class="nav-item" id="openOrderDesk" data-view="orders">คำสั่งซื้อ</button><button type="button" class="nav-item active" data-view="products"><span>สินค้า</span><span class="nav-badge" id="navProductCount">0</span></button>
     <button type="button" class="nav-item" data-view="categories"><span>หมวดหมู่</span><span class="nav-badge" id="navCatCount">0</span></button>
     <button type="button" class="nav-item" data-view="brands"><span>แบรนด์</span><span class="nav-badge" id="navBrandCount">0</span></button>
     <button type="button" class="nav-item" data-view="sync"><span>จัดการการซิงก์</span></button>
@@ -535,6 +535,13 @@ a{color:#ffb582}
         <button class="primary" form="productForm" type="submit" id="submitProductBtn">บันทึกและเผยแพร่</button>
       </div>
     </section>
+    <section id="viewOrders" class="hidden" aria-labelledby="orderDeskTitle">
+      <div class="panel" id="orderDesk">
+        <h2 id="orderDeskTitle">คำสั่งซื้อ</h2>
+        <p id="orderDeskNotice" role="status"></p>
+        <div id="orderDeskBody"></div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -691,6 +698,7 @@ function switchView(view){
   $('viewCategories').classList.toggle('hidden',view!=='categories');
   $('viewBrands').classList.toggle('hidden',view!=='brands');
   $('viewSync').classList.toggle('hidden',view!=='sync');
+  $('viewOrders').classList.toggle('hidden',view!=='orders');
   shell.classList.remove('nav-open');$('menuToggle').setAttribute('aria-expanded','false');
 }
 for(const btn of document.querySelectorAll('.nav-item[data-view]'))btn.onclick=()=>switchView(btn.dataset.view);
@@ -1258,10 +1266,9 @@ async function boot(){
 $('logoutBtn').onclick=async()=>{try{await sessionRequest('logout',{});location.reload()}catch(e){toast(e.message,true)}};
 boot();
 </script>
-<dialog id="orderDesk" style="width:min(1100px,95vw);max-height:90dvh;color:#eee;background:#24292c;border:1px solid #50575c;border-radius:14px;padding:20px">
-<button type="button" id="closeOrderDesk">ปิด</button><h2>คำสั่งซื้อ</h2>
-<p id="orderDeskNotice" role="status"></p><div id="orderDeskBody"></div></dialog>
+
 <style>
+#orderDesk{padding:18px;min-width:0}
 .order-filters,.order-summary,.order-pagination{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:12px}
 .order-filters input{flex:1;min-width:min(100%,260px)}
 .order-summary button[aria-pressed=true]{background:#ffa246;color:#17191b}
