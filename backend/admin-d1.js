@@ -27,7 +27,41 @@ function insert(env,table,version,row){const cols=Object.keys(row);return query(
 export async function rpc(method,args,env){
  const s=await state(env),v=s.active_version,[a,b,c]=args;
  if(method==='adminStatus')return getStatus(env,s);
- if(method==='adminList'){const q=text(a,100),page=Math.max(1,Math.min(100000,Math.floor(Number(b)||1))),p='%'+q.replace(/[\\%_]/g,x=>'\\'+x)+'%',filter="version=? AND (sku LIKE ? ESCAPE '\\' OR name_th LIKE ? ESCAPE '\\' OR name_en LIKE ? ESCAPE '\\' OR id LIKE ? ESCAPE '\\')",bind=[v,p,p,p,p];const z=await env.DB.batch([query(env,'SELECT count(*) n FROM products WHERE '+filter,...bind),query(env,'SELECT * FROM products WHERE '+filter+' ORDER BY updated_at DESC,id LIMIT 25 OFFSET ?',...bind,(page-1)*25),query(env,'SELECT * FROM categories WHERE version=? ORDER BY sort_order,id',v),query(env,'SELECT * FROM brands WHERE version=? ORDER BY name,id',v)]);return {total:z[0].results[0].n,products:z[1].results.map(r=>toSheet('Products',r)),categories:z[2].results.map(r=>toSheet('Categories',r)),brands:z[3].results.map(r=>toSheet('Brands',r)),status:await getStatus(env,s)}}
+ if(method==='adminList'){
+  const q=text(a,100),page=Math.max(1,Math.min(100000,Math.floor(Number(b)||1))),p='%'+q.replace(/[\\%_]/g,x=>'\\'+x)+'%';
+  const f=c&&typeof c==='object'&&!Array.isArray(c)?c:{};
+  const brandId=f.brandId?id(f.brandId):'',avail=f.availability?one(f.availability,['in_stock','out_of_stock','preorder','unknown']):'',st=f.status?one(f.status,['draft','published','hidden']):'';
+  const baseConds=['p.version=?'],baseArgs=[v];
+  if(q){baseConds.push("(p.sku LIKE ? ESCAPE '\\' OR p.name_th LIKE ? ESCAPE '\\' OR p.name_en LIKE ? ESCAPE '\\' OR p.id LIKE ? ESCAPE '\\' OR coalesce(b.name,'') LIKE ? ESCAPE '\\')");baseArgs.push(p,p,p,p,p)}
+  if(brandId){baseConds.push('p.brand_id=?');baseArgs.push(brandId)}
+  if(avail){baseConds.push('p.availability=?');baseArgs.push(avail)}
+  const baseFrom=' FROM products p LEFT JOIN brands b ON b.version=p.version AND b.id=p.brand_id ';
+  const baseWhere=' WHERE '+baseConds.join(' AND ');
+  const listConds=[...baseConds],listArgs=[...baseArgs];
+  if(st){listConds.push('p.status=?');listArgs.push(st)}
+  const listWhere=' WHERE '+listConds.join(' AND ');
+  const coverSql="(SELECT object_key FROM product_images i WHERE i.version=p.version AND i.product_id=p.id ORDER BY i.is_cover DESC,i.sort_order,i.id LIMIT 1) AS cover_key";
+  const z=await env.DB.batch([
+   query(env,"SELECT count(*) AS all_n,coalesce(sum(CASE WHEN p.status='published' THEN 1 ELSE 0 END),0) AS pub_n,coalesce(sum(CASE WHEN p.status='draft' THEN 1 ELSE 0 END),0) AS draft_n,coalesce(sum(CASE WHEN p.status='hidden' THEN 1 ELSE 0 END),0) AS hidden_n"+baseFrom+baseWhere,...baseArgs),
+   query(env,'SELECT count(*) n'+baseFrom+listWhere,...listArgs),
+   query(env,'SELECT p.*,'+coverSql+baseFrom+listWhere+' ORDER BY p.updated_at DESC,p.id LIMIT 25 OFFSET ?',...listArgs,(page-1)*25),
+   query(env,'SELECT * FROM categories WHERE version=? ORDER BY sort_order,id',v),
+   query(env,'SELECT * FROM brands WHERE version=? ORDER BY name,id',v),
+   query(env,'SELECT category_id AS k,count(*) AS n FROM products WHERE version=? GROUP BY category_id',v),
+   query(env,'SELECT brand_id AS k,count(*) AS n FROM products WHERE version=? AND brand_id IS NOT NULL GROUP BY brand_id',v)
+  ]);
+  const cnt=z[0].results[0]||{};
+  return {
+   total:z[1].results[0].n,
+   counts:{all:cnt.all_n||0,published:cnt.pub_n||0,draft:cnt.draft_n||0,hidden:cnt.hidden_n||0},
+   products:z[2].results.map(r=>({...toSheet('Products',r),Cover_Key:r.cover_key||''})),
+   categories:z[3].results.map(r=>toSheet('Categories',r)),
+   brands:z[4].results.map(r=>toSheet('Brands',r)),
+   categoryCounts:Object.fromEntries(z[5].results.map(r=>[r.k,r.n])),
+   brandCounts:Object.fromEntries(z[6].results.map(r=>[r.k,r.n])),
+   status:await getStatus(env,s)
+  }
+ }
  if(method==='adminGetProduct')return getProduct(env,s,a);
  if(method==='adminSaveProduct'){
   const o=a;if(!o||typeof o!=='object'||Array.isArray(o))throw Error('Invalid product');
@@ -64,8 +98,8 @@ export async function rpc(method,args,env){
   const revision=await write(env,s,stm);return {ok:true,id:pid,revision,detail:await getProduct(env,s,pid)}
  }
  if(method==='adminRemoveProduct'){const p=await product(env,s,a);if(a!==c||p.content_hash!==b)throw Error('ข้อมูลเปลี่ยนแล้ว หรือยังไม่ได้ยืนยัน');return {ok:true,revision:await write(env,s,[query(env,'DELETE FROM products WHERE version=? AND id=?',v,a)])}}
- if(method==='adminCreateCategory'){const r={id:crypto.randomUUID(),parent_id:null,name_th:text(a,200,true),name_en:text(b,200,true),sort_order:(await first(env,'SELECT coalesce(max(sort_order),0) n FROM categories WHERE version=?',v)).n+10,status:'published'};await write(env,s,[insert(env,'categories',v,r)]);return toSheet('Categories',r)}
- if(method==='adminCreateBrand'){const name=text(a,200,true);if(await first(env,'SELECT id FROM brands WHERE version=? AND lower(name)=lower(?)',v,name))throw Error('แบรนด์ซ้ำ');const r={id:crypto.randomUUID(),name,status:'published'};await write(env,s,[insert(env,'brands',v,r)]);return toSheet('Brands',r)}
+ if(method==='adminCreateCategory'){const nameTh=text(a,200,true).normalize('NFKC'),nameEn=text(b,200,true).normalize('NFKC');if(await first(env,'SELECT id FROM categories WHERE version=? AND (lower(name_th)=lower(?) OR lower(name_en)=lower(?))',v,nameTh,nameEn))throw Error('หมวดหมู่ซ้ำ');const r={id:crypto.randomUUID(),parent_id:null,name_th:nameTh,name_en:nameEn,sort_order:(await first(env,'SELECT coalesce(max(sort_order),0) n FROM categories WHERE version=?',v)).n+10,status:'published'};await write(env,s,[insert(env,'categories',v,r)]);return toSheet('Categories',r)}
+ if(method==='adminCreateBrand'){const name=text(a,200,true).normalize('NFKC');if(await first(env,'SELECT id FROM brands WHERE version=? AND lower(name)=lower(?)',v,name))throw Error('แบรนด์ซ้ำ');const r={id:crypto.randomUUID(),name,status:'published'};await write(env,s,[insert(env,'brands',v,r)]);return toSheet('Brands',r)}
  if(['adminUploadImage','adminSetCover','adminRemoveImage'].includes(method)){
   await product(env,s,a);const images=await all(env,'SELECT * FROM product_images WHERE version=? AND product_id=? ORDER BY sort_order,id',v,a);
   if(method==='adminUploadImage'){if(images.length>=20)throw Error('สูงสุด 20 รูปต่อสินค้า');const item=await uploadImage({productId:a,base64:b},env);const r={id:crypto.randomUUID(),product_id:a,object_key:item.path,thumbnail_key:null,alt_th:'',alt_en:'',sort_order:images.length?Math.max(...images.map(x=>x.sort_order))+1:0,is_cover:images.length?0:1,storage_provider:'imagekit',provider_file_id:item.fileId};await write(env,s,[insert(env,'product_images',v,r)]);return {...toSheet('Product_Images',r),size:item.size,url:item.url}}
