@@ -13,4 +13,4 @@ function syncOnEdit_(e){trackEdit_(e)}
 function syncOnChange_(){}
 function syncScheduled_(){if(Session.getEffectiveUser().getEmail()!==OWNER_EMAIL)throw Error('Owner required');if(!PROPS().getProperty('D1_PROVISIONED')){mirrorAuth_();PROPS().setProperty('D1_PROVISIONED','1')}return runMirror_(()=>exportD1_(false))}
 function adminSync(){assertOwner_();return runMirror_(()=>exportD1_(true))}
-function installMiniRcTriggers(){assertOwner_();const handlers=['syncOnEdit_','syncOnChange_','syncScheduled_'];for(const t of ScriptApp.getProjectTriggers())if(handlers.includes(t.getHandlerFunction()))ScriptApp.deleteTrigger(t);ScriptApp.newTrigger('syncOnEdit_').forSpreadsheet(ss_()).onEdit().create();ScriptApp.newTrigger('syncScheduled_').timeBased().everyMinutes(15).create()}
+function installMiniRcTriggers(){assertOwner_();const handlers=['syncOnEdit_','syncOnChange_','syncScheduled_'];for(const t of ScriptApp.getProjectTriggers())if(handlers.includes(t.getHandlerFunction()))ScriptApp.deleteTrigger(t);ScriptApp.newTrigger('syncOnEdit_').forSpreadsheet(ss_()).onEdit().create();ScriptApp.newTrigger('syncScheduled_').timeBased().everyHours(1).create()}

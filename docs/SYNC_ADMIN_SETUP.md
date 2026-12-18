@@ -1,6 +1,6 @@
 # MINI RC: Sync & Admin setup
 
-Current implementation: Google Sheets is authoritative. D1 serves published catalog data; ImageKit stores compressed images. The owner-only Apps Script web app administers the sheet. Direct sheet edits are queued for 15-minute sync; Admin edits provide immediate sync. Product deletion does not delete original ImageKit media automatically.
+Current implementation: D1 is authoritative for Admin CRUD and catalog serving; ImageKit stores compressed images. Google Sheets acts as an asynchronous mirror/backup via the headless Apps Script bridge. Direct sheet edits are tracked for reconciliation, and scheduled D1 → Sheet export runs hourly (`everyHours(1)`). Admin edits update D1 immediately, and manual `D1 → Sheet` sync is available anytime. Product deletion does not delete original ImageKit media automatically.
 
 ## Deployment checklist
 1. Sign in as the dedicated MINI RC user and enable Apps Script API at https://script.google.com/home/usersettings.
