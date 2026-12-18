@@ -7,9 +7,9 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.getByText('โหมดสาธิต',{exact:true}).waitFor();
 
- // Verify sidebar has catalog-only menus (no Orders/Customers/Promotions)
+ // Verify catalog navigation and the order desk entry point
  assert.equal(await page.locator('.nav-item[data-view]').count(),4);
- assert.equal(await page.getByText('คำสั่งซื้อ').count(),0);
+ assert.equal(await page.locator('#openOrderDesk').count(),1);
 
  // Create product with inline brand creation, specs, and image queued before initial save
  await page.click('#newBtn');
