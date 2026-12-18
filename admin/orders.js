@@ -20,7 +20,7 @@ function field(type,value,label,change){
 async function rpc(method,data){
  const response=await fetch('/api/admin?action=rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,args:data?[data]:[]})});
  const result=await response.json();
- if(!response.ok||!result.ok)throw Error(result.error||'ทำรายการไม่สำเร็จ');
+ if(!response.ok||!Object.hasOwn(result,'result'))throw Error(result.error||'ทำรายการไม่สำเร็จ');
  return result.result;
 }
 async function run(action){
