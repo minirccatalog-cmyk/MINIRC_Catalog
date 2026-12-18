@@ -36,3 +36,13 @@ dialog:has(.gallery.is-full){width:100vw;max-width:100vw;height:100dvh;max-heigh
 @media(max-width:350px){.top-inner{gap:5px;padding-inline:10px}.header-actions{gap:5px}.brandmark{font-size:22px}.contact-menu>summary{padding-inline:8px;gap:4px;font-size:11px}.utility-menu>summary{width:35px}.mobile-menu{min-width:33px}.contact-menu>summary svg{width:17px;height:17px}}
 
 @keyframes categories-slide-in{from{transform:translateX(-102%)}to{transform:translateX(0)}}@keyframes filters-slide-in{from{transform:translateY(105%)}to{transform:translateY(0)}}@media(max-width:720px){.sidebar.drawer-categories.is-open{animation:categories-slide-in .23s cubic-bezier(.2,.8,.2,1);transition:none}.sidebar.drawer-filters.is-open{animation:filters-slide-in .23s cubic-bezier(.2,.8,.2,1);transition:none}}@media(prefers-reduced-motion:reduce){.sidebar.drawer-categories.is-open,.sidebar.drawer-filters.is-open,.overlay,.utility-popover{animation:none!important;transition:none!important}}
+
+.order-dialog{width:min(700px,calc(100% - 24px));max-height:85dvh;color:inherit;background:Canvas;border:1px solid #8886;border-radius:16px;padding:0}
+.order-shell{padding:20px;color:CanvasText}
+.order-bar,.order-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.order-bar button:last-child{margin-inline-start:auto}
+.order-line,.order-ticket{padding:14px 0;border-bottom:1px solid #8885}
+.order-line strong{flex:1;min-width:130px}
+.order-line input{width:65px}
+.order-shell button,.order-shell input{padding:8px;border:1px solid #8887;border-radius:8px;color:inherit;background:transparent}
+.order-link input{width:100%;margin-bottom:8px}

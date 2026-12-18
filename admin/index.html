@@ -331,7 +331,7 @@ a{color:#ffb582}
 
 <div class="shell" id="shell">
   <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
-    <button type="button" class="nav-item active" data-view="products"><span>สินค้า</span><span class="nav-badge" id="navProductCount">0</span></button>
+    <button type="button" class="nav-item" id="openOrderDesk">คำสั่งซื้อ</button><button type="button" class="nav-item active" data-view="products"><span>สินค้า</span><span class="nav-badge" id="navProductCount">0</span></button>
     <button type="button" class="nav-item" data-view="categories"><span>หมวดหมู่</span><span class="nav-badge" id="navCatCount">0</span></button>
     <button type="button" class="nav-item" data-view="brands"><span>แบรนด์</span><span class="nav-badge" id="navBrandCount">0</span></button>
     <button type="button" class="nav-item" data-view="sync"><span>จัดการการซิงก์</span></button>
@@ -1258,5 +1258,9 @@ async function boot(){
 $('logoutBtn').onclick=async()=>{try{await sessionRequest('logout',{});location.reload()}catch(e){toast(e.message,true)}};
 boot();
 </script>
-</body>
+<dialog id="orderDesk" style="width:min(780px,95vw);max-height:90dvh;color:#eee;background:#24292c;border:1px solid #50575c;border-radius:14px;padding:20px">
+<button type="button" id="closeOrderDesk">ปิด</button><h2>คำสั่งซื้อ</h2>
+<p id="orderDeskNotice" role="status"></p><div id="orderDeskBody"></div></dialog>
+<style>.order-desk-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid #555}.order-desk-row strong{flex-basis:100%}.order-desk-row input{max-width:140px}#orderDesk video{display:block;width:min(100%,350px)}#orderDesk button{margin:3px}</style>
+<script type="module" src="./orders.js"></script></body>
 </html>

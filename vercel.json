@@ -16,6 +16,10 @@
     {
       "source": "/admin",
       "destination": "/admin/index.html"
+    },
+    {
+      "source": "/api/orders/status",
+      "destination": "https://minirc-api.minirc-catalog.workers.dev/api/orders/status"
     }
   ],
   "headers": [

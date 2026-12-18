@@ -24,7 +24,9 @@ async function write(env,s,stmts){try{await env.DB.batch([query(env,'INSERT INTO
 async function product(env,s,pid){const r=await first(env,'SELECT * FROM products WHERE version=? AND id=?',s.active_version,id(pid));if(!r)throw Error('ไม่พบสินค้า');return r}
 async function getProduct(env,s,pid){const p=await product(env,s,pid);const rows=await env.DB.batch([query(env,'SELECT * FROM specifications WHERE version=? AND product_id=? ORDER BY sort_order,attribute_id',s.active_version,pid),query(env,'SELECT * FROM product_images WHERE version=? AND product_id=? ORDER BY sort_order,id',s.active_version,pid)]);return {product:toSheet('Products',p),expected:p.content_hash,specifications:rows[0].results.map(r=>toSheet('Specifications',r)),images:rows[1].results.map(r=>toSheet('Product_Images',r))}}
 function insert(env,table,version,row){const cols=Object.keys(row);return query(env,'INSERT INTO '+table+' (version,'+cols.join(',')+') VALUES ('+Array(cols.length+1).fill('?').join(',')+')',version,...cols.map(k=>row[k]))}
+import {orderRpc,orderArchive} from './orders.js';
 export async function rpc(method,args,env){
+ if(["adminOrderList","adminOrderPreview","adminOrderAccept","adminOrderGet","adminOrderShare","adminOrderRevoke","adminOrderSave"].includes(method))return orderRpc(method,args,env);
  const s=await state(env),v=s.active_version,[a,b,c]=args;
  if(method==='adminStatus')return getStatus(env,s);
  if(method==='adminList'){
@@ -135,6 +137,7 @@ export async function routeD1(req,env,mirror){
    await env.DB.batch([query(env,'INSERT OR IGNORE INTO admin_provision(id,digest) VALUES(1,?)',b.digest)]);
    return json({ok:true})
   }
+  if(path.startsWith('/api/internal/mirror/orders-'))return json(await orderArchive(path,b,env));
   return json(await mirror(path,b,env));
  }catch(e){return json({error:String(e.message||'Operation failed').slice(0,250)},400)}
 }
