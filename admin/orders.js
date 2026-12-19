@@ -555,12 +555,12 @@ function renderOrder(){
   trackInput.setAttribute('aria-label','เลขพัสดุไปรษณีย์ไทย');
   trackInput.oninput=()=>{order.tracking=trackInput.value.replace(/\s+/g,'').toUpperCase()};
   trackInputEl=trackInput;
-  const scanBtn=el('button','','สแกนบาร์โค้ด');scanBtn.type='button';
-  const scanHolder=el('div');
-  scanBtn.onclick=()=>void run(()=>scanBarcode(trackInput,scanHolder),drawerNotice,'กำลังเปิดกล้องสแกนบาร์โค้ด');
+  const scanBtn=el('button','order-scan-trigger');scanBtn.type='button';
+  scanBtn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8"/><path d="M11 8v8"/><path d="M15 8v8"/><path d="M18 8v8"/></svg><span>สแกนบาร์โค้ด</span>';
+  scanBtn.onclick=()=>void scanBarcode(trackInput);
   row.append(trackInput,scanBtn);
   lbl.append(row);
-  trackBox.append(lbl,scanHolder);
+  trackBox.append(lbl);
  }else if(order.status==='shipped'&&order.tracking){
   trackBox.append(el('p','order-guide is-done','✓ นำส่งแล้ว · เลขพัสดุไปรษณีย์ไทย: '+order.tracking+' (สถานะสุดท้ายของออเดอร์)'));
  }else if(order.tracking){
@@ -678,52 +678,351 @@ async function save(nextStatus,activeBtn=null,trackInputEl=null){
  },drawerNotice,label,activeBtn);
 }
 
-async function scanBarcode(input,holder){
- if(activeScanStop){activeScanStop();activeScanStop=null}
- const {BrowserMultiFormatReader}=await import('@zxing/browser');
- const reader=new BrowserMultiFormatReader();
- const box=el('div','order-scanner');
- const viewport=el('div','order-scanner-viewport');
- const video=el('video');video.playsInline=true;video.muted=true;
- const guide=el('div','order-scanner-guide');guide.setAttribute('aria-hidden','true');
- viewport.append(video,guide);
- const hint=el('p','subtle','จัดบาร์โค้ดให้อยู่ในกรอบแนวนอน (รองรับสติ๊กเกอร์ EMS/ไปรษณีย์ไทย 13 หลัก)');
- const cancelBtn=el('button','danger','ปิดกล้อง');cancelBtn.type='button';
- box.append(viewport,hint,cancelBtn);
- holder.replaceChildren(box);
- let controls=null,timer=null,observer=null,settled=false;
- let finish;
- const result=new Promise((resolve,reject)=>{
-  finish=(val,err)=>{
-   if(settled)return;
-   settled=true;
-   if(err)reject(err);else resolve(val);
-  };
-  cancelBtn.onclick=()=>finish(null);
-  activeScanStop=()=>finish(null);
-  observer=new MutationObserver(()=>{if(viewOrders.classList.contains('hidden')||!viewOrders.classList.contains('order-editing'))finish(null)});
-  observer.observe(viewOrders,{attributes:true,attributeFilter:['class']});
-  timer=setTimeout(()=>finish(null,Error('ยังไม่พบเลขพัสดุภายใน 20 วินาที กรุณาลองใหม่หรือพิมพ์ด้วยมือ')),20000);
-  reader.decodeFromConstraints({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}},video,(res,err,scanner)=>{
-   controls=scanner;
-   const text=res?.getText().replace(/\s+/g,'').toUpperCase();
-   if(text&&/^[A-Z]{2}[0-9]{9}TH$/.test(text))finish(text);
-  }).then(scanner=>{controls=scanner;if(!video.isConnected)scanner.stop()}).catch(e=>finish(null,e));
- });
+function extractThaiPostBarcode(raw){
+ const s=String(raw||'').trim();
+ if(!s)return {matched:null,rawClean:''};
+ const clean=s.replace(/^[*]+|[*]+$/g,'').replace(/[\s-]+/g,'').toUpperCase();
+ if(/^[A-Z]{2}[0-9]{9}TH$/.test(clean))return {matched:clean,rawClean:clean};
+ const embedded=s.toUpperCase().match(/[A-Z]{2}(?:[\s-]*[0-9]){9}[\s-]*TH/);
+ if(embedded){
+  const code=embedded[0].replace(/[\s-]+/g,'');
+  if(/^[A-Z]{2}[0-9]{9}TH$/.test(code))return {matched:code,rawClean:clean};
+ }
+ return {matched:null,rawClean:clean};
+}
+
+function hasValidS10CheckDigit(code){
+ if(!/^[A-Z]{2}[0-9]{9}TH$/.test(code))return false;
+ const weights=[8,6,4,2,3,5,9,7];
+ let sum=0;
+ for(let i=0;i<8;i++)sum+=Number(code[2+i])*weights[i];
+ const rem=11-(sum%11);
+ const expected=rem===10?0:rem===11?5:rem;
+ return Number(code[10])===expected;
+}
+
+function playScanSuccessFeedback(){
+ try{navigator.vibrate?.([35,25,55])}catch{}
  try{
-  const text=await result;
-  if(text){
-   order.tracking=text;
-   input.value=text;
-   input.focus();
-   showNotice(drawerNotice,'สแกนเลขพัสดุได้แล้ว: '+text);
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  if(!Ctx)return;
+  const ctx=new Ctx();
+  const now=ctx.currentTime;
+  const gain=ctx.createGain();
+  gain.gain.setValueAtTime(0.001,now);
+  gain.gain.linearRampToValueAtTime(0.065,now+0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0008,now+0.21);
+  gain.connect(ctx.destination);
+  const osc=ctx.createOscillator();
+  osc.type='sine';
+  osc.frequency.setValueAtTime(880,now);
+  osc.frequency.setValueAtTime(1318.5,now+0.075);
+  osc.connect(gain);
+  osc.start(now);
+  osc.stop(now+0.22);
+  setTimeout(()=>{ctx.close().catch(()=>{})},320);
+ }catch{}
+}
+
+async function openCameraStream(deviceId){
+ if(!navigator.mediaDevices?.getUserMedia)throw Error('เบราว์เซอร์นี้ไม่รองรับการเปิดกล้องโดยตรง กรณาใช้ปุ่ม "เลือกรูปบาร์โค้ด" ด้านล่าง');
+ const attempts=deviceId
+  ?[{video:{deviceId:{exact:deviceId},width:{ideal:1920},height:{ideal:1080}},audio:false},{video:{deviceId:{exact:deviceId}},audio:false}]
+  :[{video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false},{video:{facingMode:'environment'},audio:false},{video:true,audio:false}];
+ let lastErr;
+ for(const c of attempts){
+  try{return await navigator.mediaDevices.getUserMedia(c)}catch(e){lastErr=e}
+ }
+ throw lastErr||Error('ไม่สามารถเปิดกล้องได้');
+}
+
+async function scanBarcode(input){
+ if(activeScanStop){activeScanStop();activeScanStop=null}
+ const [{BrowserMultiFormatOneDReader},{BarcodeFormat,DecodeHintType}]=await Promise.all([
+  import('@zxing/browser'),
+  import('@zxing/library')
+ ]);
+ const hints=new Map();
+ hints.set(DecodeHintType.POSSIBLE_FORMATS,[BarcodeFormat.CODE_128,BarcodeFormat.CODE_39]);
+ hints.set(DecodeHintType.TRY_HARDER,true);
+ const zxingReader=new BrowserMultiFormatOneDReader(hints);
+
+ let nativeDetector=null;
+ if(typeof window.BarcodeDetector==='function'){
+  try{
+   const supported=await window.BarcodeDetector.getSupportedFormats?.()||[];
+   const formats=['code_128','code_39'].filter(f=>!supported.length||supported.includes(f));
+   if(formats.length)nativeDetector=new window.BarcodeDetector({formats});
+  }catch{}
+ }
+
+ // Build modal overlay
+ const modal=el('div','scanner-modal');
+ modal.id='barcodeScannerModal';
+ modal.setAttribute('role','dialog');
+ modal.setAttribute('aria-modal','true');
+ modal.setAttribute('aria-label','สแกนบาร์โค้ดไปรษณีย์ไทย');
+
+ const dialog=el('div','scanner-dialog');
+ const top=el('div','scanner-top');
+ const titleWrap=el('div','scanner-title-wrap');
+ titleWrap.append(el('strong','','สแกนบาร์โค้ดไปรษณีย์ไทย'),el('small','','สติ๊กเกอร์ 13 หลัก เช่น EL905650210TH · WB124461185TH'));
+ const topTools=el('div','scanner-top-tools');
+ const camSelect=el('select','scanner-cam-select hidden');
+ camSelect.setAttribute('aria-label','เลือกกล้อง');
+ const torchBtn=el('button','scanner-icon-btn hidden','ไฟฉาย');
+ torchBtn.type='button';torchBtn.setAttribute('aria-pressed','false');
+ const closeTopBtn=el('button','scanner-icon-btn','✕');
+ closeTopBtn.type='button';closeTopBtn.setAttribute('aria-label','ปิดกล้องสแกน');
+ topTools.append(camSelect,torchBtn,closeTopBtn);
+ top.append(titleWrap,topTools);
+
+ const stage=el('div','scanner-stage');
+ const video=el('video');video.playsInline=true;video.muted=true;video.autoplay=true;
+ const hud=el('div','scanner-hud');
+ const target=el('div','scanner-target');
+ for(const pos of ['tl','tr','bl','br'])target.append(el('span','scanner-corner '+pos));
+ const laser=el('div','scanner-laser');
+ const successOverlay=el('div','scanner-success');
+ const checkCircle=el('div','scanner-check');
+ checkCircle.innerHTML='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+ const codeLabel=el('div','scanner-code','');
+ successOverlay.append(checkCircle,codeLabel);
+ target.append(laser,successOverlay);
+ const badge=el('div','scanner-badge','กำลังเปิดกล้อง...');
+ badge.id='scannerStatusBadge';
+ hud.append(target,badge);
+ stage.append(video,hud);
+
+ const bottom=el('div','scanner-bottom');
+ const photoLabel=el('label','scanner-photo-btn');
+ photoLabel.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>เลือกรูปบาร์โค้ด</span>';
+ const fileInput=el('input','sr-only');
+ fileInput.type='file';fileInput.id='scannerFileInput';fileInput.accept='image/*';
+ photoLabel.append(fileInput);
+ const cancelBtn=el('button','scanner-cancel-btn','ยกเลิก / พิมพ์เลขเอง');
+ cancelBtn.type='button';
+ bottom.append(photoLabel,cancelBtn);
+
+ dialog.append(top,stage,bottom);
+ modal.append(dialog);
+ document.body.append(modal);
+
+ let stream=null,scanTimer=null,warnResetTimer=null,observer=null,settled=false,torchOn=false,lastCandidate='',tickCount=0,fileBusy=false;
+ const cropCanvas=document.createElement('canvas');
+ const cropCtx=cropCanvas.getContext('2d',{willReadFrequently:true});
+
+ function setBadge(text,kind=''){
+  badge.textContent=text;
+  badge.className='scanner-badge'+(kind?' '+kind:'');
+ }
+
+ function stopStream(){
+  clearInterval(scanTimer);scanTimer=null;
+  if(stream){
+   for(const track of stream.getTracks()){try{track.stop()}catch{}}
+   stream=null;
   }
- }finally{
-  clearTimeout(timer);
+  video.srcObject=null;
+ }
+
+ let resolveScan;
+ const scanPromise=new Promise(resolve=>{resolveScan=resolve});
+
+ function closeScanner(code=null){
+  if(settled)return;
+  settled=true;
+  clearTimeout(warnResetTimer);
+  stopStream();
   observer?.disconnect();
-  controls?.stop();
+  window.removeEventListener('keydown',onKeyDown,true);
   activeScanStop=null;
-  holder.replaceChildren();
+  modal.remove();
+  resolveScan(code);
+ }
+
+ async function triggerMatched(code){
+  if(settled)return;
+  settled=true;
+  clearInterval(scanTimer);scanTimer=null;
+  clearTimeout(warnResetTimer);
+  codeLabel.textContent=code;
+  modal.classList.add('is-matched');
+  setBadge('✓ อ่านเลขพัสดุสำเร็จ: '+code,'is-ok');
+  playScanSuccessFeedback();
+  await new Promise(r=>setTimeout(r,650));
+  stopStream();
+  observer?.disconnect();
+  window.removeEventListener('keydown',onKeyDown,true);
+  activeScanStop=null;
+  modal.remove();
+  resolveScan(code);
+ }
+
+ function handleRawCandidate(raw,trusted=false){
+  if(settled||!raw)return false;
+  const {matched,rawClean}=extractThaiPostBarcode(raw);
+  if(matched){
+   if(trusted||hasValidS10CheckDigit(matched)||lastCandidate===matched){
+    void triggerMatched(matched);
+    return true;
+   }
+   lastCandidate=matched;
+   return false;
+  }
+  if(rawClean&&rawClean.length>=4){
+   setBadge('พบบาร์โค้ดอื่น ('+rawClean.slice(0,15)+') — กรุณาเล็งสติ๊กเกอร์ไปรษณีย์ไทย (...TH)','is-warn');
+   clearTimeout(warnResetTimer);
+   warnResetTimer=setTimeout(()=>{if(!settled)setBadge('เล็งบาร์โค้ดให้อยู่ในกรอบแนวนอน ระบบจะอ่านอัตโนมัติ')},2200);
+  }
+  return false;
+ }
+
+ function onKeyDown(e){
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeScanner(null)}
+ }
+ window.addEventListener('keydown',onKeyDown,true);
+ modal.onclick=e=>{if(e.target===modal)closeScanner(null)};
+ closeTopBtn.onclick=()=>closeScanner(null);
+ cancelBtn.onclick=()=>closeScanner(null);
+ activeScanStop=()=>closeScanner(null);
+ observer=new MutationObserver(()=>{if(viewOrders.classList.contains('hidden')||!viewOrders.classList.contains('order-editing'))closeScanner(null)});
+ observer.observe(viewOrders,{attributes:true,attributeFilter:['class']});
+
+ async function startScanningLoop(){
+  clearInterval(scanTimer);
+  let busyFrame=false;
+  scanTimer=setInterval(async()=>{
+   if(settled||busyFrame||video.readyState<2||!video.videoWidth||!video.videoHeight)return;
+   busyFrame=true;
+   tickCount++;
+   try{
+    if(nativeDetector){
+     const hits=await nativeDetector.detect(video);
+     for(const h of hits){if(handleRawCandidate(h.rawValue,true))return}
+    }
+    const vw=video.videoWidth,vh=video.videoHeight;
+    const fullPass=tickCount%3===0;
+    const sy=fullPass?0:Math.round(vh*0.24),sh=fullPass?vh:Math.round(vh*0.52);
+    const scale=Math.min(1,1280/vw);
+    const dw=Math.max(1,Math.round(vw*scale)),dh=Math.max(1,Math.round(sh*scale)),pad=20;
+    cropCanvas.width=dw+pad*2;
+    cropCanvas.height=dh+pad*2;
+    cropCtx.fillStyle='#ffffff';
+    cropCtx.fillRect(0,0,cropCanvas.width,cropCanvas.height);
+    cropCtx.drawImage(video,0,sy,vw,sh,pad,pad,dw,dh);
+    try{
+     const res=zxingReader.decodeFromCanvas(cropCanvas);
+     if(res?.getText())handleRawCandidate(res.getText(),false);
+    }catch{}
+   }catch{}finally{busyFrame=false}
+  },120);
+ }
+
+ async function startCamera(deviceId=''){
+  stopStream();
+  torchOn=false;torchBtn.classList.add('hidden');torchBtn.classList.remove('is-on');
+  setBadge('กำลังเปิดกล้อง...');
+  try{
+   stream=await openCameraStream(deviceId);
+   if(settled){stopStream();return}
+   video.srcObject=stream;
+   await video.play().catch(()=>{});
+   const track=stream.getVideoTracks()[0];
+   const caps=track?.getCapabilities?.()||{};
+   if(Array.isArray(caps.focusMode)&&caps.focusMode.includes('continuous')){
+    track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+   }
+   if(caps.torch){
+    torchBtn.classList.remove('hidden');
+    torchBtn.onclick=async()=>{
+     torchOn=!torchOn;
+     try{
+      await track.applyConstraints({advanced:[{torch:torchOn}]});
+      torchBtn.classList.toggle('is-on',torchOn);
+      torchBtn.setAttribute('aria-pressed',String(torchOn));
+     }catch{torchOn=false}
+    };
+   }
+   const devices=(await navigator.mediaDevices?.enumerateDevices?.()||[]).filter(d=>d.kind==='videoinput');
+   if(devices.length>1){
+    const currentId=track?.getSettings?.().deviceId||deviceId;
+    camSelect.replaceChildren(...devices.map((d,idx)=>new Option(d.label||'กล้อง '+(idx+1),d.deviceId)));
+    if(currentId)camSelect.value=currentId;
+    camSelect.classList.remove('hidden');
+   }
+   setBadge('เล็งบาร์โค้ดให้อยู่ในกรอบแนวนอน ระบบจะอ่านอัตโนมัติ');
+   void startScanningLoop();
+  }catch(err){
+   if(fileBusy||settled)return;
+   const denied=err?.name==='NotAllowedError'||err?.name==='PermissionDeniedError';
+   setBadge(denied?'ไม่ได้รับอนุญาตให้ใช้กล้อง — กด "เลือกรูปบาร์โค้ด" หรือปิดเพื่อพิมพ์เลขเอง':'ไม่พบกล้องบนอุปกรณ์นี้ — กด "เลือกรูปบาร์โค้ด" ด้านล่าง หรือพิมพ์เลขเองได้','is-err');
+  }
+ }
+
+ camSelect.onchange=()=>void startCamera(camSelect.value);
+
+ fileInput.onchange=async()=>{
+  const file=fileInput.files?.[0];
+  fileInput.value='';
+  if(!file||settled)return;
+  fileBusy=true;
+  setBadge('กำลังอ่านบาร์โค้ดจากรูปภาพ...');
+  try{
+   const bmp=typeof createImageBitmap==='function'?await createImageBitmap(file):await new Promise((res,rej)=>{const im=new Image();const u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);res(im)};im.onerror=()=>{URL.revokeObjectURL(u);rej(Error('อ่านรูปไม่ได้'))};im.src=u});
+   try{
+    if(nativeDetector){
+     const hits=await nativeDetector.detect(bmp);
+     for(const h of hits){
+      const {matched}=extractThaiPostBarcode(h.rawValue);
+      if(matched){await triggerMatched(matched);return}
+     }
+    }
+    const sw=bmp.width,sh=bmp.height,ix=Math.round(sw*0.04),iw=Math.max(1,sw-ix*2);
+    const regions=[
+     [0,0,sw,sh],
+     [ix,0,iw,sh],
+     [0,Math.round(sh*0.2),sw,Math.round(sh*0.6)],
+     [0,Math.round(sh*0.52),sw,Math.round(sh*0.46)],
+     [ix,Math.round(sh*0.52),iw,Math.round(sh*0.45)]
+    ];
+    let rawSeen='';
+    for(const [rx,ry,rw,rh] of regions){
+     for(const maxW of [1600,1000]){
+      const sc=Math.min(1,maxW/Math.max(1,rw));
+      const dw=Math.max(1,Math.round(rw*sc)),dh=Math.max(1,Math.round(rh*sc)),pad=28;
+      cropCanvas.width=dw+pad*2;
+      cropCanvas.height=dh+pad*2;
+      cropCtx.fillStyle='#ffffff';
+      cropCtx.fillRect(0,0,cropCanvas.width,cropCanvas.height);
+      cropCtx.drawImage(bmp,rx,ry,rw,rh,pad,pad,dw,dh);
+      try{
+       const r=zxingReader.decodeFromCanvas(cropCanvas);
+       if(r?.getText()){
+        const {matched,rawClean}=extractThaiPostBarcode(r.getText());
+        if(matched){await triggerMatched(matched);return}
+        if(rawClean)rawSeen=rawClean;
+       }
+      }catch{}
+     }
+    }
+    setBadge(rawSeen?'พบบาร์โค้ด '+rawSeen.slice(0,15)+' แต่ไม่ใช่รูปแบบไปรษณีย์ไทย 13 หลัก (...TH)':'ไม่พบบาร์โค้ดที่ชัดเจนในรูป กรุณาถ่ายใกล้ขึ้นให้เห็นเส้นบาร์โค้ดคมชัด','is-warn');
+   }finally{bmp.close?.()}
+  }catch{
+   setBadge('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้ กรุณาลองรูปอื่น','is-err');
+  }finally{fileBusy=false}
+ };
+
+ void startCamera();
+ const text=await scanPromise;
+ if(text){
+  order.tracking=text;
+  input.value=text;
+  input.classList.add('order-tracking-matched');
+  setTimeout(()=>input.classList.remove('order-tracking-matched'),1600);
+  input.focus();
+  showNotice(drawerNotice,'สแกนเลขพัสดุสำเร็จ: '+text);
+  showToast('สแกนเลขพัสดุสำเร็จ: '+text);
  }
 }
 
