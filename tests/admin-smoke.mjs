@@ -62,6 +62,23 @@ try{
  assert.equal(await page.locator('#images .image-card').count(),1);
  await page.click('#backBtn');
  await page.locator('#editorPanel').waitFor({state:'hidden'});
+
+ // Verify Option A Order Management view (table + slide-over drawer + save preserves packed status)
+ await page.click('#openOrderDesk');
+ await page.locator('#orderDeskResults tbody tr').first().waitFor({state:'visible'});
+ assert.equal(await page.locator('#orderDeskResults tbody tr').count(),3);
+ assert.equal(await page.locator('#navOrderCount').textContent(),'2');
+ await page.locator('#orderDeskResults tbody tr').first().click();
+ await page.locator('#orderDrawer').waitFor({state:'visible'});
+ await page.getByRole('button',{name:'แพ็คครบทั้งหมด'}).click();
+ await page.screenshot({path:'test-results/admin-orders-desktop.png',fullPage:true});
+ await page.locator('#orderDrawerFooter button.primary',{hasText:'จัดเตรียมเรียบร้อย'}).click();
+ await page.waitForFunction(()=>document.getElementById('orderDrawerStatus')?.textContent==='จัดเตรียมเรียบร้อย');
+ // Save while packed MUST keep packed status (must not revert to preparing)
+ await page.locator('#orderDrawerFooter button',{hasText:'บันทึก'}).click();
+ await page.waitForFunction(()=>document.getElementById('orderDrawerNotice')?.textContent?.includes('จัดเตรียมเรียบร้อย'));
+ await page.click('#orderDrawerClose');
+ await page.locator('#orderDrawer').waitFor({state:'hidden'});
  assert.equal(errors.length,0,errors.join('\n'));
 
  // Mobile layout verification
@@ -73,6 +90,15 @@ try{
  await phone.screenshot({path:'test-results/admin-mobile.png',fullPage:true});
  await phone.click('#backBtn');
  await phone.locator('#editorPanel').waitFor({state:'hidden'});
- console.log('PASS: admin mockup UI (catalog-only nav, inline brand, draft/publish wording, auto-close + toast + highlight, list publish switch, WebP compression, mobile drawer).');
+ await phone.click('#menuToggle');
+ await phone.click('#openOrderDesk');
+ await phone.locator('#orderDeskResults tbody tr').first().waitFor({state:'visible'});
+ assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await phone.locator('#orderDeskResults tbody tr').first().click();
+ await phone.locator('#orderDrawer').waitFor({state:'visible'});
+ await phone.screenshot({path:'test-results/admin-orders-mobile.png',fullPage:true});
+ await phone.click('#orderDrawerClose');
+ await phone.locator('#orderDrawer').waitFor({state:'hidden'});
+ console.log('PASS: admin mockup UI (catalog-only nav, inline brand, draft/publish wording, auto-close + toast + highlight, list publish switch, WebP compression, Option A order desk + drawer, mobile layout).');
  console.log('Compression sample: '+preview.replaceAll('\n',' | '));
 }finally{await browser.close()}

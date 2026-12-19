@@ -46,4 +46,20 @@ await orderArchive('orders-ack',{orders:[{id,version:order.version-1}]},env);
 assert.equal(sqlite.prepare('SELECT count(*) n FROM orders').get().n,1);
 await orderArchive('orders-ack',{orders:[{id,version:order.version}]},env);
 assert.equal(sqlite.prepare('SELECT count(*) n FROM orders').get().n,0);
-console.log('PASS: orders, tracking recovery, charges, shipment and archive retention');
+
+// Oversized status lookup must be rejected with 413 and nosniff header
+const bigReq=new Request('https://example.test/api/orders/status',{method:'POST',body:JSON.stringify({id,token,pad:'x'.repeat(1200)})});
+const bigRes=await orderStatus(bigReq,env);
+assert.equal(bigRes.status,413);
+assert.equal(bigRes.headers.get('X-Content-Type-Options'),'nosniff');
+
+// Cancelled archived orders must also be purged after 14 days
+const cid='c'.repeat(32);
+await rpc('Accept',{id:cid,hash,createdAt:Date.now(),items:[{id:'p',quantity:1}]});
+let cancelled=await rpc('Get',{id:cid});
+cancelled=await rpc('Save',{...cancelled,status:'cancelled',paid:false});
+sqlite.prepare('UPDATE orders SET updated_at=? WHERE id=?').run(Date.now()-15*86400000,cid);
+await orderArchive('orders-ack',{orders:[{id:cid,version:cancelled.version}]},env);
+assert.equal(sqlite.prepare('SELECT count(*) n FROM orders WHERE id=?').get(cid).n,0);
+
+console.log('PASS: orders, tracking recovery, charges, shipment, 413 size limit, and shipped/cancelled archive retention');

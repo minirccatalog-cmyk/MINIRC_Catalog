@@ -22,9 +22,9 @@ try{
  await page.getByRole('textbox',{name:'Search products, models or SKU…'}).fill('980KV');
  assert.equal(await page.locator('.card').count(),1);
  await page.locator('.card').click();
- assert.equal(await page.locator('dialog').isVisible(),true);
+ assert.equal(await page.locator('dialog.detail-dialog').isVisible(),true);
  await page.getByRole('button',{name:'Close',exact:true}).click();
- assert.equal(await page.locator('dialog').isVisible(),false);
+ assert.equal(await page.locator('dialog.detail-dialog').isVisible(),false);
  await page.getByRole('textbox',{name:'Search products, models or SKU…'}).fill('');
  await page.locator('.category').filter({hasText:'Batteries'}).click();
  assert.equal(await page.locator('.card').count(),1);
@@ -45,7 +45,7 @@ try{
  assert.equal(await mobile.locator('.card').count(),1);
  assert.equal(await mobile.locator('.sidebar').evaluate(e=>e.classList.contains('is-open')),false);
  await mobile.locator('.card').click();
- assert.equal(await mobile.locator('dialog').isVisible(),true);
+ assert.equal(await mobile.locator('dialog.detail-dialog').isVisible(),true);
  console.log('PASS: desktop and mobile rendering, images, theme persistence, languages, search, category, sort, availability, detail dialog, drawer, width fit.');
  console.log('Note: headless browser is not a 120 Hz display; no real-device 120 FPS claim.');
 }finally{await browser.close()}

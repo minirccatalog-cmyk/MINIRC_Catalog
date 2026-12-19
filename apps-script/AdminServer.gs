@@ -11,6 +11,6 @@ function literal_(x){return typeof x==='string'&&/^[=+\-@]/.test(x)?"'"+x:x}
 function writeRow_(name,data,row){const h=MINI_RC_HEADERS[name],sh=ss_().getSheetByName(name);const v=h.map(k=>literal_(data[k]===undefined?'':data[k]));if(row){sh.getRange(row,1,1,h.length).setValues([v])}else{sh.appendRow(v)}}
 function syncOnEdit_(e){trackEdit_(e)}
 function syncOnChange_(){}
-function syncScheduled_(){if(Session.getEffectiveUser().getEmail()!==OWNER_EMAIL)throw Error('Owner required');if(!PROPS().getProperty('D1_PROVISIONED')){mirrorAuth_();PROPS().setProperty('D1_PROVISIONED','1')}return runMirror_(()=>{const result=exportD1_(false);exportOrders_();return result})}
+function syncScheduled_(){if(Session.getEffectiveUser().getEmail()!==OWNER_EMAIL)throw Error('Owner required');if(!PROPS().getProperty('D1_PROVISIONED')){mirrorAuth_();PROPS().setProperty('D1_PROVISIONED','1')}return runMirror_(()=>{const result=exportD1_(false);try{exportOrders_()}catch(e){console.error('Order archive sync failed: '+String(e.message).slice(0,160))}return result})}
 function adminSync(){assertOwner_();return runMirror_(()=>exportD1_(true))}
 function installMiniRcTriggers(){assertOwner_();const handlers=['syncOnEdit_','syncOnChange_','syncScheduled_'];for(const t of ScriptApp.getProjectTriggers())if(handlers.includes(t.getHandlerFunction()))ScriptApp.deleteTrigger(t);ScriptApp.newTrigger('syncOnEdit_').forSpreadsheet(ss_()).onEdit().create();ScriptApp.newTrigger('syncScheduled_').timeBased().everyHours(1).create()}

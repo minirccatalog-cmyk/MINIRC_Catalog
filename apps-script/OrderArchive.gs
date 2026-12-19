@@ -9,7 +9,7 @@ function orderArchiveSheet_(){
  const book=SpreadsheetApp.openById(id);
  let sheet=book.getSheetByName('Orders');
  if(!sheet)sheet=book.insertSheet('Orders');
- if(!sheet.getLastRow())sheet.appendRow(['Order ID','Status','Updated','Total (satang)','Thailand Post','Order JSON']);
+ if(!sheet.getLastRow())sheet.appendRow(['Order ID','Status','Updated','Total (THB)','Thailand Post','Order JSON']);
  return sheet;
 }
 function exportOrders_(){
@@ -18,7 +18,7 @@ function exportOrders_(){
  const sheet=orderArchiveSheet_();
  const existing=new Map((sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,1).getValues():[]).map((row,index)=>[row[0],index+2]));
  for(const order of response.orders){
-  const values=[order.id,order.status,new Date(order.updatedAt),order.total,order.tracking||'',JSON.stringify(order)];
+  const values=[literal_(order.id),literal_(order.status),new Date(order.updatedAt),order.total/100,literal_(order.tracking||''),literal_(JSON.stringify(order))];
   const index=existing.get(order.id);
   if(index)sheet.getRange(index,1,1,values.length).setValues([values]);
   else sheet.appendRow(values);

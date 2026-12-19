@@ -331,7 +331,8 @@ a{color:#ffb582}
 
 <div class="shell" id="shell">
   <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
-    <button type="button" class="nav-item" id="openOrderDesk" data-view="orders">คำสั่งซื้อ</button><button type="button" class="nav-item active" data-view="products"><span>สินค้า</span><span class="nav-badge" id="navProductCount">0</span></button>
+    <button type="button" class="nav-item" id="openOrderDesk" data-view="orders"><span>คำสั่งซื้อ</span><span class="nav-badge" id="navOrderCount">0</span></button>
+    <button type="button" class="nav-item active" data-view="products"><span>สินค้า</span><span class="nav-badge" id="navProductCount">0</span></button>
     <button type="button" class="nav-item" data-view="categories"><span>หมวดหมู่</span><span class="nav-badge" id="navCatCount">0</span></button>
     <button type="button" class="nav-item" data-view="brands"><span>แบรนด์</span><span class="nav-badge" id="navBrandCount">0</span></button>
     <button type="button" class="nav-item" data-view="sync"><span>จัดการการซิงก์</span></button>
@@ -536,11 +537,51 @@ a{color:#ffb582}
       </div>
     </section>
     <section id="viewOrders" class="hidden" aria-labelledby="orderDeskTitle">
-      <div class="panel" id="orderDesk">
+      <div class="view-head">
         <h2 id="orderDeskTitle">คำสั่งซื้อ</h2>
-        <p id="orderDeskNotice" role="status"></p>
-        <div id="orderDeskBody"></div>
+        <div class="order-head-actions">
+          <button type="button" id="syncOrdersBtn">ซิงก์ออเดอร์ลง Sheets</button>
+          <button type="button" id="orderHistoryBtn" class="quiet">ประวัติ Sheets ↗</button>
+        </div>
       </div>
+      <div id="orderDeskNotice" class="notice hidden" role="status"></div>
+      <div class="filters-bar">
+        <input type="search" id="orderSearch" placeholder="ค้นหาเลขออเดอร์ เลขพัสดุ ชื่อสินค้า หรือ SKU" aria-label="ค้นหาคำสั่งซื้อ">
+        <select id="orderPaidFilter" aria-label="สถานะชำระเงิน">
+          <option value="">การชำระเงินทั้งหมด</option>
+          <option value="1">ชำระแล้ว</option>
+          <option value="0">ยังไม่ชำระ</option>
+        </select>
+        <select id="orderSortFilter" aria-label="เรียงคำสั่งซื้อ">
+          <option value="recent">เรียง: อัปเดตล่าสุด</option>
+          <option value="new">เรียง: ออเดอร์ใหม่สุด</option>
+          <option value="old">เรียง: ออเดอร์เก่าสุด</option>
+          <option value="high">เรียง: ยอดสูงสุด</option>
+          <option value="low">เรียง: ยอดต่ำสุด</option>
+        </select>
+      </div>
+      <div class="tabs" id="orderStatusTabs" role="tablist" aria-label="สถานะคำสั่งซื้อ"></div>
+      <section class="panel" id="orderDesk">
+        <div class="order-results" id="orderDeskResults"></div>
+        <div class="pages" id="orderDeskFooter"></div>
+      </section>
+
+      <div class="drawer-backdrop" id="orderDrawerBackdrop"></div>
+      <aside id="orderDrawer" aria-labelledby="orderDrawerTitle">
+        <div class="panel-heading">
+          <button type="button" class="quiet icon-btn" id="orderDrawerClose" aria-label="ปิดหน้าต่าง">✕</button>
+          <div class="order-drawer-heading">
+            <h2 id="orderDrawerTitle">คำสั่งซื้อ</h2>
+            <span id="orderDrawerStatus" class="order-pill"></span>
+          </div>
+          <button type="button" id="orderCancelBtn" class="danger hidden">ยกเลิกออเดอร์</button>
+        </div>
+        <div class="editor-scroll" id="orderDrawerScroll">
+          <div id="orderDrawerNotice" class="notice hidden" role="status"></div>
+          <div id="orderDeskBody"></div>
+        </div>
+        <div class="form-actions" id="orderDrawerFooter"></div>
+      </aside>
     </section>
   </main>
 </div>
@@ -1268,21 +1309,94 @@ boot();
 </script>
 
 <style>
-#orderDesk{padding:18px;min-width:0}
-.order-filters,.order-summary,.order-pagination{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:12px}
-.order-filters input{flex:1;min-width:min(100%,260px)}
-.order-summary button[aria-pressed=true]{background:#ffa246;color:#17191b}
-.order-results{overflow:auto}.order-results table{width:100%;border-collapse:collapse;text-align:left}
-.order-results th,.order-results td{padding:11px 8px;border-bottom:1px solid #555}
-.order-results small{display:block;margin-top:4px;color:#cfd3d6}
-.order-results td[data-status=shipped]{color:#9bd7ff}.order-results td[data-status=packed]{color:#a5e8b2}
-.order-pagination{justify-content:space-between}
-@media(max-width:650px){
- .order-results table,.order-results tbody{display:block}.order-results thead{position:absolute;clip-path:inset(50%)}
- .order-results tr{display:grid;grid-template-columns:1fr 1fr;border:1px solid #555;border-radius:10px;margin-bottom:10px}
- .order-results td{display:block;border:0;padding:6px 10px}.order-results td:first-child{grid-column:1/-1}
- .order-results td:not(:first-child)::before{content:attr(data-label);display:block;font-size:11px;color:#cfd3d6}
+.order-head-actions{display:flex;gap:8px;flex-wrap:wrap}
+#orderDesk{min-width:0}
+.order-results{overflow-x:auto;min-height:120px}
+.order-results table{width:100%;border-collapse:collapse;text-align:left}
+.order-results th{padding:11px 16px;background:var(--panel-alt);border-bottom:1px solid var(--border);font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
+.order-results td{padding:12px 16px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+.order-results tr:last-child td{border-bottom:0}
+.order-results tbody tr{cursor:pointer;transition:background .12s}
+.order-results tbody tr:hover{background:#252c31}
+.order-results tbody tr.selected{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.order-id-btn{padding:0;border:0;background:transparent;color:#f1f5f7;font-weight:800;font-size:14px;text-align:left}
+.order-id-btn:hover:not(:disabled){background:transparent;color:#ffb37f}
+.order-results small{display:block;margin-top:3px;color:var(--muted);font-size:12px}
+.order-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;border:1px solid var(--border);background:#252c31;color:#d7dfe3}
+.order-pill.preparing{color:#ffd78a;border-color:#735624;background:#2f2515}
+.order-pill.packed{color:#9be8b0;border-color:#2f6841;background:#162d1e}
+.order-pill.shipped{color:#9bd7ff;border-color:#2a5c80;background:#152533}
+.order-pill.cancelled{color:#ffb3b3;border-color:#723737;background:#321b1c}
+.order-pill.paid{color:#9be8b0;border-color:#2f6841;background:#162d1e}
+.order-pill.unpaid{color:#ffd78a;border-color:#735624;background:#2f2515}
+.order-pill.warn{color:#ffd78a;border-color:#735624;background:#2f2515}
+.order-pill.danger{color:#ffb3b3;border-color:#723737;background:#321b1c}
+
+/* Option A Slide-over Order Drawer */
+#orderDrawerBackdrop{display:none}
+#orderDrawer{display:none}
+#viewOrders.order-editing #orderDrawerBackdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:29}
+#viewOrders.order-editing #orderDrawer{
+  display:flex;flex-direction:column;position:fixed;z-index:30;inset:0 0 0 auto;
+  width:min(620px,100%);background:var(--panel);border-left:1px solid var(--border);
+  box-shadow:-20px 0 60px rgba(0,0,0,.6);overflow:hidden;
 }
-.order-desk-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid #555}.order-desk-row strong{flex-basis:100%}.order-desk-row input{max-width:140px}#orderDesk video{display:block;width:min(100%,350px)}#orderDesk button{margin:3px}</style>
+.order-drawer-heading{display:flex;align-items:center;gap:8px;margin-right:auto;min-width:0;flex-wrap:wrap}
+.order-drawer-heading h2{margin:0;font-size:17px;white-space:nowrap}
+#orderCancelBtn{white-space:nowrap;flex-shrink:0;font-size:12px;padding:7px 10px}
+.order-tracking-box h3{margin:0;font-size:14px;color:#e8ecee}
+.order-section{display:grid;gap:10px}
+.order-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.order-section-head h3{margin:0;font-size:14px;color:#e8ecee}
+.order-pack-all{border-color:var(--accent);color:#ffb37f;background:var(--accent-soft);font-size:12px;padding:6px 11px}
+.order-pack-all:hover:not(:disabled){background:rgba(245,120,37,.25)}
+
+/* 3-step workflow bar */
+.order-stepper{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px;background:var(--panel-alt);border:1px solid var(--border);border-radius:10px}
+.order-step{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);font-weight:600}
+.order-step-dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:#2a3136;border:1px solid var(--border);color:var(--muted);flex-shrink:0}
+.order-step.done{color:var(--ok)}
+.order-step.done .order-step-dot{background:#162d1e;border-color:var(--ok);color:var(--ok)}
+.order-step.active{color:#ffb37f}
+.order-step.active .order-step-dot{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+
+/* Payment toggle card */
+.order-pay-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;background:var(--panel-alt);border:1px solid var(--border);border-radius:10px}
+.order-pay-card.is-paid{border-color:#2f6841;background:rgba(111,207,139,.08)}
+.order-pay-card label{display:flex;align-items:center;justify-content:space-between;width:100%;cursor:pointer;color:#e8ecee;font-weight:700;font-size:13px;gap:12px}
+.order-pay-card input[type=checkbox]{width:20px;height:20px;accent-color:var(--ok);cursor:pointer;flex-shrink:0}
+
+/* Item & charge cards */
+.order-item-card{background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;padding:12px;display:grid;gap:10px}
+.order-item-card.is-packed{border-color:#2f6841}
+.order-item-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.order-item-head strong{font-size:13px;color:#f1f5f7;display:block}
+.order-item-head small{font-size:11px;color:var(--muted)}
+.order-item-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.order-charge-fields{display:grid;grid-template-columns:1.2fr 1.2fr 1fr;gap:10px}
+.order-total-card{display:flex;justify-content:space-between;align-items:center;padding:13px 15px;background:var(--panel-alt);border:1px solid var(--border);border-radius:10px}
+.order-total-card span{font-size:13px;color:var(--muted);font-weight:600}
+.order-total-card strong{font-size:20px;color:var(--accent);font-weight:800}
+.order-tracking-box{background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;padding:12px;display:grid;gap:10px}
+.order-tracking-row{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.order-tracking-row input{flex:1;min-width:180px}
+.order-share-box{display:grid;gap:8px}
+.order-scanner{display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-radius:9px;background:#111518}
+.order-scanner video{display:block;width:100%;max-height:280px;border-radius:6px;background:#000}
+.order-preview-card{background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;padding:12px;display:grid;gap:8px}
+.order-preview-badges{display:flex;gap:6px;flex-wrap:wrap}
+
+@media(max-width:720px){
+  .order-results table,.order-results tbody{display:block}
+  .order-results thead{position:absolute;clip-path:inset(50%)}
+  .order-results tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:12px;border-bottom:1px solid var(--border)}
+  .order-results td{display:block;border:0;padding:0;font-size:13px}
+  .order-results td:first-child{grid-column:1/-1;margin-bottom:4px}
+  .order-results td:not(:first-child)::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+  .order-item-fields,.order-charge-fields{grid-template-columns:1fr 1fr}
+  .order-charge-fields label:first-child{grid-column:1/-1}
+  .order-stepper{grid-template-columns:1fr;gap:6px}
+}
+</style>
 <script type="module" src="./orders.js"></script></body>
 </html>
