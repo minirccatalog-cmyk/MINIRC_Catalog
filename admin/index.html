@@ -1386,6 +1386,24 @@ boot();
 .order-preview-card{background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;padding:12px;display:grid;gap:8px}
 .order-preview-badges{display:flex;gap:6px;flex-wrap:wrap}
 
+/* Order feedback, readiness checklist, guide & animations */
+@keyframes order-drawer-in{from{opacity:.4;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes order-attention-pulse{0%,100%{box-shadow:0 0 0 0 rgba(238,133,133,0)}35%{box-shadow:0 0 0 3px rgba(238,133,133,.55);border-color:var(--err)}70%{box-shadow:0 0 0 1px rgba(238,133,133,.3);border-color:var(--err)}}
+@keyframes btn-spin{to{transform:rotate(360deg)}}
+#viewOrders.order-editing #orderDrawer{animation:order-drawer-in .18s cubic-bezier(.2,.8,.2,1)}
+#orderDrawer button:active:not(:disabled){transform:scale(.97)}
+.order-attention{animation:order-attention-pulse .65s ease-in-out 2;border-color:var(--err)!important}
+.order-readiness{display:grid;gap:6px;padding:11px 13px;background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;font-size:12px}
+.order-readiness.is-ready{border-color:#2f6841;background:rgba(111,207,139,.08)}
+.order-readiness-item{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.order-readiness-item.ok{color:var(--ok);font-weight:600}
+.order-readiness-item.todo{color:#ffd78a;font-weight:600}
+.order-guide{margin:0;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:#171c20;color:#c7d0d5;font-size:12px;line-height:1.5}
+.order-guide.is-ship{border-color:#2a5c80;background:#152533;color:#b8e1ff}
+.order-guide.is-done{border-color:#2f6841;background:#162d1e;color:#a8efc0}
+.btn-spinner{display:inline-block;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:btn-spin .65s linear infinite;vertical-align:-2px;margin-right:6px}
+#orderDrawerFooter button.is-saving{display:inline-flex;align-items:center;justify-content:center}
+
 @media(max-width:720px){
   .order-results table,.order-results tbody{display:block}
   .order-results thead{position:absolute;clip-path:inset(50%)}
@@ -1396,6 +1414,10 @@ boot();
   .order-item-fields,.order-charge-fields{grid-template-columns:1fr 1fr}
   .order-charge-fields label:first-child{grid-column:1/-1}
   .order-stepper{grid-template-columns:1fr;gap:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  #viewOrders.order-editing #orderDrawer,.order-attention,.btn-spinner{animation:none!important}
+  #orderDrawer button:active:not(:disabled){transform:none}
 }
 </style>
 <script type="module" src="./orders.js"></script></body>

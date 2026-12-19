@@ -63,17 +63,25 @@ try{
  await page.click('#backBtn');
  await page.locator('#editorPanel').waitFor({state:'hidden'});
 
- // Verify Option A Order Management view (table + slide-over drawer + save preserves packed status)
+ // Verify Option A Order Management view (pre-flight warning toast, pack all, tracking guide, save preserves packed status)
  await page.click('#openOrderDesk');
  await page.locator('#orderDeskResults tbody tr').first().waitFor({state:'visible'});
  assert.equal(await page.locator('#orderDeskResults tbody tr').count(),3);
  assert.equal(await page.locator('#navOrderCount').textContent(),'2');
  await page.locator('#orderDeskResults tbody tr').first().click();
  await page.locator('#orderDrawer').waitFor({state:'visible'});
+ // Clicking packed before packing all items MUST show error toast immediately
+ await page.locator('#orderDrawerFooter button.primary',{hasText:'จัดเตรียมเรียบร้อย'}).click();
+ await page.locator('#adminToast.error').waitFor({state:'visible'});
+ assert.match(await page.locator('#toastText').innerText(),/ยังแพ็คสินค้าไม่ครบ/);
  await page.getByRole('button',{name:'แพ็คครบทั้งหมด'}).click();
  await page.screenshot({path:'test-results/admin-orders-desktop.png',fullPage:true});
  await page.locator('#orderDrawerFooter button.primary',{hasText:'จัดเตรียมเรียบร้อย'}).click();
  await page.waitForFunction(()=>document.getElementById('orderDrawerStatus')?.textContent==='จัดเตรียมเรียบร้อย');
+ await page.waitForFunction(()=>!document.getElementById('adminToast')?.classList.contains('hidden')&&!document.getElementById('adminToast')?.classList.contains('error'));
+ // Tracking input and confirm-ship CTA MUST now be visible
+ await page.locator('#orderTrackingBox input[aria-label="เลขพัสดุไปรษณีย์ไทย"]').waitFor({state:'visible'});
+ await page.locator('#orderDrawerFooter button.primary',{hasText:'ยืนยันจัดส่ง'}).waitFor({state:'visible'});
  // Save while packed MUST keep packed status (must not revert to preparing)
  await page.locator('#orderDrawerFooter button',{hasText:'บันทึก'}).click();
  await page.waitForFunction(()=>document.getElementById('orderDrawerNotice')?.textContent?.includes('จัดเตรียมเรียบร้อย'));
