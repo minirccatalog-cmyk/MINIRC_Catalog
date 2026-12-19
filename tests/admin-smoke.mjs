@@ -75,16 +75,21 @@ try{
  await page.locator('#adminToast.error').waitFor({state:'visible'});
  assert.match(await page.locator('#toastText').innerText(),/ยังแพ็คสินค้าไม่ครบ/);
  await page.getByRole('button',{name:'แพ็คครบทั้งหมด'}).click();
+ // Enter spaced Thailand Post sticker number during preparing state
+ await page.locator('#orderTrackingBox input[aria-label="เลขพัสดุไปรษณีย์ไทย"]').fill('EL 9056 5021 0 TH');
  await page.screenshot({path:'test-results/admin-orders-desktop.png',fullPage:true});
  await page.locator('#orderDrawerFooter button.primary',{hasText:'จัดเตรียมเรียบร้อย'}).click();
  await page.waitForFunction(()=>document.getElementById('orderDrawerStatus')?.textContent==='จัดเตรียมเรียบร้อย');
  await page.waitForFunction(()=>!document.getElementById('adminToast')?.classList.contains('hidden')&&!document.getElementById('adminToast')?.classList.contains('error'));
- // Tracking input and confirm-ship CTA MUST now be visible
- await page.locator('#orderTrackingBox input[aria-label="เลขพัสดุไปรษณีย์ไทย"]').waitFor({state:'visible'});
- await page.locator('#orderDrawerFooter button.primary',{hasText:'ยืนยันจัดส่ง'}).waitFor({state:'visible'});
+ // Normalized tracking MUST persist in packed state and show confirm-ship CTA
+ assert.equal(await page.locator('#orderTrackingBox input[aria-label="เลขพัสดุไปรษณีย์ไทย"]').inputValue(),'EL905650210TH');
+ await page.locator('#orderDrawerFooter button.primary',{hasText:'ยืนยันนำส่งแล้ว'}).waitFor({state:'visible'});
  // Save while packed MUST keep packed status (must not revert to preparing)
  await page.locator('#orderDrawerFooter button',{hasText:'บันทึก'}).click();
  await page.waitForFunction(()=>document.getElementById('orderDrawerNotice')?.textContent?.includes('จัดเตรียมเรียบร้อย'));
+ // Confirm handoff transitions straight to นำส่งแล้ว without re-scanning
+ await page.locator('#orderDrawerFooter button.primary',{hasText:'ยืนยันนำส่งแล้ว'}).click();
+ await page.waitForFunction(()=>document.getElementById('orderDrawerStatus')?.textContent==='นำส่งแล้ว');
  await page.click('#orderDrawerClose');
  await page.locator('#orderDrawer').waitFor({state:'hidden'});
  assert.equal(errors.length,0,errors.join('\n'));

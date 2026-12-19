@@ -84,7 +84,7 @@ export default function Cart({cart,lang,line}:{cart:ReturnType<typeof useCart>;l
   setLink(value);
   await copy(value);
  }
- const labels:Record<string,string>={preparing:t('รอจัดเตรียมสินค้า','Preparing'),packed:t('จัดเตรียมเรียบร้อย','Packed'),shipped:t('จัดส่งแล้ว','Shipped'),cancelled:t('ยกเลิก','Cancelled')};
+ const labels:Record<string,string>={preparing:t('รอจัดเตรียมสินค้า','Preparing'),packed:t('จัดเตรียมเรียบร้อย (รอนำส่งไปรษณีย์ไทย)','Packed (ready for Thailand Post)'),shipped:t('นำส่งแล้ว','Handed to carrier / Shipped'),cancelled:t('ยกเลิก','Cancelled')};
  const totalQty=items.reduce((n,item)=>n+item.quantity,0);
  const pricedItems=items.filter(item=>item.price!==null);
  const hasUnpriced=pricedItems.length<items.length;

@@ -101,8 +101,10 @@ export async function orderRpc(method,[data],env){
  const {status,paid}=data;
  requireValue(['preparing','packed','shipped','cancelled'].includes(status)&&typeof paid==='boolean','สถานะออเดอร์หรือการชำระเงินไม่ถูกต้อง');
  if(status==='packed'||status==='shipped')requireValue(paid&&items.every(item=>item.packed===item.quantity),'กรุณายืนยันรับชำระเงินและแพ็คสินค้าให้ครบก่อน');
- const tracking=status==='shipped'?String(data.tracking||'').trim().toUpperCase():null;
- if(status==='shipped')requireValue(order.status==='packed'&&/^[A-Z]{2}[0-9]{9}TH$/.test(tracking),'กรุณาเปลี่ยนเป็น "จัดเตรียมเรียบร้อย" และกรอกเลขพัสดุไปรษณีย์ไทยให้ถูกต้อง (เช่น EA123456789TH)');
+ const rawTracking=String(data.tracking||'').replace(/\s+/g,'').toUpperCase();
+ if(rawTracking&&!/^[A-Z]{2}[0-9]{9}TH$/.test(rawTracking))throw Error('เลขพัสดุไปรษณีย์ไทยไม่ถูกต้อง (ต้องมี 13 หลัก เช่น EL905650210TH หรือ WB124461185TH)');
+ if(status==='shipped')requireValue(order.status==='packed'&&/^[A-Z]{2}[0-9]{9}TH$/.test(rawTracking),'กรุณาจัดเตรียมสินค้าให้เรียบร้อย และสแกนหรือกรอกเลขพัสดุไปรษณีย์ไทย 13 หลักก่อนเปลี่ยนเป็น "นำส่งแล้ว"');
+ const tracking=rawTracking||null;
  const now=Date.now();
  const result=await query(env,'UPDATE orders SET status=?,paid=?,items_json=?,charges_json=?,tracking=?,updated_at=?,shipped_at=?,version=version+1 WHERE id=? AND version=?',status,+paid,JSON.stringify(items),JSON.stringify(charges),tracking,now,status==='shipped'?now:null,data.id,data.version).run();
  requireValue(result.meta.changes===1,'ออเดอร์ถูกแก้ไขจากที่อื่น กรุณาโหลดใหม่');

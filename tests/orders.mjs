@@ -28,11 +28,20 @@ assert.equal((await lookup(recovery)).id,id);
 await rpc('Revoke',{id});
 assert.equal(await lookup(recovery),null);
 order.items[0].packed=2;
-order=await rpc('Save',{...order,status:'packed',paid:true,charges:[{label:'ค่าส่ง',detail:'ไปรษณีย์ไทย',amount:5000}]});
-assert.equal(order.total,95000);
-order=await rpc('Save',{...order,status:'shipped',tracking:'EA123456789TH'});
-assert.equal((await lookup(token)).tracking,'EA123456789TH');
-const dashboard=await rpc('List',{search:'ea123456789th',status:'shipped',paid:'1',sort:'high',page:99});
+// Reject invalid tracking during packed state
+await assert.rejects(()=>rpc('Save',{...order,status:'packed',paid:true,tracking:'BAD123'}),/เลขพัสดุไปรษณีย์ไทยไม่ถูกต้อง/);
+// Reject shipped without tracking
+const packedNoTrack=await rpc('Save',{...order,status:'packed',paid:true,charges:[{label:'ค่าส่ง',detail:'ไปรษณีย์ไทย',amount:5000}]});
+assert.equal(packedNoTrack.total,95000);
+await assert.rejects(()=>rpc('Save',{...packedNoTrack,status:'shipped'}),/กรุณาจัดเตรียมสินค้าให้เรียบร้อย/);
+// Save spaced sticker number while packed, normalize spaces, and expose via status lookup
+order=await rpc('Save',{...packedNoTrack,status:'packed',tracking:'EL 9056 5021 0 TH'});
+assert.equal(order.tracking,'EL905650210TH');
+assert.equal((await lookup(token)).tracking,'EL905650210TH');
+// Confirm shipped reusing saved tracking without re-typing
+order=await rpc('Save',{...order,status:'shipped'});
+assert.equal((await lookup(token)).tracking,'EL905650210TH');
+const dashboard=await rpc('List',{search:'el905650210th',status:'shipped',paid:'1',sort:'high',page:99});
 assert.equal(dashboard.total,1);
 assert.equal(dashboard.page,1);
 assert.equal(dashboard.orders[0].total,95000);

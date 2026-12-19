@@ -21,7 +21,7 @@ const ordersTab=document.getElementById('openOrderDesk');
 const demoMode=!window.google?.script?.run&&['localhost','127.0.0.1'].includes(location.hostname);
 const money=value=>new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB'}).format((value||0)/100);
 const dateFormat=new Intl.DateTimeFormat('th-TH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'});
-const statusNames={preparing:'รอจัดเตรียม',packed:'จัดเตรียมเรียบร้อย',shipped:'จัดส่งแล้ว',cancelled:'ยกเลิก'};
+const statusNames={preparing:'รอจัดเตรียม',packed:'จัดเตรียมเรียบร้อย',shipped:'นำส่งแล้ว',cancelled:'ยกเลิก'};
 const availNames={in_stock:'พร้อมจำหน่าย',out_of_stock:'สินค้าหมด',preorder:'สั่งจอง',unknown:'สอบถามสถานะ'};
 const pubNames={published:'เผยแพร่',draft:'ฉบับร่าง',hidden:'ซ่อนสินค้า'};
 
@@ -96,10 +96,14 @@ function demoRpc(method,data){
   if((data.status==='packed'||data.status==='shipped')&&(!data.paid||!data.items.every(i=>i.packed===i.quantity))){
    throw Error('กรุณายืนยันรับชำระเงินและแพ็คสินค้าให้ครบก่อน');
   }
-  const tracking=data.status==='shipped'?String(data.tracking||'').trim().toUpperCase():null;
-  if(data.status==='shipped'&&!/^[A-Z]{2}[0-9]{9}TH$/.test(tracking||'')){
-   throw Error('กรุณากรอกเลขพัสดุไปรษณีย์ไทยให้ถูกต้อง (เช่น EA123456789TH)');
+  const rawTracking=String(data.tracking||'').replace(/\s+/g,'').toUpperCase();
+  if(rawTracking&&!/^[A-Z]{2}[0-9]{9}TH$/.test(rawTracking)){
+   throw Error('เลขพัสดุไปรษณีย์ไทยไม่ถูกต้อง (ต้องมี 13 หลัก เช่น EL905650210TH หรือ WB124461185TH)');
   }
+  if(data.status==='shipped'&&!/^[A-Z]{2}[0-9]{9}TH$/.test(rawTracking)){
+   throw Error('กรุณาสแกนบาร์โค้ดหรือกรอกเลขพัสดุไปรษณีย์ไทย 13 หลักก่อนเปลี่ยนเป็น "นำส่งแล้ว"');
+  }
+  const tracking=rawTracking||null;
   const next={...structuredClone(data),tracking,version:prev.version+1,updatedAt:Date.now(),shippedAt:data.status==='shipped'?Date.now():prev.shippedAt};
   demoOrders[idx]=next;
   return {...structuredClone(next),total:demoCalcTotal(next)};
@@ -362,7 +366,7 @@ function renderStepper(o){
  const steps=[
   {num:'1',text:'ชำระเงิน',state:o.paid?'done':o.status==='cancelled'?'':'active'},
   {num:'2',text:'แพ็คสินค้า (จัดเตรียมเรียบร้อย)',state:o.status==='packed'||o.status==='shipped'||allPacked?'done':o.paid&&o.status==='preparing'?'active':''},
-  {num:'3',text:'ส่งขนส่ง (จัดส่งแล้ว)',state:o.status==='shipped'?'done':o.status==='packed'?'active':''}
+  {num:'3',text:'นำส่งแล้ว (ไปรษณีย์ไทย)',state:o.status==='shipped'?'done':o.status==='packed'?'active':''}
  ];
  for(const s of steps){
   const node=el('div','order-step '+s.state);
@@ -537,15 +541,19 @@ function renderOrder(){
  trackBox.id='orderTrackingBox';
  trackBox.append(el('h3','','การจัดส่งและลิงก์ติดตาม'));
  let trackInputEl=null;
- if(order.status==='preparing'){
-  trackBox.append(el('p','order-guide','เมื่อยืนยันรับชำระเงินและแพ็คสินค้าครบแล้ว กดปุ่ม "จัดเตรียมเรียบร้อย" — จากนั้นระบบจะเปิดช่องกรอก/สแกนเลขพัสดุไปรษณีย์ไทยและปุ่ม "ยืนยันจัดส่ง" (เปลี่ยนสถานะเป็น "จัดส่งแล้ว") เมื่อนำส่งให้ขนส่ง'));
- }else if(order.status==='packed'){
-  trackBox.append(el('p','order-guide is-ship','ขั้นตอนถัดไป: เมื่อนำส่งพัสดุให้ไปรษณีย์ไทยแล้ว ให้กรอกหรือสแกนเลขพัสดุ 13 หลักด้านล่าง แล้วกด "ยืนยันจัดส่ง" เพื่อเปลี่ยนสถานะเป็น "จัดส่งแล้ว" และส่งเลขพัสดุให้ลูกค้าดูได้ในลิงก์ติดตาม'));
-  const lbl=el('label','','เลขพัสดุไปรษณีย์ไทย');
+ if(order.status==='preparing'||order.status==='packed'){
+  if(order.status==='preparing'){
+   trackBox.append(el('p','order-guide','แปะสติ๊กเกอร์ไปรษณีย์ไทยบนกล่องแล้ว สามารถสแกนบาร์โค้ดหรือกรอกเลขพัสดุเก็บไว้ได้ทันทีตั้งแต่ขั้นตอนนี้ (ระบบตัดช่องว่างให้อัตโนมัติ) จากนั้นกด "จัดเตรียมเรียบร้อย"'));
+  }else if(order.tracking){
+   trackBox.append(el('p','order-guide is-done','✓ บันทึกเลขพัสดุ '+order.tracking+' ไว้แล้ว — เมื่อนำพัสดุไปส่งที่ไปรษณีย์ไทยเสร็จ กดปุ่ม "ยืนยันนำส่งแล้ว" ได้ทันที (ไม่ต้องสแกนซ้ำ)'));
+  }else{
+   trackBox.append(el('p','order-guide is-ship','กรุณาสแกนบาร์โค้ดหรือกรอกเลขพัสดุไปรษณีย์ไทย 13 หลักด้านล่าง จึงจะกดปุ่ม "ยืนยันนำส่งแล้ว" ได้'));
+  }
+  const lbl=el('label','','เลขพัสดุไปรษณีย์ไทย (ไม่บังคับตอนแพ็ค · บังคับก่อนนำส่ง)');
   const row=el('div','order-tracking-row');
-  const trackInput=el('input');trackInput.type='text';trackInput.value=order.tracking||'';trackInput.placeholder='เช่น EA123456789TH';
+  const trackInput=el('input');trackInput.type='text';trackInput.value=order.tracking||'';trackInput.placeholder='เช่น EL905650210TH หรือ WB124461185TH';
   trackInput.setAttribute('aria-label','เลขพัสดุไปรษณีย์ไทย');
-  trackInput.oninput=()=>{order.tracking=trackInput.value.trim().toUpperCase()};
+  trackInput.oninput=()=>{order.tracking=trackInput.value.replace(/\s+/g,'').toUpperCase()};
   trackInputEl=trackInput;
   const scanBtn=el('button','','สแกนบาร์โค้ด');scanBtn.type='button';
   const scanHolder=el('div');
@@ -554,7 +562,7 @@ function renderOrder(){
   lbl.append(row);
   trackBox.append(lbl,scanHolder);
  }else if(order.status==='shipped'&&order.tracking){
-  trackBox.append(el('p','order-guide is-done','✓ จัดส่งแล้ว · เลขพัสดุไปรษณีย์ไทย: '+order.tracking+' (ลูกค้าดูเลขพัสดุนี้ได้จากลิงก์ติดตาม)'));
+  trackBox.append(el('p','order-guide is-done','✓ นำส่งแล้ว · เลขพัสดุไปรษณีย์ไทย: '+order.tracking+' (สถานะสุดท้ายของออเดอร์)'));
  }else if(order.tracking){
   trackBox.append(el('p','subtle','เลขพัสดุไปรษณีย์ไทย: '+order.tracking));
  }
@@ -599,10 +607,10 @@ function renderOrder(){
   fNodes.push(saveBtn);
   if(order.status==='preparing'){
    const packBtn=el('button','primary','จัดเตรียมเรียบร้อย');packBtn.type='button';
-   packBtn.onclick=()=>void save('packed',packBtn);
+   packBtn.onclick=()=>void save('packed',packBtn,trackInputEl);
    fNodes.push(packBtn);
   }else if(order.status==='packed'){
-   const shipBtn=el('button','primary','ยืนยันจัดส่ง');shipBtn.type='button';
+   const shipBtn=el('button','primary','ยืนยันนำส่งแล้ว');shipBtn.type='button';
    shipBtn.onclick=()=>void save('shipped',shipBtn,trackInputEl);
    fNodes.push(shipBtn);
   }
@@ -635,25 +643,29 @@ async function save(nextStatus,activeBtn=null,trackInputEl=null){
    return;
   }
  }
- if(nextStatus==='shipped'){
-  const tracking=String(order.tracking||'').trim().toUpperCase();
-  if(!/^[A-Z]{2}[0-9]{9}TH$/.test(tracking)){
-   const msg='กรุณากรอกหรือสแกนเลขพัสดุไปรษณีย์ไทย 13 หลักให้ถูกต้อง (เช่น EA123456789TH)';
-   showToast(msg,true);showNotice(drawerNotice,msg,true);
-   if(trackInputEl){trackInputEl.focus();flashAttention([trackInputEl.closest('.order-tracking-box')])}
-   return;
-  }
-  order.tracking=tracking;
+ const tracking=String(order.tracking||'').replace(/\s+/g,'').toUpperCase();
+ if(tracking&&!/^[A-Z]{2}[0-9]{9}TH$/.test(tracking)){
+  const msg='เลขพัสดุไปรษณีย์ไทยไม่ถูกต้อง (ต้องมี 13 หลัก เช่น EL905650210TH หรือ WB124461185TH)';
+  showToast(msg,true);showNotice(drawerNotice,msg,true);
+  if(trackInputEl){trackInputEl.focus();flashAttention([trackInputEl.closest('.order-tracking-box')])}
+  return;
  }
+ if(nextStatus==='shipped'&&!/^[A-Z]{2}[0-9]{9}TH$/.test(tracking)){
+  const msg='กรุณาสแกนบาร์โค้ดหรือกรอกเลขพัสดุไปรษณีย์ไทย 13 หลักก่อนเปลี่ยนเป็น "นำส่งแล้ว"';
+  showToast(msg,true);showNotice(drawerNotice,msg,true);
+  if(trackInputEl){trackInputEl.focus();flashAttention([trackInputEl.closest('.order-tracking-box')])}
+  return;
+ }
+ order.tracking=tracking||null;
  const prevStatus=order.status;
- const label=nextStatus==='packed'?'กำลังอัปเดตเป็นจัดเตรียมเรียบร้อย':nextStatus==='shipped'?'กำลังยืนยันจัดส่ง':nextStatus==='cancelled'?'กำลังยกเลิกออเดอร์':'กำลังบันทึกออเดอร์';
+ const label=nextStatus==='packed'?'กำลังอัปเดตเป็นจัดเตรียมเรียบร้อย':nextStatus==='shipped'?'กำลังยืนยันนำส่งแล้ว':nextStatus==='cancelled'?'กำลังยกเลิกออเดอร์':'กำลังบันทึกออเดอร์';
  await run(async()=>{
   order=await rpc('adminOrderSave',{...order,status:nextStatus});
   renderOrder();
   const msg=order.status==='packed'&&prevStatus!=='packed'
-   ?'อัปเดตเป็น "จัดเตรียมเรียบร้อย" แล้ว — กรอกเลขพัสดุเมื่อส่งขนส่งได้เลย'
+   ?(order.tracking?'จัดเตรียมเรียบร้อยแล้ว · บันทึกพัสดุ '+order.tracking+' ไว้แล้ว':'อัปเดตเป็น "จัดเตรียมเรียบร้อย" แล้ว — สแกนหรือกรอกเลขพัสดุก่อนนำส่ง')
    :order.status==='shipped'
-   ?'ยืนยันจัดส่งแล้ว · พัสดุ '+order.tracking
+   ?'ยืนยันนำส่งแล้ว · พัสดุ '+order.tracking
    :order.status==='cancelled'
    ?'ยกเลิกออเดอร์เรียบร้อยแล้ว'
    :'บันทึกออเดอร์แล้ว ('+(statusNames[order.status]||order.status)+')';
@@ -671,9 +683,13 @@ async function scanBarcode(input,holder){
  const {BrowserMultiFormatReader}=await import('@zxing/browser');
  const reader=new BrowserMultiFormatReader();
  const box=el('div','order-scanner');
+ const viewport=el('div','order-scanner-viewport');
  const video=el('video');video.playsInline=true;video.muted=true;
+ const guide=el('div','order-scanner-guide');guide.setAttribute('aria-hidden','true');
+ viewport.append(video,guide);
+ const hint=el('p','subtle','จัดบาร์โค้ดให้อยู่ในกรอบแนวนอน (รองรับสติ๊กเกอร์ EMS/ไปรษณีย์ไทย 13 หลัก)');
  const cancelBtn=el('button','danger','ปิดกล้อง');cancelBtn.type='button';
- box.append(video,cancelBtn);
+ box.append(viewport,hint,cancelBtn);
  holder.replaceChildren(box);
  let controls=null,timer=null,observer=null,settled=false;
  let finish;
@@ -688,9 +704,9 @@ async function scanBarcode(input,holder){
   observer=new MutationObserver(()=>{if(viewOrders.classList.contains('hidden')||!viewOrders.classList.contains('order-editing'))finish(null)});
   observer.observe(viewOrders,{attributes:true,attributeFilter:['class']});
   timer=setTimeout(()=>finish(null,Error('ยังไม่พบเลขพัสดุภายใน 20 วินาที กรุณาลองใหม่หรือพิมพ์ด้วยมือ')),20000);
-  reader.decodeFromConstraints({video:{facingMode:{ideal:'environment'}}},video,(res,err,scanner)=>{
+  reader.decodeFromConstraints({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}},video,(res,err,scanner)=>{
    controls=scanner;
-   const text=res?.getText().trim().toUpperCase();
+   const text=res?.getText().replace(/\s+/g,'').toUpperCase();
    if(text&&/^[A-Z]{2}[0-9]{9}TH$/.test(text))finish(text);
   }).then(scanner=>{controls=scanner;if(!video.isConnected)scanner.stop()}).catch(e=>finish(null,e));
  });
