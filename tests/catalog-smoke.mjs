@@ -46,6 +46,19 @@ try{
  assert.equal(await mobile.locator('.sidebar').evaluate(e=>e.classList.contains('is-open')),false);
  await mobile.locator('.card').click();
  assert.equal(await mobile.locator('dialog.detail-dialog').isVisible(),true);
- console.log('PASS: desktop and mobile rendering, images, theme persistence, languages, search, category, sort, availability, detail dialog, drawer, width fit.');
+ await mobile.locator('dialog.detail-dialog .detail-close').click();
+ // Verify customer My Orders tracking copy card on mobile
+ await mobile.route('**/api/orders/status',async route=>{
+  await route.fulfill({json:{order:{status:'shipped',total:95000,tracking:'EL905650210TH',items:[{id:'m1',name:'มอเตอร์บัสเลส 2212',nameEn:'2212 Motor',quantity:2,price:45000}],charges:[{label:'ค่าจัดส่ง',amount:5000}]}}});
+ });
+ await mobile.goto('http://127.0.0.1:5178/#track='+'a'.repeat(32)+'.'+'b'.repeat(64));
+ await mobile.locator('.order-tracking-card').waitFor({state:'visible'});
+ assert.equal(await mobile.locator('.order-tracking-code').textContent(),'EL905650210TH');
+ await mobile.locator('.order-copy-btn').click();
+ await mobile.locator('.order-copy-btn.is-copied').waitFor({state:'visible'});
+ assert.match(await mobile.locator('.order-copy-btn').innerText(),/คัดลอกแล้ว/);
+ assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await mobile.screenshot({path:'test-results/mobile-my-orders-tracking.png'});
+ console.log('PASS: desktop and mobile rendering, images, theme persistence, languages, search, category, sort, availability, detail dialog, drawer, width fit, My Orders tracking copy.');
  console.log('Note: headless browser is not a 120 Hz display; no real-device 120 FPS claim.');
 }finally{await browser.close()}

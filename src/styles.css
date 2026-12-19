@@ -79,6 +79,27 @@ dialog:has(.gallery.is-full){width:100vw;max-width:100vw;height:100dvh;max-heigh
 .order-status-pill.shipped{border-color:#2d85b8;color:#2d85b8}
 .order-status-pill.packed{border-color:#1c8a4b;color:#1c8a4b}
 .order-status-pill.cancelled{border-color:#b84c4c;color:#b84c4c}
+.order-tracking-card{padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);display:grid;gap:8px}
+.order-tracking-label{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.2px}
+.order-tracking-main{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+.order-tracking-code{
+  flex:1;min-width:145px;padding:8px 11px;border:1px dashed var(--line);border-radius:7px;
+  background:var(--body);color:var(--text);font-family:Consolas,Monaco,monospace;font-size:15px;
+  font-weight:800;letter-spacing:.9px;text-align:left;user-select:all;
+}
+.order-tracking-code:hover{border-color:var(--accent)}
+.order-copy-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 13px;
+  border:0;border-radius:7px;background:var(--accent);color:var(--accent-ink);
+  font-size:13px;font-weight:750;white-space:nowrap;transition:background-color .15s,transform .12s;
+}
+.order-copy-btn:active{transform:scale(.97)}
+.order-copy-btn.is-copied{background:#087c3d;color:#fff}
+.order-track-web{
+  display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;
+  color:var(--accent);text-decoration:none;width:fit-content;
+}
+.order-track-web:hover{text-decoration:underline}
 @media(max-width:400px){
   .top-inner{gap:6px;padding-inline:10px}
   .brandmark{font-size:21px}

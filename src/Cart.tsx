@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {ShoppingCart,X} from 'lucide-react';
+import {Check,Copy,ExternalLink,ShoppingCart,X} from 'lucide-react';
 import type {Lang,Product} from './types';
 
 type Item={id:string;name:Product['name'];price:number|null;quantity:number};
@@ -28,6 +28,9 @@ export default function Cart({cart,lang,line}:{cart:ReturnType<typeof useCart>;l
  const [mode,setMode]=useState<'cart'|'orders'>('cart');
  const [link,setLink]=useState('');
  const [notice,setNotice]=useState('');
+ const [copiedTicket,setCopiedTicket]=useState<string|null>(null);
+ const copiedTimer=useRef<number|undefined>(undefined);
+ useEffect(()=>()=>{if(copiedTimer.current)clearTimeout(copiedTimer.current)},[]);
  const [approved,setApproved]=useState<Record<string,Status>>({});
  const approvedRef=useRef(approved);
  useEffect(()=>{approvedRef.current=approved},[approved]);
@@ -35,12 +38,17 @@ export default function Cart({cart,lang,line}:{cart:ReturnType<typeof useCart>;l
  const money=(value:number)=>new Intl.NumberFormat(th?'th-TH':'en-TH',{style:'currency',currency:'THB'}).format(value);
  function open(next:'cart'|'orders'){setMode(next);if(!dialog.current?.open)dialog.current?.showModal()}
  useEffect(()=>{
-  const match=location.hash.match(/^#track=([a-f0-9]{32})\.([a-f0-9]{64})$/);
-  if(!match)return;
-  const [,id,token]=match;
-  setTickets(previous=>previous.some(ticket=>ticket.id===id&&ticket.token===token)?previous:[...previous.filter(ticket=>ticket.id!==id),{id,token}]);
-  history.replaceState(null,'',location.pathname+location.search);
-  open('orders');
+  function consumeTrackHash(){
+   const match=location.hash.match(/^#track=([a-f0-9]{32})\.([a-f0-9]{64})$/);
+   if(!match)return;
+   const [,id,token]=match;
+   setTickets(previous=>previous.some(ticket=>ticket.id===id&&ticket.token===token)?previous:[...previous.filter(ticket=>ticket.id!==id),{id,token}]);
+   history.replaceState(null,'',location.pathname+location.search);
+   open('orders');
+  }
+  consumeTrackHash();
+  window.addEventListener('hashchange',consumeTrackHash);
+  return ()=>window.removeEventListener('hashchange',consumeTrackHash);
  },[setTickets]);
  useEffect(()=>{
   const controller=new AbortController();
@@ -66,9 +74,30 @@ export default function Cart({cart,lang,line}:{cart:ReturnType<typeof useCart>;l
   window.addEventListener('focus',refresh);
   return ()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',refresh)};
  },[tickets,setTickets]);
+ async function copyText(value:string){
+  try{
+   await navigator.clipboard.writeText(value);
+   return true;
+  }catch{
+   try{
+    const ta=document.createElement('textarea');
+    ta.value=value;ta.readOnly=true;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.append(ta);ta.select();
+    const ok=document.execCommand('copy');
+    ta.remove();
+    return ok;
+   }catch{return false}
+  }
+ }
  async function copy(value:string){
-  try{await navigator.clipboard.writeText(value);setNotice(t('คัดลอกลิงก์แล้ว กดปุ่มเปิด LINE แล้ววางส่งให้ร้านได้เลย','Link copied. Open LINE and paste it to the shop.'));return true}
-  catch{setNotice(t('เบราว์เซอร์ไม่อนุญาตคัดลอกอัตโนมัติ กรุณากดคัดลอกลิงก์ด้านล่าง','Please select and copy the link below'));return false}
+  if(await copyText(value)){setNotice(t('คัดลอกลิงก์แล้ว กดปุ่มเปิด LINE แล้ววางส่งให้ร้านได้เลย','Link copied. Open LINE and paste it to the shop.'));return true}
+  setNotice(t('เบราว์เซอร์ไม่อนุญาตคัดลอกอัตโนมัติ กรุณากดคัดลอกลิงก์ด้านล่าง','Please select and copy the link below'));return false;
+ }
+ async function copyTracking(ticketId:string,tracking:string){
+  await copyText(tracking);
+  setCopiedTicket(ticketId);
+  if(copiedTimer.current)clearTimeout(copiedTimer.current);
+  copiedTimer.current=window.setTimeout(()=>setCopiedTicket(prev=>prev===ticketId?null:prev),2200);
  }
  function updateQty(id:string,qty:number){
   const quantity=Math.max(1,Math.min(999,Math.trunc(qty)||1));
@@ -158,7 +187,19 @@ export default function Cart({cart,lang,line}:{cart:ReturnType<typeof useCart>;l
         {order.charges.map((charge,index)=><li key={index}>{charge.label} · {money(charge.amount/100)}</li>)}
        </ul>
        <p><strong>{t('ยอดรวม','Total')}: {money(order.total/100)}</strong></p>
-       {order.tracking&&<p>{t('เลขพัสดุไปรษณีย์ไทย','Thailand Post tracking')}: <strong>{order.tracking}</strong></p>}
+       {order.tracking&&<div className="order-tracking-card">
+        <div className="order-tracking-label">{t('เลขพัสดุไปรษณีย์ไทย','Thailand Post tracking')}</div>
+        <div className="order-tracking-main">
+         <button type="button" className="order-tracking-code" onClick={()=>void copyTracking(ticket.id,order.tracking!)} title={t('แตะเพื่อคัดลอกเลขพัสดุ','Tap to copy tracking number')}>{order.tracking}</button>
+         <button type="button" className={'order-copy-btn'+(copiedTicket===ticket.id?' is-copied':'')} onClick={()=>void copyTracking(ticket.id,order.tracking!)}>
+          {copiedTicket===ticket.id?<><Check size={15} aria-hidden="true"/><span>{t('คัดลอกแล้ว','Copied')}</span></>:<><Copy size={15} aria-hidden="true"/><span>{t('คัดลอกเลขพัสดุ','Copy')}</span></>}
+         </button>
+        </div>
+        <a className="order-track-web" href={'https://track.thailandpost.co.th/?trackNumber='+encodeURIComponent(order.tracking)} target="_blank" rel="noopener noreferrer" onClick={()=>void copyTracking(ticket.id,order.tracking!)}>
+         <span>{t('คัดลอก & เปิดเว็บเช็กพัสดุไปรษณีย์ไทย','Copy & track on Thailand Post')}</span>
+         <ExternalLink size={14} aria-hidden="true"/>
+        </a>
+       </div>}
        <div className="order-link-actions">
         <button type="button" className="order-remove" onClick={()=>setTickets(previous=>previous.filter(entry=>entry.id!==ticket.id))}>{t('ลบรายการออกจากเครื่อง','Remove from device')}</button>
        </div>
