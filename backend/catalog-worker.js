@@ -41,8 +41,14 @@ export async function catalog(url,env){
  env.DB.prepare('SELECT COUNT(*) count'+from+where).bind(...args),
  env.DB.prepare('SELECT p.*,b.name AS brand_name'+from+where+' ORDER BY '+order+' LIMIT ? OFFSET ?').bind(...args,PAGE_SIZE,(page-1)*PAGE_SIZE),
  env.DB.prepare("SELECT id,name_th,name_en,parent_id FROM categories WHERE version=? AND status='published' ORDER BY sort_order,id").bind(v),
- env.DB.prepare("SELECT DISTINCT b.name"+from+" WHERE p.version=? AND p.status='published' AND c.status='published' AND b.status='published' ORDER BY b.name").bind(v)
+ env.DB.prepare("SELECT DISTINCT b.name"+from+" WHERE p.version=? AND p.status='published' AND c.status='published' AND b.status='published' ORDER BY b.name").bind(v),
+ env.DB.prepare("SELECT DISTINCT p.category_id,b.name"+from+" WHERE p.version=? AND p.status='published' AND c.status='published' AND b.status='published' ORDER BY p.category_id,b.name").bind(v)
  ]);
+ const categoryBrands={};
+ for(const row of batch[4].results||[]){
+  if(!categoryBrands[row.category_id])categoryBrands[row.category_id]=[];
+  categoryBrands[row.category_id].push(row.name);
+ }
  const rows=batch[1].results||[],ids=rows.map(p=>p.id);
  let specs=[],images=[],facets=[];
  if(ids.length){
@@ -56,7 +62,7 @@ export async function catalog(url,env){
  specs:specs.filter(s=>s.product_id===p.id).map(s=>({label:localized(s.label_th,s.label_en),value:localized(s.value_th,s.value_en)})),
  images:images.filter(i=>i.product_id===p.id&&i.storage_provider==='imagekit').map(i=>{const endpoint=env.IMAGEKIT_URL_ENDPOINT,path=i.object_key,url=pathUrl(endpoint,path);if(!url)return null;return {url,thumb:pathUrl(endpoint+'/tr:w-500,q-75,f-auto',path),alt:localized(i.alt_th,i.alt_en)}}).filter(Boolean)
  }));
- return json({revision:state.revision,total:batch[0].results?.[0]?.count||0,products,categories:(batch[2].results||[]).map(c=>({id:c.id,name:localized(c.name_th,c.name_en),parent:c.parent_id})),brands:(batch[3].results||[]).map(b=>b.name),facets},200,true);
+ return json({revision:state.revision,total:batch[0].results?.[0]?.count||0,products,categories:(batch[2].results||[]).map(c=>({id:c.id,name:localized(c.name_th,c.name_en),parent:c.parent_id})),brands:(batch[3].results||[]).map(b=>b.name),categoryBrands,facets},200,true);
 }
 export default {async fetch(request,env,ctx){
  const url=new URL(request.url);

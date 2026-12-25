@@ -25,4 +25,6 @@ assert.equal((await get('sort=price-desc')).body.products[0].id,'p15');
 assert.equal((await get('category=hidden')).body.total,0);
 assert.equal((await get('brand=Example')).body.total,16);
 assert.equal((await get('category=motor')).body.facets[0].values[0].en,'980');
-console.log('PASS: catalog API using isolated SQLite fixture; pagination, search, filters, price, published visibility, image URL and facet data.');
+assert.deepEqual((await get()).body.categoryBrands.motor,['Example']);
+assert.equal((await get()).body.categoryBrands.hidden,undefined);
+console.log('PASS: catalog API using isolated SQLite fixture; pagination, search, filters, price, published visibility, image URL, categoryBrands and facet data.');

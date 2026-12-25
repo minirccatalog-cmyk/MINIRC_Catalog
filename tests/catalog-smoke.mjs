@@ -43,6 +43,12 @@ try{
  assert.equal(await mobile.locator('.sidebar').evaluate(e=>e.classList.contains('is-open')),true);
  await mobile.locator('.category').filter({hasText:'มอเตอร์'}).click();
  assert.equal(await mobile.locator('.card').count(),1);
+ // Accordion expands showing brands for this category; choosing "ทั้งหมดในหมวดนี้" or a brand closes the drawer
+ const subAll=mobile.locator('.category-sub button',{hasText:'ทั้งหมดในหมวดนี้'});
+ if(await subAll.count()){
+  await subAll.waitFor({state:'visible'});
+  await subAll.click();
+ }
  assert.equal(await mobile.locator('.sidebar').evaluate(e=>e.classList.contains('is-open')),false);
  await mobile.locator('.card').click();
  assert.equal(await mobile.locator('dialog.detail-dialog').isVisible(),true);
