@@ -100,6 +100,34 @@ dialog:has(.gallery.is-full){width:100vw;max-width:100vw;height:100dvh;max-heigh
   color:var(--accent);text-decoration:none;width:fit-content;
 }
 .order-track-web:hover{text-decoration:underline}
+.utility-cols{border-top:1px solid #ffffff26;padding:8px 4px;display:grid;gap:7px}
+.utility-cols-label{display:flex;align-items:center;gap:10px;font-size:13px;color:#fff}
+.utility-popover .utility-cols-options{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.utility-popover .utility-cols-options button{min-height:34px;justify-content:center;padding:5px 0;border:1px solid #596368;border-radius:6px;background:#ffffff0d;color:#d8dfe3;font-size:13px;font-weight:700}
+.utility-popover .utility-cols-options button+button{border-top:1px solid #596368}
+.utility-popover .utility-cols-options button.is-active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+@media(max-width:720px){
+  :root[data-mobile-cols="2"] .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  :root[data-mobile-cols="3"] .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  :root[data-mobile-cols="3"] .card-body{padding:7px}
+  :root[data-mobile-cols="3"] .card h2{font-size:11.5px;line-height:1.3;min-height:30px;margin:3px 0}
+  :root[data-mobile-cols="3"] .sku{font-size:8.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  :root[data-mobile-cols="3"] .spec-line{display:none}
+  :root[data-mobile-cols="3"] .card-bottom{padding-top:6px}
+  :root[data-mobile-cols="3"] .card-bottom strong{font-size:14px}
+  :root[data-mobile-cols="3"] .details-arrow svg{width:15px;height:15px}
+  :root[data-mobile-cols="3"] .status{font-size:8px;padding:2px 4px;top:4px;left:4px}
+  :root[data-mobile-cols="4"] .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  :root[data-mobile-cols="4"] .card{border-radius:5px}
+  :root[data-mobile-cols="4"] .card-body{padding:5px}
+  :root[data-mobile-cols="4"] .card h2{font-size:10px;line-height:1.25;min-height:25px;margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  :root[data-mobile-cols="4"] .sku{font-size:7.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  :root[data-mobile-cols="4"] .spec-line{display:none}
+  :root[data-mobile-cols="4"] .card-bottom{padding-top:4px}
+  :root[data-mobile-cols="4"] .card-bottom strong{font-size:12px}
+  :root[data-mobile-cols="4"] .details-arrow{display:none}
+  :root[data-mobile-cols="4"] .status{font-size:7px;padding:1px 3px;top:3px;left:3px}
+}
 @media(max-width:400px){
   .top-inner{gap:6px;padding-inline:10px}
   .brandmark{font-size:21px}
