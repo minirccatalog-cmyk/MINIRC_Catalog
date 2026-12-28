@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS board_posts (
  body_en TEXT NOT NULL DEFAULT '',
  image_key TEXT NOT NULL DEFAULT '',
  image_file_id TEXT NOT NULL DEFAULT '',
+ media_url TEXT NOT NULL DEFAULT '',
  link_sku TEXT NOT NULL DEFAULT '',
  pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1)),
  status TEXT NOT NULL DEFAULT 'published' CHECK(status IN ('draft','published')),

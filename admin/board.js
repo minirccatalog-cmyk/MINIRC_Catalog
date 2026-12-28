@@ -72,6 +72,7 @@ async function rpc(method, ...args) {
           kind: o.kind,
           status: o.status,
           linkSku: o.linkSku || '',
+          mediaUrl: o.mediaUrl || '',
           pinned: !!o.pinned,
           title: { th: o.titleTh, en: o.titleEn || '' },
           body: { th: o.bodyTh || '', en: o.bodyEn || '' },
@@ -83,6 +84,7 @@ async function rpc(method, ...args) {
           kind: o.kind || 'announcement',
           status: o.status || 'published',
           linkSku: o.linkSku || '',
+          mediaUrl: o.mediaUrl || '',
           pinned: !!o.pinned,
           title: { th: o.titleTh, en: o.titleEn || '' },
           body: { th: o.bodyTh || '', en: o.bodyEn || '' },
@@ -234,6 +236,7 @@ function openEditor(post = null) {
   f.elements.kind.value = post?.kind || 'announcement';
   f.elements.status.value = post?.status || 'published';
   f.elements.linkSku.value = post?.linkSku || '';
+  f.elements.mediaUrl.value = post?.mediaUrl || '';
   f.elements.pinned.checked = !!post?.pinned;
   f.elements.titleTh.value = post?.title?.th || '';
   f.elements.titleEn.value = post?.title?.en || '';
@@ -369,6 +372,7 @@ function wire() {
         kind: f.elements.kind.value,
         status: f.elements.status.value,
         linkSku: f.elements.linkSku.value,
+        mediaUrl: f.elements.mediaUrl.value.trim(),
         pinned: f.elements.pinned.checked,
         titleTh: f.elements.titleTh.value,
         titleEn: f.elements.titleEn.value,

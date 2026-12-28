@@ -62,8 +62,15 @@ const pub1 = await boardRpc('adminPostSave', [{
   status: 'published',
   pinned: false,
   titleTh: 'สินค้าใหม่ล็อตแรก',
+  mediaUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   linkSku: 'DEMO-M2212',
 }], env);
+await assert.rejects(() => boardRpc('adminPostSave', [{
+  kind: 'announcement',
+  status: 'published',
+  titleTh: 'bad url',
+  mediaUrl: 'javascript:alert(1)',
+}], env));
 const pubPinned = await boardRpc('adminPostSave', [{
   kind: 'promo',
   status: 'published',
@@ -76,6 +83,7 @@ assert.equal(pubBoard.posts.length, 2, 'only published posts visible');
 assert.equal(pubBoard.posts[0].id, pubPinned.post.id, 'pinned post comes first');
 assert.equal(pubBoard.posts[1].id, pub1.post.id);
 assert.equal(pubBoard.posts[1].linkSku, 'DEMO-M2212');
+assert.equal(pubBoard.posts[1].mediaUrl, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 
 // Admin sees all 3 posts (draft + published)
 const adminList = await boardRpc('adminPostList', [], env);

@@ -23,7 +23,15 @@ const cleanOne = (x, list) => {
   if (!list.includes(x)) throw Error('Invalid value');
   return x;
 };
-const flag = (x) => (x === true || x === 1 || x === '1' || x === 'true' ? 1 : 0);
+const cleanUrl = (x) => {
+  const s = String(x ?? '').trim();
+  if (!s) return '';
+  if (s.length > 500) throw Error('URL is too long');
+  let u;
+  try { u = new URL(s); } catch { throw Error('ลิงก์วิดีโอ/โพสต์ไม่ถูกต้อง'); }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw Error('รองรับเฉพาะลิงก์ https:// หรือ http://');
+  return u.href;
+};
 
 function pathUrl(endpoint, path) {
   if (typeof endpoint !== 'string' || !endpoint.trim() || typeof path !== 'string' || !path.trim()) return '';
@@ -68,6 +76,7 @@ function serializePost(row, endpoint) {
     imageKey: key,
     imageUrl,
     imageThumb,
+    mediaUrl: row.media_url || '',
     linkSku: row.link_sku || '',
     pinned: !!row.pinned,
     status: row.status || 'published',
@@ -166,20 +175,21 @@ export async function boardRpc(method, args, env) {
     const titleEn = cleanText(o.titleEn ?? o.title?.en ?? '', 160);
     const bodyTh = cleanText(o.bodyTh ?? o.body?.th ?? '', 4000);
     const bodyEn = cleanText(o.bodyEn ?? o.body?.en ?? '', 4000);
+    const mediaUrl = cleanUrl(o.mediaUrl ?? o.media_url ?? '');
     const linkSku = cleanText(o.linkSku ?? '', 100);
-    const pinned = flag(o.pinned);
+    const pinned = o.pinned === true || o.pinned === 1 || o.pinned === '1' || o.pinned === 'true' ? 1 : 0;
     const now = new Date().toISOString();
     if (existing) {
       await env.DB.prepare(
-        'UPDATE board_posts SET kind=?, title_th=?, title_en=?, body_th=?, body_en=?, link_sku=?, pinned=?, status=?, updated_at=? WHERE id=?'
+        'UPDATE board_posts SET kind=?, title_th=?, title_en=?, body_th=?, body_en=?, media_url=?, link_sku=?, pinned=?, status=?, updated_at=? WHERE id=?'
       )
-        .bind(kind, titleTh, titleEn, bodyTh, bodyEn, linkSku, pinned, status, now, pid)
+        .bind(kind, titleTh, titleEn, bodyTh, bodyEn, mediaUrl, linkSku, pinned, status, now, pid)
         .run();
     } else {
       await env.DB.prepare(
-        "INSERT INTO board_posts (id,kind,title_th,title_en,body_th,body_en,image_key,image_file_id,link_sku,pinned,status,created_at,updated_at) VALUES (?,?,?,?,?,?,'','',?,?,?,?,?)"
+        "INSERT INTO board_posts (id,kind,title_th,title_en,body_th,body_en,image_key,image_file_id,media_url,link_sku,pinned,status,created_at,updated_at) VALUES (?,?,?,?,?,?,'','',?,?,?,?,?,?)"
       )
-        .bind(pid, kind, titleTh, titleEn, bodyTh, bodyEn, linkSku, pinned, status, now, now)
+        .bind(pid, kind, titleTh, titleEn, bodyTh, bodyEn, mediaUrl, linkSku, pinned, status, now, now)
         .run();
     }
     const row = await env.DB.prepare('SELECT * FROM board_posts WHERE id=?').bind(pid).first();
