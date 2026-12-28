@@ -18,8 +18,8 @@
       "destination": "/admin/index.html"
     },
     {
-      "source": "/api/orders/status",
-      "destination": "https://minirc-api.minirc-catalog.workers.dev/api/orders/status"
+      "source": "/api/board",
+      "destination": "https://minirc-api.minirc-catalog.workers.dev/api/board"
     }
   ],
   "headers": [

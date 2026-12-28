@@ -1,4 +1,4 @@
-import type {Catalog,Product} from './types';
+import type {BoardData,Catalog,Product} from './types';
 const labels=(th:string,en:string)=>({th,en});
 const categories=[
 ['aircraft','เครื่องบิน','Aircraft'],['motor','มอเตอร์','Motors'],['propeller','ใบพัด','Propellers'],['servo','เซอร์โว','Servos'],['radio','รีโมทและรีซีฟเวอร์','Radio & Receiver'],['battery','แบตเตอรี่','Batteries'],['esc','สปีดคอนโทรล','ESC'],['cars','รถบังคับ','RC Cars'],['fpv','โดรนและ FPV','Drone & FPV'],['boats','เรือบังคับ','RC Boats'],['helicopter','เฮลิคอปเตอร์','Helicopters'],['charger','เครื่องชาร์จ','Chargers'],['accessories','อะไหล่และอุปกรณ์','Accessories']
@@ -15,3 +15,44 @@ p('d7','DEMO-E40','สปีดคอนโทรล 40A Brushless','40A Brushle
 p('d8','DEMO-X4','รถบังคับออฟโรด 4WD','4WD Off-Road RC Truck','cars',3290,'MINI RC Demo',7,'ตัวอย่างโมเดลรถบังคับ','Example off-road truck.',[['ระบบขับเคลื่อน','Drive','4WD','4WD'],['มาตราส่วน','Scale','1:16','1:16']], 'out_of_stock'),
 p('d9','DEMO-Q5','โดรน FPV ขนาด 5 นิ้ว','5-inch FPV Quadcopter','fpv',4590,'MINI RC Demo',8,'ตัวอย่างโดรนสำหรับบิน FPV','Example FPV quadcopter.',[['ขนาด','Size','5 นิ้ว','5 in'],['เฟรม','Frame','คาร์บอน','Carbon']],'preorder')
 ]};
+
+export const defaultSite:BoardData['site']={
+  heroImageUrl:'/hero-banner.jpg',
+  heroTitle:{th:'MINI RC',en:'MINI RC'},
+  heroSubtitle:{th:'แคตตาล็อกอุปกรณ์ RC คุณภาพ พร้อมให้คำปรึกษาและสั่งซื้อผ่าน LINE',en:'RC Parts & Models Catalogue — Direct Inquiry via LINE'},
+};
+
+export const demoBoard:BoardData={
+  site:defaultSite,
+  posts:[
+    {
+      id:'demo-post-1',
+      kind:'announcement',
+      title:labels('ยินดีต้อนรับสู่แคตตาล็อก MINI RC โฉมใหม่','Welcome to the new MINI RC Catalogue'),
+      body:labels('ดูรายการสินค้า ราคา และสเปกได้ทันที กดปุ่ม "แคปภาพส่ง LINE" ในหน้ารายละเอียดสินค้า เพื่อบันทึกภาพสรุปส่งสอบถามทางร้านได้เลยครับ','Browse specs and prices anytime. Tap "Capture for LINE" on any product page to save or share a clean summary card with our shop.'),
+      pinned:true,
+      status:'published',
+      updatedAt:'2026-12-28T10:00:00.000Z',
+    },
+    {
+      id:'demo-post-2',
+      kind:'new_arrival',
+      title:labels('สินค้าเข้าใหม่: มอเตอร์บรัชเลส 2212 980KV','New Arrival: Brushless Motor 2212 980KV'),
+      body:labels('เหมาะสำหรับเครื่องบินโฟมฝึกบินและโปรเจกต์ RC ขนาดกลาง รองรับแบตเตอรี่ 2–3S พร้อมจำหน่ายแล้ว','Great for foam trainers and mid-size RC builds. Supports 2–3S LiPo. Now in stock.'),
+      linkSku:'DEMO-M2212',
+      pinned:false,
+      status:'published',
+      updatedAt:'2026-12-27T09:00:00.000Z',
+    },
+    {
+      id:'demo-post-3',
+      kind:'promo',
+      title:labels('เปิดรับจองโดรน FPV ขนาด 5 นิ้ว ล็อตใหม่','Preorder Open: 5-inch FPV Quadcopter'),
+      body:labels('เฟรมคาร์บอน แข็งแรง ทนทาน สนใจสอบถามรายละเอียดและคิวจัดส่งผ่าน LINE @MINIRC1','Carbon frame build. Contact us on LINE @MINIRC1 for delivery schedule and setup advice.'),
+      linkSku:'DEMO-Q5',
+      pinned:false,
+      status:'published',
+      updatedAt:'2026-12-26T08:00:00.000Z',
+    },
+  ],
+};

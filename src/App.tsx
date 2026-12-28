@@ -1,89 +1,278 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,Box,ArrowLeft,ArrowRight,ImageOff,Info,Check,RefreshCw,MessageCircle,Phone,MoreVertical,Globe} from 'lucide-react';
-import type {Lang,Product,Catalog,Localized} from './types';
-import {demo} from './demo';
+import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
+import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid} from 'lucide-react';
+import type {BoardData,Catalog,Lang,Localized,Product} from './types';
+import {defaultSite,demo,demoBoard} from './demo';
 import Gallery,{Pic} from './Gallery';
+import Board from './Board';
+import ShareCard from './ShareCard';
+
 type Theme='industrial'|'performance';
 type GridCols=2|3|4;
 type Sort='featured'|'price-asc'|'price-desc'|'name';
+type View='home'|'catalog';
 type Data=Catalog&{total?:number;brands?:string[];categoryBrands?:Record<string,string[]>;facets?:{label:Localized;values:Localized[]}[]};
+
 const PAGE=12;
 const SHOP_LINE_URL='https://line.me/R/ti/p/@kcv3426r';
 const SHOP_LINE_ID='@MINIRC1';
 const SHOP_TEL='085-9001129';
 const SHOP_TEL_URL='tel:+66859001129';
+
 function ContactLinks({lang,compact=false}:{lang:Lang;compact?:boolean}){return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+SHOP_LINE_ID}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{SHOP_LINE_ID}</small></span></a><a className="shop-phone" href={SHOP_TEL_URL} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+SHOP_TEL}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{SHOP_TEL}</small></span></a></div>}
 function ContactMenu({lang}:{lang:Lang}){const label=lang==='th'?'ติดต่อร้าน':'Contact shop';return <details className="contact-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}><summary aria-label={label} title={label}><MessageCircle size={21} aria-hidden="true"/><span>{label}</span></summary><div className="contact-popover"><ContactLinks lang={lang}/></div></details>}
-const words={th:{catalog:'แคตตาล็อกสินค้า',all:'สินค้าทั้งหมด',categories:'หมวดหมู่',filters:'ตัวกรอง',search:'ค้นหาชื่อสินค้า รุ่น หรือรหัส...',clear:'ล้างตัวกรอง',brand:'แบรนด์',stock:'เฉพาะสินค้าพร้อมจำหน่าย',max:'ราคาสูงสุด (บาท)',sort:'จัดเรียง',featured:'แนะนำ',priceAsc:'ราคาต่ำ – สูง',priceDesc:'ราคาสูง – ต่ำ',name:'ชื่อสินค้า',count:'รายการ',in_stock:'พร้อมจำหน่าย',out_of_stock:'สินค้าหมด',preorder:'สั่งจอง',unknown:'สอบถามสถานะ',contact:'สอบถามราคา',details:'รายละเอียด',specs:'ข้อมูลทางเทคนิค',close:'ปิด',empty:'ไม่พบสินค้า',emptySub:'ลองเปลี่ยนคำค้นหาหรือตัวกรอง',noInventory:'ยังไม่มีสินค้าเผยแพร่',noInventorySub:'รายการสินค้าจะปรากฏเมื่อได้รับการเผยแพร่',error:'โหลดข้อมูลไม่สำเร็จ',retry:'ลองอีกครั้ง',demo:'ข้อมูลและราคาสาธิต',page:'หน้า',next:'ถัดไป',prev:'ก่อนหน้า',apply:'แสดงสินค้า',theme:'เปลี่ยนธีม',language:'ภาษา',view:'ดูรายละเอียด',loading:'กำลังโหลดสินค้า',home:'หน้าแรก'},en:{catalog:'Product catalogue',all:'All RC products',categories:'Categories',filters:'Filters',search:'Search products, models or SKU…',clear:'Clear filters',brand:'Brand',stock:'In stock only',max:'Maximum price (THB)',sort:'Sort by',featured:'Featured',priceAsc:'Price: low to high',priceDesc:'Price: high to low',name:'Product name',count:'products',in_stock:'In stock',out_of_stock:'Out of stock',preorder:'Preorder',unknown:'Check availability',contact:'Contact for price',details:'Details',specs:'Technical specifications',close:'Close',empty:'No products found',emptySub:'Try another search or adjust the filters',noInventory:'No products published yet',noInventorySub:'Products will appear once published',error:'Unable to load catalogue',retry:'Retry',demo:'Demo products and prices',page:'Page',next:'Next',prev:'Previous',apply:'Show products',theme:'Change theme',language:'Language',view:'View details',loading:'Loading products',home:'Home'}};
+
+const words={
+  th:{catalog:'แคตตาล็อกสินค้า',products:'สินค้า',all:'สินค้าทั้งหมด',categories:'หมวดหมู่',filters:'ตัวกรอง',search:'ค้นหาชื่อสินค้า รุ่น หรือรหัส...',clear:'ล้างตัวกรอง',brand:'แบรนด์',stock:'เฉพาะสินค้าพร้อมจำหน่าย',max:'ราคาสูงสุด (บาท)',sort:'จัดเรียง',featured:'แนะนำ',priceAsc:'ราคาต่ำ – สูง',priceDesc:'ราคาสูง – ต่ำ',name:'ชื่อสินค้า',count:'รายการ',in_stock:'พร้อมจำหน่าย',out_of_stock:'สินค้าหมด',preorder:'สั่งจอง',unknown:'สอบถามสถานะ',contact:'สอบถามราคา',details:'รายละเอียด',specs:'ข้อมูลทางเทคนิค',close:'ปิด',empty:'ไม่พบสินค้า',emptySub:'ลองเปลี่ยนคำค้นหาหรือตัวกรอง',noInventory:'ยังไม่มีสินค้าเผยแพร่',noInventorySub:'รายการสินค้าจะปรากฏเมื่อได้รับการเผยแพร่',error:'โหลดข้อมูลไม่สำเร็จ',retry:'ลองอีกครั้ง',demo:'ข้อมูลและราคาสาธิต',page:'หน้า',next:'ถัดไป',prev:'ก่อนหน้า',apply:'แสดงสินค้า',theme:'เปลี่ยนธีม',language:'ภาษา',view:'ดูรายละเอียด',loading:'กำลังโหลดสินค้า',home:'หน้าแรก',capture:'แคปภาพส่ง LINE / บันทึกภาพ',share:'แชร์ลิงก์สินค้า'},
+  en:{catalog:'Product catalogue',products:'Products',all:'All RC products',categories:'Categories',filters:'Filters',search:'Search products, models or SKU…',clear:'Clear filters',brand:'Brand',stock:'In stock only',max:'Maximum price (THB)',sort:'Sort by',featured:'Featured',priceAsc:'Price: low to high',priceDesc:'Price: high to low',name:'Product name',count:'products',in_stock:'In stock',out_of_stock:'Out of stock',preorder:'Preorder',unknown:'Check availability',contact:'Contact for price',details:'Details',specs:'Technical specifications',close:'Close',empty:'No products found',emptySub:'Try another search or adjust the filters',noInventory:'No products published yet',noInventorySub:'Products will appear once published',error:'Unable to load catalogue',retry:'Retry',demo:'Demo products and prices',page:'Page',next:'Next',prev:'Previous',apply:'Show products',theme:'Change theme',language:'Language',view:'View details',loading:'Loading products',home:'Home',capture:'Capture for LINE / Save PNG',share:'Share product link'}
+};
+
 const local=(key:string)=>{try{return localStorage.getItem(key)}catch{return null}};
 const save=(key:string,value:string)=>{try{localStorage.setItem(key,value)}catch{}};
 const icons:Record<string,typeof Package>={aircraft:Plane,motor:Settings,propeller:Wind,servo:Settings,radio:Radio,battery:Battery,esc:Settings,cars:Car,fpv:Wind};
 const money=(p:Product,lang:Lang,contact:string)=>p.price===null?contact:new Intl.NumberFormat(lang==='th'?'th-TH':'en-TH',{style:'currency',currency:p.currency||'THB',maximumFractionDigits:p.price%1?2:0}).format(p.price);
-import Cart,{useCart} from './Cart';
-function App(){
- const cart=useCart();
-const [lang,setLang]=useState<Lang>(()=>local('minirc-lang')==='en'?'en':local('minirc-lang')==='th'?'th':navigator.language.toLowerCase().startsWith('en')?'en':'th');
-const [theme,setTheme]=useState<Theme>(()=>local('minirc-theme')==='performance'?'performance':'industrial');
-const [gridCols,setGridCols]=useState<GridCols>(()=>{const s=local('minirc-mobile-cols');return s==='2'?2:s==='4'?4:3});
-const deepLink=useRef(new URLSearchParams(location.search).get('product'));const [shareStatus,setShareStatus]=useState('');const [addedId,setAddedId]=useState<string|null>(null);const addedTimer=useRef<number|undefined>(undefined);
-useEffect(()=>()=>{if(addedTimer.current)clearTimeout(addedTimer.current)},[]);
-function addToCart(p:Product){cart.add(p);setAddedId(p.id);if(addedTimer.current)clearTimeout(addedTimer.current);addedTimer.current=window.setTimeout(()=>setAddedId(null),2000)}
-const [q,setQ]=useState(deepLink.current||''),[category,setCategory]=useState(''),[brand,setBrand]=useState(''),[stock,setStock]=useState(false),[max,setMax]=useState(''),[sort,setSort]=useState<Sort>('featured'),[spec,setSpec]=useState(''),[page,setPage]=useState(1);
-const [data,setData]=useState<Data>(import.meta.env.DEV?demo:{revision:0,products:[],categories:[]});const [loading,setLoading]=useState(!import.meta.env.DEV),[error,setError]=useState(false),[retry,setRetry]=useState(0),[drawer,setDrawer]=useState(false),[active,setActive]=useState<Product|null>(null),[hasLoaded,setHasLoaded]=useState(import.meta.env.DEV);
-const [search,setSearch]=useState({q,max});const cache=useRef(new Map<string,{time:number;data:Data}>());const retrySeen=useRef(0);
-const [expandedCat,setExpandedCat]=useState<string|null>(null);
-useEffect(()=>{const t=setTimeout(()=>setSearch({q,max}),220);return()=>clearTimeout(t)},[q,max]);
-const w=words[lang];const [drawerMode,setDrawerMode]=useState<'categories'|'filters'>('categories');const sidebarRef=useRef<HTMLElement>(null);
-function openDrawer(mode:'categories'|'filters'){setDrawerMode(mode);setDrawer(true)}
-useEffect(()=>{if(!drawer||!window.matchMedia('(max-width:720px)').matches)return;const previous=document.activeElement as HTMLElement|null;const panel=sidebarRef.current;panel?.querySelector<HTMLElement>('.drawer-close')?.focus({preventScroll:true});function key(e:KeyboardEvent){if(e.key==='Escape'){e.preventDefault();setDrawer(false)}if(e.key==='Tab'&&panel){const items=[...panel.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]')].filter(n=>n.getClientRects().length);const first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}}}window.addEventListener('keydown',key);return()=>{window.removeEventListener('keydown',key);previous?.focus({preventScroll:true})}},[drawer]);
-useEffect(()=>{if(!deepLink.current)return;const product=data.products.find(p=>p.sku===deepLink.current);if(product){deepLink.current=null;setActive(product)}},[data]);
-const dialog=useRef<HTMLDialogElement>(null);
-useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dataset.theme=theme;document.documentElement.dataset.mobileCols=String(gridCols);save('minirc-lang',lang);save('minirc-theme',theme);save('minirc-mobile-cols',String(gridCols))},[lang,theme,gridCols]);
 
-useEffect(()=>{if(import.meta.env.DEV||search.q!==q||search.max!==max)return;const c=new AbortController();const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',max:search.max,sort,spec,page:String(page),lang});const key=params.toString();const hit=cache.current.get(key);const force=retrySeen.current!==retry;retrySeen.current=retry;setError(false);if(hit&&Date.now()-hit.time<15000&&!force){setData(hit.data);setHasLoaded(true);setLoading(false);return}setLoading(true);(async()=>{try{const response=await fetch('/api/catalog?'+key,{signal:c.signal});if(!response.ok)throw Error('API');const result=await response.json();if(!Array.isArray(result.products)||!Array.isArray(result.categories))throw Error('shape');if(c.signal.aborted)return;cache.current.set(key,{time:Date.now(),data:result});if(cache.current.size>16)cache.current.delete(cache.current.keys().next().value!);setData(result);setHasLoaded(true)}catch(e){if(!c.signal.aborted)setError(true)}finally{if(!c.signal.aborted)setLoading(false)}})();return()=>c.abort()},[search,q,max,category,brand,stock,sort,spec,page,retry,lang]);
-useEffect(()=>{if(active){setShareStatus('');setAddedId(null);dialog.current?.showModal()}else dialog.current?.close()},[active]);
-const categoryName=(id:string)=>data.categories.find(c=>c.id===id)?.name[lang]||id;
-const allowed=(x:Product)=>{const term=q.trim().toLocaleLowerCase();return (!category||x.category===category)&&(!brand||x.brand===brand)&&(!stock||x.availability==='in_stock')&&(!max||(x.price!==null&&x.price<=Number(max)))&&(!spec||x.specs.some(s=>s.label.en+'|||'+s.value.en===spec))&&(!term||[x.name.th,x.name.en,x.sku,x.brand,...x.specs.flatMap(s=>[s.value.th,s.value.en])].join(' ').toLocaleLowerCase().includes(term))};
-const demoFiltered=useMemo(()=>{const list=data.products.filter(allowed);if(sort==='price-asc')list.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));if(sort==='price-desc')list.sort((a,b)=>(b.price??-1)-(a.price??-1));if(sort==='name')list.sort((a,b)=>a.name[lang].localeCompare(b.name[lang],lang));return list},[data,q,category,brand,stock,max,sort,spec,lang]);
-const total=import.meta.env.DEV?demoFiltered.length:(data.total??data.products.length);
-const products=import.meta.env.DEV?demoFiltered.slice((page-1)*PAGE,page*PAGE):data.products;
-const pages=Math.max(1,Math.ceil(total/PAGE));
-const brands=data.brands||[...new Set(data.products.map(p=>p.brand))].filter(Boolean);
-const categoryBrands=useMemo(()=>{
- if(data.categoryBrands)return data.categoryBrands;
- const map:Record<string,string[]>={};
- for(const p of data.products){
-  if(!p.brand)continue;
-  if(!map[p.category])map[p.category]=[];
-  if(!map[p.category].includes(p.brand))map[p.category].push(p.brand);
- }
- for(const key of Object.keys(map))map[key].sort((a,b)=>a.localeCompare(b));
- return map;
-},[data]);
-const facets=data.facets||(()=>{const m=new Map<string,{label:Localized;values:Localized[]}>();if(!category)return [];for(const p of data.products.filter(p=>p.category===category))for(const s of p.specs){let g=m.get(s.label.en);if(!g){g={label:s.label,values:[]};m.set(s.label.en,g)}if(!g.values.some(v=>v.en===s.value.en))g.values.push(s.value)}return [...m.values()]})();
-async function shareProduct(p:Product){const url=new URL(location.href);url.search='';url.searchParams.set('product',p.sku);url.hash='';try{if(navigator.share){await navigator.share({title:p.name[lang],url:url.href});return}await navigator.clipboard.writeText(url.href);setShareStatus(lang==='th'?'คัดลอกลิงก์แล้ว':'Link copied')}catch(e){if((e as Error).name!=='AbortError')setShareStatus(url.href)}}
-function choose(id:string,selectedBrand=''){setPage(1);setCategory(id);setBrand(selectedBrand);setSpec('');setDrawer(false);if(!id)setExpandedCat(null)}
-function toggleCategory(id:string,hasBrands:boolean){
- if(!hasBrands){setExpandedCat(null);choose(id,'');return}
- const isSame=category===id;
- setPage(1);setCategory(id);setBrand('');setSpec('');
- setExpandedCat(prev=>isSame&&prev===id?null:id);
+function App(){
+  const [lang,setLang]=useState<Lang>(()=>local('minirc-lang')==='en'?'en':local('minirc-lang')==='th'?'th':navigator.language.toLowerCase().startsWith('en')?'en':'th');
+  const [theme,setTheme]=useState<Theme>(()=>local('minirc-theme')==='performance'?'performance':'industrial');
+  const [gridCols,setGridCols]=useState<GridCols>(()=>{const s=local('minirc-mobile-cols');return s==='2'?2:s==='4'?4:3});
+  const deepLink=useRef(new URLSearchParams(location.search).get('product'));
+  const [view,setView]=useState<View>(()=>deepLink.current?'catalog':'home');
+  const [shareStatus,setShareStatus]=useState('');
+  const [captureProduct,setCaptureProduct]=useState<Product|null>(null);
+
+  const [q,setQ]=useState(deepLink.current||''),[category,setCategory]=useState(''),[brand,setBrand]=useState(''),[stock,setStock]=useState(false),[max,setMax]=useState(''),[sort,setSort]=useState<Sort>('featured'),[spec,setSpec]=useState(''),[page,setPage]=useState(1);
+  const [data,setData]=useState<Data>(import.meta.env.DEV?demo:{revision:0,products:[],categories:[]});
+  const [board,setBoard]=useState<BoardData>(import.meta.env.DEV?demoBoard:{site:defaultSite,posts:[]});
+  const [boardLoading,setBoardLoading]=useState(!import.meta.env.DEV);
+  const [loading,setLoading]=useState(!import.meta.env.DEV),[error,setError]=useState(false),[retry,setRetry]=useState(0),[drawer,setDrawer]=useState(false),[active,setActive]=useState<Product|null>(null),[hasLoaded,setHasLoaded]=useState(import.meta.env.DEV);
+  const [search,setSearch]=useState({q,max});
+  const cache=useRef(new Map<string,{time:number;data:Data}>());
+  const retrySeen=useRef(0);
+  const [expandedCat,setExpandedCat]=useState<string|null>(null);
+  const [drawerMode,setDrawerMode]=useState<'categories'|'filters'>('categories');
+  const sidebarRef=useRef<HTMLElement>(null);
+  const dialog=useRef<HTMLDialogElement>(null);
+
+  const w=words[lang];
+
+  useEffect(()=>{const t=setTimeout(()=>setSearch({q,max}),220);return()=>clearTimeout(t)},[q,max]);
+
+  useEffect(()=>{
+    if(!drawer||!window.matchMedia('(max-width:720px)').matches)return;
+    const previous=document.activeElement as HTMLElement|null;
+    const panel=sidebarRef.current;
+    panel?.querySelector<HTMLElement>('.drawer-close')?.focus({preventScroll:true});
+    function key(e:KeyboardEvent){
+      if(e.key==='Escape'){e.preventDefault();setDrawer(false)}
+      if(e.key==='Tab'&&panel){
+        const items=[...panel.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]')].filter(n=>n.getClientRects().length);
+        const first=items[0],last=items[items.length-1];
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
+      }
+    }
+    window.addEventListener('keydown',key);
+    return()=>{window.removeEventListener('keydown',key);previous?.focus({preventScroll:true})};
+  },[drawer]);
+
+  useEffect(()=>{if(!deepLink.current)return;const product=data.products.find(p=>p.sku===deepLink.current);if(product){deepLink.current=null;setView('catalog');setActive(product)}},[data]);
+
+  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dataset.theme=theme;document.documentElement.dataset.mobileCols=String(gridCols);save('minirc-lang',lang);save('minirc-theme',theme);save('minirc-mobile-cols',String(gridCols))},[lang,theme,gridCols]);
+
+  // Fetch Update Board & Site Banner Settings
+  useEffect(()=>{
+    if(import.meta.env.DEV)return;
+    const c=new AbortController();
+    setBoardLoading(true);
+    (async()=>{
+      try{
+        const r=await fetch('/api/board',{signal:c.signal});
+        if(!r.ok)throw Error('board');
+        const json=await r.json();
+        if(!c.signal.aborted&&json?.site&&Array.isArray(json.posts)){
+          setBoard({site:json.site,posts:json.posts});
+        }
+      }catch{}
+      finally{if(!c.signal.aborted)setBoardLoading(false)}
+    })();
+    return()=>c.abort();
+  },[retry]);
+
+  // Fetch Catalog
+  useEffect(()=>{
+    if(import.meta.env.DEV||search.q!==q||search.max!==max)return;
+    const c=new AbortController();
+    const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',max:search.max,sort,spec,page:String(page),lang});
+    const key=params.toString();
+    const hit=cache.current.get(key);
+    const force=retrySeen.current!==retry;
+    retrySeen.current=retry;
+    setError(false);
+    if(hit&&Date.now()-hit.time<15000&&!force){setData(hit.data);setHasLoaded(true);setLoading(false);return}
+    setLoading(true);
+    (async()=>{
+      try{
+        const response=await fetch('/api/catalog?'+key,{signal:c.signal});
+        if(!response.ok)throw Error('API');
+        const result=await response.json();
+        if(!Array.isArray(result.products)||!Array.isArray(result.categories))throw Error('shape');
+        if(c.signal.aborted)return;
+        cache.current.set(key,{time:Date.now(),data:result});
+        if(cache.current.size>16)cache.current.delete(cache.current.keys().next().value!);
+        setData(result);
+        setHasLoaded(true);
+      }catch{if(!c.signal.aborted)setError(true)}
+      finally{if(!c.signal.aborted)setLoading(false)}
+    })();
+    return()=>c.abort();
+  },[search,q,max,category,brand,stock,sort,spec,page,retry,lang]);
+
+  useEffect(()=>{if(active){setShareStatus('');dialog.current?.showModal()}else dialog.current?.close()},[active]);
+
+  const categoryName=(id:string)=>data.categories.find(c=>c.id===id)?.name[lang]||id;
+  const allowed=(x:Product)=>{const term=q.trim().toLocaleLowerCase();return (!category||x.category===category)&&(!brand||x.brand===brand)&&(!stock||x.availability==='in_stock')&&(!max||(x.price!==null&&x.price<=Number(max)))&&(!spec||x.specs.some(s=>s.label.en+'|||'+s.value.en===spec))&&(!term||[x.name.th,x.name.en,x.sku,x.brand,...x.specs.flatMap(s=>[s.value.th,s.value.en])].join(' ').toLocaleLowerCase().includes(term))};
+  const demoFiltered=useMemo(()=>{const list=data.products.filter(allowed);if(sort==='price-asc')list.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));if(sort==='price-desc')list.sort((a,b)=>(b.price??-1)-(a.price??-1));if(sort==='name')list.sort((a,b)=>a.name[lang].localeCompare(b.name[lang],lang));return list},[data,q,category,brand,stock,max,sort,spec,lang]);
+  const total=import.meta.env.DEV?demoFiltered.length:(data.total??data.products.length);
+  const products=import.meta.env.DEV?demoFiltered.slice((page-1)*PAGE,page*PAGE):data.products;
+  const pages=Math.max(1,Math.ceil(total/PAGE));
+  const brands=data.brands||[...new Set(data.products.map(p=>p.brand))].filter(Boolean);
+  const categoryBrands=useMemo(()=>{
+    if(data.categoryBrands)return data.categoryBrands;
+    const map:Record<string,string[]>={};
+    for(const p of data.products){
+      if(!p.brand)continue;
+      if(!map[p.category])map[p.category]=[];
+      if(!map[p.category].includes(p.brand))map[p.category].push(p.brand);
+    }
+    for(const key of Object.keys(map))map[key].sort((a,b)=>a.localeCompare(b));
+    return map;
+  },[data]);
+  const facets=data.facets||(()=>{const m=new Map<string,{label:Localized;values:Localized[]}>();if(!category)return [];for(const p of data.products.filter(p=>p.category===category))for(const s of p.specs){let g=m.get(s.label.en);if(!g){g={label:s.label,values:[]};m.set(s.label.en,g)}if(!g.values.some(v=>v.en===s.value.en))g.values.push(s.value)}return [...m.values()]})();
+
+  function openDrawer(mode:'categories'|'filters'){setDrawerMode(mode);setDrawer(true)}
+  function goHome(){setView('home');setDrawer(false);window.scrollTo({top:0,behavior:'smooth'})}
+  function goCatalog(){setView('catalog');setDrawer(false);window.scrollTo({top:0,behavior:'smooth'})}
+  function openSku(sku:string){
+    const hit=data.products.find(p=>p.sku.toLowerCase()===sku.toLowerCase());
+    if(hit){setActive(hit);return}
+    setQ(sku);setCategory('');setBrand('');setStock(false);setMax('');setSpec('');setPage(1);
+    deepLink.current=sku;
+    setView('catalog');
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  async function shareProduct(p:Product){const url=new URL(location.href);url.search='';url.searchParams.set('product',p.sku);url.hash='';try{if(navigator.share){await navigator.share({title:p.name[lang],url:url.href});return}await navigator.clipboard.writeText(url.href);setShareStatus(lang==='th'?'คัดลอกลิงก์แล้ว':'Link copied')}catch(e){if((e as Error).name!=='AbortError')setShareStatus(url.href)}}
+  function choose(id:string,selectedBrand=''){setPage(1);setCategory(id);setBrand(selectedBrand);setSpec('');setDrawer(false);setView('catalog');if(!id)setExpandedCat(null)}
+  function toggleCategory(id:string,hasBrands:boolean){
+    if(!hasBrands){setExpandedCat(null);choose(id,'');return}
+    const isSame=category===id;
+    setPage(1);setCategory(id);setBrand('');setSpec('');setView('catalog');
+    setExpandedCat(prev=>isSame&&prev===id?null:id);
+  }
+  function clear(){deepLink.current=null;const u=new URL(location.href);if(u.searchParams.has('product')){u.searchParams.delete('product');history.replaceState(null,'',u)}setQ('');setCategory('');setBrand('');setStock(false);setMax('');setSpec('');setSort('featured');setPage(1)}
+  const any=Boolean(q||category||brand||stock||max||spec);
+  const chips:[string,()=>void][]=[];
+  if(category)chips.push([categoryName(category),()=>choose('')]);
+  if(brand)chips.push([brand,()=>setBrand('')]);
+  if(stock)chips.push([w.stock,()=>setStock(false)]);
+  if(max)chips.push(['≤ ฿'+max,()=>setMax('')]);
+  if(spec)chips.push([spec.split('|||')[1],()=>setSpec('')]);
+  const status=(p:Product)=>w[p.availability as 'in_stock'|'out_of_stock'|'preorder']||w.unknown;
+  const heroStyle={'--hero-img':`url("${board.site.heroImageUrl||'/hero-banner.jpg'}")`} as CSSProperties;
+
+  return <div className="app">
+    <header className={'topbar '+(view==='home'?'is-hero':'is-compact')} style={heroStyle}>
+      <div className="top-inner">
+        <button className="icon-button mobile-menu" onClick={()=>openDrawer('categories')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='categories'} aria-label={w.categories}><Menu/></button>
+        <a className="brandmark" href="#" onClick={e=>{e.preventDefault();goHome()}} aria-label="MINI RC home">MINI <span>RC</span></a>
+        <nav className="top-nav" aria-label={lang==='th'?'เมนูหลัก':'Main navigation'}>
+          <button type="button" className={view==='home'?'is-active':''} onClick={goHome}><Home size={15}/><span>{w.home}</span></button>
+          <button type="button" className={view==='catalog'?'is-active':''} onClick={goCatalog}><LayoutGrid size={15}/><span>{w.products}</span></button>
+        </nav>
+        <label className="search"><Search size={19}/><input value={q} onChange={e=>{setPage(1);setQ(e.target.value);if(e.target.value.trim()&&view==='home')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('')}} aria-label={w.clear}><X size={17}/></button>}</label>
+        <div className="header-actions">
+          <ContactMenu lang={lang}/>
+          <details className="utility-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
+            <summary aria-label={lang==='th'?'การตั้งค่า':'Settings'} title={lang==='th'?'การตั้งค่า':'Settings'}><MoreVertical size={22}/></summary>
+            <div className="utility-popover">
+              <button onClick={()=>{setPage(1);setLang(lang==='th'?'en':'th')}} aria-label={w.language}><Globe size={19}/><span>{w.language}</span><strong>{lang==='th'?'TH':'EN'}</strong><ChevronRight size={15}/></button>
+              <div className="utility-cols" role="group" aria-label={lang==='th'?'จำนวนคอลัมน์บนมือถือ':'Mobile grid columns'}>
+                <div className="utility-cols-label"><Grid3X3 size={18}/><span>{lang==='th'?'คอลัมน์ (มือถือ)':'Grid (mobile)'}</span></div>
+                <div className="utility-cols-options">{([2,3,4] as GridCols[]).map(n=><button key={n} type="button" className={gridCols===n?'is-active':''} aria-pressed={gridCols===n} onClick={()=>setGridCols(n)}>{n}</button>)}</div>
+              </div>
+              <button onClick={()=>setTheme(theme==='industrial'?'performance':'industrial')} aria-label={w.theme}>{theme==='industrial'?<Moon size={19}/>:<Sun size={19}/>}<span>{lang==='th'?'ธีม':'Theme'}</span><strong>{theme==='industrial'?lang==='th'?'สว่าง':'Light':lang==='th'?'มืด':'Dark'}</strong><ChevronRight size={15}/></button>
+            </div>
+          </details>
+        </div>
+      </div>
+      {view==='home'&&<div className="hero-content">
+        <div className="hero-inner">
+          <span className="hero-badge">{lang==='th'?'แคตตาล็อก & กระดานอัปเดต':'Catalogue & Update Board'}</span>
+          <h2>{board.site.heroTitle[lang]}</h2>
+          <p>{board.site.heroSubtitle[lang]}</p>
+          <div className="hero-ctas">
+            <button type="button" className="primary hero-btn-primary" onClick={goCatalog}><span>{lang==='th'?'ดูแคตตาล็อกสินค้า':'Browse catalogue'}</span><ArrowRight size={18}/></button>
+            <a className="hero-btn-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/><span>{lang==='th'?'แชท LINE':'Chat on LINE'} ({SHOP_LINE_ID})</span></a>
+          </div>
+        </div>
+      </div>}
+    </header>
+
+    <div className={'shell'+(view==='home'?' is-home':'')}>
+      <aside ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters}>
+        <div className="sidebar-head"><Menu className="drawer-category-icon" size={19}/><SlidersHorizontal className="drawer-filter-icon" size={19}/><strong className="drawer-category-label">{w.categories}</strong><strong className="drawer-filter-label">{w.filters}</strong><button className="icon-button drawer-close" onClick={()=>setDrawer(false)} aria-label={w.close}><X size={19}/></button></div>
+        <nav className="categories">
+          <button className={'category '+(view==='home'?'selected':'')} onClick={goHome}><Home size={19}/><span>{w.home}</span><ChevronRight size={16}/></button>
+          <button className={'category '+(view==='catalog'&&!category?'selected':'')} onClick={()=>choose('')}><Grid3X3 size={19}/><span>{w.all}</span><ChevronRight size={16}/></button>
+          {data.categories.map(c=>{const Icon=icons[c.id]||Package;const subBrands=categoryBrands[c.id]||[];const isOpen=subBrands.length>0&&expandedCat===c.id;return <div key={c.id} className={'category-group'+(isOpen?' is-open':'')}><button type="button" className={'category '+(view==='catalog'&&category===c.id?'selected':'')} aria-expanded={subBrands.length>0?isOpen:undefined} onClick={()=>toggleCategory(c.id,subBrands.length>0)}><Icon size={19}/><span>{c.name[lang]}</span>{subBrands.length>0?<ChevronDown size={16} className="cat-chevron"/>:<ChevronRight size={15}/>}</button>{isOpen&&<div className="category-sub" role="group" aria-label={c.name[lang]}><button type="button" className={category===c.id&&!brand?'selected':''} onClick={()=>choose(c.id,'')}>{lang==='th'?'ทั้งหมดในหมวดนี้':'All in category'}</button>{subBrands.map(b=><button key={b} type="button" className={category===c.id&&brand===b?'selected':''} onClick={()=>choose(c.id,b)}>{b}</button>)}</div>}</div>})}
+        </nav>
+        {view==='catalog'&&<>
+          <div className="filter-head"><SlidersHorizontal size={19}/><strong>{w.filters}</strong>{any&&<button className="clear-link" onClick={clear}>{w.clear}</button>}</div>
+          <div className="filter-group"><label>{w.brand}<select value={brand} onChange={e=>{setPage(1);setBrand(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{brands.map(b=><option key={b}>{b}</option>)}</select></label><label>{w.max}<input type="number" min="0" step="100" value={max} onChange={e=>{setPage(1);setMax(e.target.value)}} placeholder="฿ —"/></label><label className="check"><input type="checkbox" checked={stock} onChange={e=>{setPage(1);setStock(e.target.checked)}}/>{w.stock}</label></div>
+          {facets.map(f=><div className="filter-group" key={f.label.en}><label>{f.label[lang]}<select value={spec.startsWith(f.label.en+'|||')?spec:''} onChange={e=>{setPage(1);setSpec(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{f.values.map(v=><option key={v.en} value={f.label.en+'|||'+v.en}>{v[lang]}</option>)}</select></label></div>)}
+          <button className="apply" onClick={()=>setDrawer(false)}>{w.apply}</button>
+        </>}
+      </aside>
+      {drawer&&<button className="overlay" aria-label={w.close} onClick={()=>setDrawer(false)}/>}
+
+      <main className="main">
+        {view==='home'?<Board
+          posts={board.posts}
+          products={data.products}
+          lang={lang}
+          loading={boardLoading}
+          onBrowseAll={goCatalog}
+          onSelectProduct={p=>setActive(p)}
+          onOpenSku={openSku}
+          money={p=>money(p,lang,w.contact)}
+          statusLabel={status}
+        />:<>
+          <div className="breadcrumbs"><button onClick={goHome}>{w.home}</button><ChevronRight size={13}/><button onClick={clear}>{w.products}</button>{category&&<><ChevronRight size={13}/><span>{categoryName(category)}</span></>}</div>
+          <div className="title-row"><h1>{category?categoryName(category):w.all}<i/></h1>{data.demo&&<span className="demo-label"><Info size={15}/>{w.demo}</span>}</div>
+          <div className="toolbar"><div className="total"><strong>{loading&&!hasLoaded?'…':total}</strong> {w.count}</div><button className="mobile-filter" onClick={()=>openDrawer('filters')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='filters'}><SlidersHorizontal size={17}/>{w.filters}</button>{any&&<button className="toolbar-clear" onClick={clear}>{w.clear}</button>}<label className="sort"><span>{w.sort}</span><select value={sort} onChange={e=>{setPage(1);setSort(e.target.value as Sort)}}><option value="featured">{w.featured}</option><option value="price-asc">{w.priceAsc}</option><option value="price-desc">{w.priceDesc}</option><option value="name">{w.name}</option></select></label></div>
+          {chips.length>0&&<div className="filter-chips">{chips.map(([label,remove],i)=><button key={i} onClick={()=>{setPage(1);remove()}} aria-label={w.clear+' '+label}>{label}<X size={14}/></button>)}</div>}
+          {loading&&hasLoaded&&<div className="catalog-progress" role="status" aria-label={w.loading}><i/></div>}
+          {error&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}
+          {loading&&!hasLoaded?<div className="grid" role="status" aria-label={w.loading}>{Array.from({length:6},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&!products.length?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div className="grid" aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i===0} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
+          {pages>1&&!error&&<div className="pagination"><button disabled={page===1||loading} onClick={()=>{setPage(p=>p-1);window.scrollTo(0,0)}}><ArrowLeft size={17}/>{w.prev}</button><span>{w.page} {page} / {pages}</span><button disabled={page>=pages||loading} onClick={()=>{setPage(p=>p+1);window.scrollTo(0,0)}}>{w.next}<ArrowRight size={17}/></button></div>}
+        </>}
+      </main>
+    </div>
+
+    <footer className="catalog-footer"><div className="footer-brand"><strong>MINI <span>RC</span></strong><span>{w.catalog}</span></div><div className="footer-contact"><span>{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</span><ContactLinks lang={lang} compact/></div></footer>
+
+    <dialog className="detail-dialog" ref={dialog} onCancel={()=>setActive(null)} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
+
+    {captureProduct&&<ShareCard
+      product={captureProduct}
+      categoryName={categoryName(captureProduct.category)}
+      statusText={status(captureProduct)}
+      priceText={money(captureProduct,lang,w.contact)}
+      lang={lang}
+      lineId={SHOP_LINE_ID}
+      tel={SHOP_TEL}
+      onClose={()=>setCaptureProduct(null)}
+    />}
+  </div>;
 }
-function clear(){deepLink.current=null;const u=new URL(location.href);if(u.searchParams.has('product')){u.searchParams.delete('product');history.replaceState(null,'',u)}setQ('');setCategory('');setBrand('');setStock(false);setMax('');setSpec('');setSort('featured');setPage(1)}
-const any=Boolean(q||category||brand||stock||max||spec);const chips:[string,()=>void][]=[];if(category)chips.push([categoryName(category),()=>choose('')]);if(brand)chips.push([brand,()=>setBrand('')]);if(stock)chips.push([w.stock,()=>setStock(false)]);if(max)chips.push(['≤ ฿'+max,()=>setMax('')]);if(spec)chips.push([spec.split('|||')[1],()=>setSpec('')]);
-const status=(p:Product)=>w[p.availability as 'in_stock'|'out_of_stock'|'preorder']||w.unknown;
-return <div className="app"><header className="topbar"><div className="top-inner"><button className="icon-button mobile-menu" onClick={()=>openDrawer('categories')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='categories'} aria-label={w.categories}><Menu/></button><a className="brandmark" href="#" onClick={e=>{e.preventDefault();clear()}} aria-label="MINI RC home">MINI <span>RC</span></a><div className="brand-divider"/><span className="header-sub">{w.catalog}</span><label className="search"><Search size={19}/><input value={q} onChange={e=>{setPage(1);setQ(e.target.value)}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('')}} aria-label={w.clear}><X size={17}/></button>}</label><div className="header-actions"><ContactMenu lang={lang}/><Cart cart={cart} lang={lang} line={SHOP_LINE_URL}/><details className="utility-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}><summary aria-label={lang==='th'?'การตั้งค่า':'Settings'} title={lang==='th'?'การตั้งค่า':'Settings'}><MoreVertical size={22}/></summary><div className="utility-popover"><button onClick={()=>{setPage(1);setLang(lang==='th'?'en':'th')}} aria-label={w.language}><Globe size={19}/><span>{w.language}</span><strong>{lang==='th'?'TH':'EN'}</strong><ChevronRight size={15}/></button><div className="utility-cols" role="group" aria-label={lang==='th'?'จำนวนคอลัมน์บนมือถือ':'Mobile grid columns'}><div className="utility-cols-label"><Grid3X3 size={18}/><span>{lang==='th'?'คอลัมน์ (มือถือ)':'Grid (mobile)'}</span></div><div className="utility-cols-options">{([2,3,4] as GridCols[]).map(n=><button key={n} type="button" className={gridCols===n?'is-active':''} aria-pressed={gridCols===n} onClick={()=>setGridCols(n)}>{n}</button>)}</div></div><button onClick={()=>setTheme(theme==='industrial'?'performance':'industrial')} aria-label={w.theme}>{theme==='industrial'?<Moon size={19}/>:<Sun size={19}/>}<span>{lang==='th'?'ธีม':'Theme'}</span><strong>{theme==='industrial'?lang==='th'?'สว่าง':'Light':lang==='th'?'มืด':'Dark'}</strong><ChevronRight size={15}/></button></div></details></div></div></header>
-<div className="shell"><aside ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters}><div className="sidebar-head"><Menu className="drawer-category-icon" size={19}/><SlidersHorizontal className="drawer-filter-icon" size={19}/><strong className="drawer-category-label">{w.categories}</strong><strong className="drawer-filter-label">{w.filters}</strong><button className="icon-button drawer-close" onClick={()=>setDrawer(false)} aria-label={w.close}><X size={19}/></button></div><nav className="categories"><button className={'category '+(!category?'selected':'')} onClick={()=>choose('')}><Grid3X3 size={19}/><span>{w.all}</span><ChevronRight size={16}/></button>{data.categories.map(c=>{const Icon=icons[c.id]||Package;const subBrands=categoryBrands[c.id]||[];const isOpen=subBrands.length>0&&expandedCat===c.id;return <div key={c.id} className={'category-group'+(isOpen?' is-open':'')}><button type="button" className={'category '+(category===c.id?'selected':'')} aria-expanded={subBrands.length>0?isOpen:undefined} onClick={()=>toggleCategory(c.id,subBrands.length>0)}><Icon size={19}/><span>{c.name[lang]}</span>{subBrands.length>0?<ChevronDown size={16} className="cat-chevron"/>:<ChevronRight size={15}/>}</button>{isOpen&&<div className="category-sub" role="group" aria-label={c.name[lang]}><button type="button" className={category===c.id&&!brand?'selected':''} onClick={()=>choose(c.id,'')}>{lang==='th'?'ทั้งหมดในหมวดนี้':'All in category'}</button>{subBrands.map(b=><button key={b} type="button" className={category===c.id&&brand===b?'selected':''} onClick={()=>choose(c.id,b)}>{b}</button>)}</div>}</div>})}</nav>
-<div className="filter-head"><SlidersHorizontal size={19}/><strong>{w.filters}</strong>{any&&<button className="clear-link" onClick={clear}>{w.clear}</button>}</div>
-<div className="filter-group"><label>{w.brand}<select value={brand} onChange={e=>{setPage(1);setBrand(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{brands.map(b=><option key={b}>{b}</option>)}</select></label><label>{w.max}<input type="number" min="0" step="100" value={max} onChange={e=>{setPage(1);setMax(e.target.value)}} placeholder="฿ —"/></label><label className="check"><input type="checkbox" checked={stock} onChange={e=>{setPage(1);setStock(e.target.checked)}}/>{w.stock}</label></div>
-{facets.map(f=><div className="filter-group" key={f.label.en}><label>{f.label[lang]}<select value={spec.startsWith(f.label.en+'|||')?spec:''} onChange={e=>{setPage(1);setSpec(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{f.values.map(v=><option key={v.en} value={f.label.en+'|||'+v.en}>{v[lang]}</option>)}</select></label></div>)}
-<button className="apply" onClick={()=>setDrawer(false)}>{w.apply}</button></aside>{drawer&&<button className="overlay" aria-label={w.close} onClick={()=>setDrawer(false)}/>}
-<main className="main"><div className="breadcrumbs"><button onClick={clear}>{w.home}</button><ChevronRight size={13}/><span>{category?categoryName(category):w.all}</span></div><div className="title-row"><h1>{category?categoryName(category):w.all}<i/></h1>{data.demo&&<span className="demo-label"><Info size={15}/>{w.demo}</span>}</div>
-<div className="toolbar"><div className="total"><strong>{loading&&!hasLoaded?'…':total}</strong> {w.count}</div><button className="mobile-filter" onClick={()=>openDrawer('filters')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='filters'}><SlidersHorizontal size={17}/>{w.filters}</button>{any&&<button className="toolbar-clear" onClick={clear}>{w.clear}</button>}<label className="sort"><span>{w.sort}</span><select value={sort} onChange={e=>{setPage(1);setSort(e.target.value as Sort)}}><option value="featured">{w.featured}</option><option value="price-asc">{w.priceAsc}</option><option value="price-desc">{w.priceDesc}</option><option value="name">{w.name}</option></select></label></div>
-{chips.length>0&&<div className="filter-chips">{chips.map(([label,remove],i)=><button key={i} onClick={()=>{setPage(1);remove()}} aria-label={w.clear+' '+label}>{label}<X size={14}/></button>)}</div>}{loading&&hasLoaded&&<div className="catalog-progress" role="status" aria-label={w.loading}><i/></div>}{error&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}{loading&&!hasLoaded?<div className="grid" role="status" aria-label={w.loading}>{Array.from({length:6},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&!products.length?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div className="grid" aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i===0} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
-{pages>1&&!error&&<div className="pagination"><button disabled={page===1||loading} onClick={()=>{setPage(p=>p-1);window.scrollTo(0,0)}}><ArrowLeft size={17}/>{w.prev}</button><span>{w.page} {page} / {pages}</span><button disabled={page>=pages||loading} onClick={()=>{setPage(p=>p+1);window.scrollTo(0,0)}}>{w.next}<ArrowRight size={17}/></button></div>}
-</main></div><footer className="catalog-footer"><div className="footer-brand"><strong>MINI <span>RC</span></strong><span>{w.catalog}</span></div><div className="footer-contact"><span>{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</span><ContactLinks lang={lang} compact/></div></footer>
-<dialog className="detail-dialog" ref={dialog} onCancel={()=>setActive(null)} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="add-to-cart-row"><button type="button" className={'primary add-to-cart-btn'+(addedId===active.id?' is-added':'')} disabled={active.availability==='out_of_stock'} onClick={()=>addToCart(active)}>{active.availability==='out_of_stock'?w.out_of_stock:addedId===active.id?(lang==='th'?'เพิ่มลงตะกร้าแล้ว ✓':'Added to cart ✓'):(lang==='th'?'เพิ่มลงตะกร้า':'Add to cart')}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact/></div><button className="share-product" onClick={()=>shareProduct(active)}>{lang==='th'?'แชร์สินค้า':'Share product'}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
-</div>
-}
+
 export default App;

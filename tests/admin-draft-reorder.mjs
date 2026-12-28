@@ -26,7 +26,7 @@ try{
  await p.reload();await p.waitForFunction(()=>document.getElementById('draftStatus').textContent.includes('กู้คืน'));
  assert.equal(await p.locator('[name=SKU]').inputValue(),'DRAFT-TH-01');assert.equal(await p.locator('[name=Description_TH]').inputValue(),'ข้อความที่ยังไม่ได้บันทึก');assert.equal(await p.locator('[data-key=Value_EN]').inputValue(),'980');assert.equal(await p.locator('#quality').inputValue(),'economy');assert.deepEqual(await names(p),['image-2.png','image-1.png','image-3.png']);
  const expected=await p.locator('#queue img').evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{const b=await(await fetch(img.src)).blob();return new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsDataURL(b)})})));
- await p.locator('button[type=submit]').click();await p.waitForFunction(()=>document.querySelectorAll('#images img').length===3&&!document.getElementById('newBtn').disabled);
+ await p.locator('#submitProductBtn').click();await p.waitForFunction(()=>document.querySelectorAll('#images img').length===3&&!document.getElementById('newBtn').disabled);
  const actual=await p.locator('#images img').evaluateAll(imgs=>imgs.map(x=>x.src));assert.deepEqual(actual,expected);assert.equal(await p.evaluate(()=>localStorage.getItem('minirc.admin.draft.v1')),null);assert.equal(errors.length,0,errors.join('\n'));
  const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});await prepare(phone);const t=await coords(phone,0,1);const cdp=await phone.context().newCDPSession(phone);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:t.x,y:t.y}]});await phone.waitForTimeout(350);

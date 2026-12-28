@@ -1,4 +1,4 @@
-import {orderStatus} from './orders.js';
+import {getPublicBoard} from './board.js';
 import {routeD1} from './admin-d1.js';
 import {mirror} from './mirror.js';
 import {internal} from './sync-worker.js';
@@ -66,7 +66,19 @@ export async function catalog(url,env){
 }
 export default {async fetch(request,env,ctx){
  const url=new URL(request.url);
- if(url.pathname==='/api/orders/status')return orderStatus(request,env);
+ if(url.pathname==='/api/board'&&request.method==='GET'){
+  try{
+   if(typeof caches!=='undefined'){
+    const key=new Request(url.origin+'/api/board',{method:'GET'});
+    const hit=await caches.default.match(key);
+    if(hit)return hit;
+    const res=json(await getPublicBoard(env),200,true);
+    ctx.waitUntil(caches.default.put(key,res.clone()));
+    return res;
+   }
+   return json(await getPublicBoard(env),200,true);
+  }catch{return json({error:'Board temporarily unavailable'},503)}
+ }
  if(url.pathname==='/api/admin-d1/rpc'||url.pathname.startsWith('/api/internal/mirror/'))return routeD1(request,env,(path,b,e)=>mirror(path,b,e,env.MERGE_ENGINE));
  if(url.pathname.startsWith('/api/internal/')) return internal(request,env);
  if(url.pathname==='/api/catalog'&&request.method==='GET'){

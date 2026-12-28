@@ -331,7 +331,7 @@ a{color:#ffb582}
 
 <div class="shell" id="shell">
   <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
-    <button type="button" class="nav-item" id="openOrderDesk" data-view="orders"><span>คำสั่งซื้อ</span><span class="nav-badge" id="navOrderCount">0</span></button>
+    <button type="button" class="nav-item" id="openBoardDesk" data-view="board"><span>กระดานอัปเดต</span><span class="nav-badge" id="navBoardCount">0</span></button>
     <button type="button" class="nav-item active" data-view="products"><span>สินค้า</span><span class="nav-badge" id="navProductCount">0</span></button>
     <button type="button" class="nav-item" data-view="categories"><span>หมวดหมู่</span><span class="nav-badge" id="navCatCount">0</span></button>
     <button type="button" class="nav-item" data-view="brands"><span>แบรนด์</span><span class="nav-badge" id="navBrandCount">0</span></button>
@@ -536,52 +536,106 @@ a{color:#ffb582}
         <button class="primary" form="productForm" type="submit" id="submitProductBtn">บันทึกและเผยแพร่</button>
       </div>
     </section>
-    <section id="viewOrders" class="hidden" aria-labelledby="orderDeskTitle">
+    <section id="viewBoard" class="hidden" aria-labelledby="boardDeskTitle">
       <div class="view-head">
-        <h2 id="orderDeskTitle">คำสั่งซื้อ</h2>
-        <div class="order-head-actions">
-          <button type="button" id="syncOrdersBtn">ซิงก์ออเดอร์ลง Sheets</button>
-          <button type="button" id="orderHistoryBtn" class="quiet">ประวัติ Sheets ↗</button>
-        </div>
+        <h2 id="boardDeskTitle">กระดานอัปเดต &amp; แบนเนอร์หน้าแรก</h2>
+        <button type="button" class="primary" id="boardNewPostBtn">+ เพิ่มโพสต์</button>
       </div>
-      <div id="orderDeskNotice" class="notice hidden" role="status"></div>
-      <div class="filters-bar">
-        <input type="search" id="orderSearch" placeholder="ค้นหาเลขออเดอร์ เลขพัสดุ ชื่อสินค้า หรือ SKU" aria-label="ค้นหาคำสั่งซื้อ">
-        <select id="orderPaidFilter" aria-label="สถานะชำระเงิน">
-          <option value="">การชำระเงินทั้งหมด</option>
-          <option value="1">ชำระแล้ว</option>
-          <option value="0">ยังไม่ชำระ</option>
-        </select>
-        <select id="orderSortFilter" aria-label="เรียงคำสั่งซื้อ">
-          <option value="recent">เรียง: อัปเดตล่าสุด</option>
-          <option value="new">เรียง: ออเดอร์ใหม่สุด</option>
-          <option value="old">เรียง: ออเดอร์เก่าสุด</option>
-          <option value="high">เรียง: ยอดสูงสุด</option>
-          <option value="low">เรียง: ยอดต่ำสุด</option>
-        </select>
-      </div>
-      <div class="tabs" id="orderStatusTabs" role="tablist" aria-label="สถานะคำสั่งซื้อ"></div>
-      <section class="panel" id="orderDesk">
-        <div class="order-results" id="orderDeskResults"></div>
-        <div class="pages" id="orderDeskFooter"></div>
-      </section>
+      <div id="boardNotice" class="notice hidden" role="status"></div>
 
-      <div class="drawer-backdrop" id="orderDrawerBackdrop"></div>
-      <aside id="orderDrawer" aria-labelledby="orderDrawerTitle">
-        <div class="panel-heading">
-          <button type="button" class="quiet icon-btn" id="orderDrawerClose" aria-label="ปิดหน้าต่าง">✕</button>
-          <div class="order-drawer-heading">
-            <h2 id="orderDrawerTitle">คำสั่งซื้อ</h2>
-            <span id="orderDrawerStatus" class="order-pill"></span>
+      <div class="board-admin-grid">
+        <div class="panel board-banner-panel">
+          <div class="board-panel-head">
+            <h3>รูปพื้นหลัง Header &amp; ข้อความหน้าแรก</h3>
+            <span class="subtle">แสดงบนหน้าโฮมฝั่งลูกค้า</span>
           </div>
-          <button type="button" id="orderCancelBtn" class="danger hidden">ยกเลิกออเดอร์</button>
+          <div class="board-hero-preview" id="boardHeroPreview">
+            <img id="boardHeroImg" src="/hero-banner.jpg" alt="ตัวอย่างแบนเนอร์หน้าแรก">
+            <div class="board-hero-overlay">
+              <strong id="boardHeroTitlePreview">MINI RC</strong>
+              <span id="boardHeroSubPreview">แคตตาล็อกอุปกรณ์ RC คุณภาพ</span>
+            </div>
+          </div>
+          <div class="board-hero-actions">
+            <label class="board-upload-btn">
+              <span>เปลี่ยนรูปแบนเนอร์ (WebP ≤ 400KB)</span>
+              <input type="file" id="boardHeroFile" accept="image/*" class="sr-only">
+            </label>
+            <button type="button" class="quiet" id="boardHeroResetBtn">ใช้รูปเริ่มต้น</button>
+          </div>
+          <form id="boardSiteForm" class="board-form">
+            <div class="board-two-col">
+              <label><span>หัวข้อใหญ่ (ไทย) <span class="req">*</span></span><input name="heroTitleTh" maxlength="120" required></label>
+              <label>หัวข้อใหญ่ (อังกฤษ)<input name="heroTitleEn" maxlength="120"></label>
+            </div>
+            <label>คำโปรย (ไทย)<textarea name="heroSubtitleTh" rows="2" maxlength="300"></textarea></label>
+            <label>คำโปรย (อังกฤษ)<textarea name="heroSubtitleEn" rows="2" maxlength="300"></textarea></label>
+            <div class="board-form-actions">
+              <button type="submit" class="primary" id="boardSiteSaveBtn">บันทึกข้อความหน้าแรก</button>
+            </div>
+          </form>
         </div>
-        <div class="editor-scroll" id="orderDrawerScroll">
-          <div id="orderDrawerNotice" class="notice hidden" role="status"></div>
-          <div id="orderDeskBody"></div>
+
+        <div class="panel board-posts-panel">
+          <div class="board-panel-head">
+            <h3>รายการโพสต์อัปเดต</h3>
+            <span class="subtle" id="boardPostSummary">0 โพสต์</span>
+          </div>
+          <div id="boardPostList" class="board-post-list"></div>
         </div>
-        <div class="form-actions" id="orderDrawerFooter"></div>
-      </aside>
+      </div>
+
+      <div id="boardEditorWrap" class="panel board-editor hidden">
+        <div class="board-panel-head">
+          <h3 id="boardEditorTitle">เพิ่มโพสต์อัปเดต</h3>
+          <button type="button" class="quiet" id="boardEditorClose">ปิด ×</button>
+        </div>
+        <form id="boardPostForm" class="board-form">
+          <input type="hidden" name="id">
+          <div class="board-three-col">
+            <label>ประเภทโพสต์
+              <select name="kind">
+                <option value="announcement">ประกาศ</option>
+                <option value="new_arrival">สินค้าเข้าใหม่</option>
+                <option value="promo">โปรโมชั่น</option>
+              </select>
+            </label>
+            <label>การเผยแพร่
+              <select name="status">
+                <option value="published">เผยแพร่ (ลูกค้าเห็น)</option>
+                <option value="draft">ฉบับร่าง (ซ่อนไว้ก่อน)</option>
+              </select>
+            </label>
+            <label>ผูก SKU สินค้า (ไม่บังคับ)
+              <input name="linkSku" maxlength="100" placeholder="เช่น DEMO-M2212">
+            </label>
+          </div>
+          <label class="board-check"><input type="checkbox" name="pinned"> ปักหมุดโพสต์นี้ไว้บนสุด</label>
+          <div class="board-two-col">
+            <label><span>หัวข้อ (ไทย) <span class="req">*</span></span><input name="titleTh" maxlength="160" required></label>
+            <label>หัวข้อ (อังกฤษ)<input name="titleEn" maxlength="160"></label>
+          </div>
+          <label>รายละเอียด (ไทย)<textarea name="bodyTh" rows="4" maxlength="4000"></textarea></label>
+          <label>รายละเอียด (อังกฤษ)<textarea name="bodyEn" rows="3" maxlength="4000"></textarea></label>
+          <div class="board-post-image-row">
+            <div class="board-post-thumb hidden" id="boardPostThumbWrap">
+              <img id="boardPostThumb" alt="รูปประกอบโพสต์">
+              <button type="button" class="danger" id="boardPostRemoveImgBtn">ลบรูป</button>
+            </div>
+            <label class="board-upload-btn">
+              <span>แนบรูปประกอบโพสต์ (ไม่บังคับ)</span>
+              <input type="file" id="boardPostFile" accept="image/*" class="sr-only">
+            </label>
+            <span class="subtle" id="boardPostFileHint">เลือกรูปเพื่อบีบอัดและแนบกับโพสต์อัตโนมัติ</span>
+          </div>
+          <div class="board-form-actions">
+            <button type="button" class="danger hidden" id="boardPostDeleteBtn">ลบโพสต์</button>
+            <span class="board-spacer"></span>
+            <button type="button" id="boardPostCancelBtn">ยกเลิก</button>
+            <button type="submit" class="primary" id="boardPostSaveBtn">บันทึกโพสต์</button>
+          </div>
+        </form>
+      </div>
     </section>
   </main>
 </div>
@@ -739,7 +793,7 @@ function switchView(view){
   $('viewCategories').classList.toggle('hidden',view!=='categories');
   $('viewBrands').classList.toggle('hidden',view!=='brands');
   $('viewSync').classList.toggle('hidden',view!=='sync');
-  $('viewOrders').classList.toggle('hidden',view!=='orders');
+  $('viewBoard').classList.toggle('hidden',view!=='board');
   shell.classList.remove('nav-open');$('menuToggle').setAttribute('aria-expanded','false');
 }
 for(const btn of document.querySelectorAll('.nav-item[data-view]'))btn.onclick=()=>switchView(btn.dataset.view);
@@ -1522,6 +1576,42 @@ boot();
   #viewOrders.order-editing #orderDrawer,.order-attention,.btn-spinner,.scanner-modal,.scanner-laser,.scanner-modal.is-matched .scanner-success{animation:none!important}
   #orderDrawer button:active:not(:disabled){transform:none}
 }
+.board-admin-grid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,1.15fr);gap:16px;align-items:start}
+.board-banner-panel,.board-posts-panel,.board-editor{padding:16px;display:grid;gap:14px}
+.board-editor{margin-top:16px;border-color:rgba(245,120,37,.45)}
+.board-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding-bottom:10px}
+.board-panel-head h3{margin:0;font-size:16px}
+.board-hero-preview{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#0f1316}
+.board-hero-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.board-hero-overlay{position:absolute;inset:0;background:linear-gradient(100deg,rgba(14,18,21,.88) 0%,rgba(17,21,25,.55) 60%,rgba(17,21,25,.25) 100%);display:flex;flex-direction:column;justify-content:center;padding:18px;gap:4px}
+.board-hero-overlay strong{font-size:22px;color:#fff}
+.board-hero-overlay span{font-size:12px;color:#dce3e7;max-width:75%}
+.board-hero-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.board-upload-btn{display:inline-flex;align-items:center;justify-content:center;padding:8px 13px;border:1px dashed var(--border);border-radius:8px;background:#22282d;color:#e8ecee;font-size:13px;font-weight:600;cursor:pointer}
+.board-upload-btn:hover{border-color:var(--accent);color:#ffb37f}
+.board-form{display:grid;gap:12px}
+.board-two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.board-three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.board-check{display:flex;align-items:center;gap:8px;font-size:13px;color:#e8ecee}
+.board-check input{width:17px;height:17px;accent-color:var(--accent)}
+.board-form-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.board-spacer{flex:1}
+.board-post-list{display:grid;gap:10px}
+.board-post-item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--panel-alt)}
+.board-post-item.is-pinned{border-color:rgba(245,120,37,.5)}
+.board-post-info{display:grid;gap:4px;min-width:0}
+.board-post-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px}
+.board-badge{padding:2px 8px;border-radius:999px;background:#2a3238;color:#d6dee2;font-weight:700}
+.board-badge.pin{background:rgba(245,120,37,.2);color:#ffb37f}
+.board-badge.pub{background:rgba(111,207,139,.16);color:#8be4a6}
+.board-badge.draft{background:rgba(245,184,70,.16);color:#f9d27c}
+.board-post-info strong{font-size:14px;overflow-wrap:anywhere}
+.board-post-info small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.board-post-image-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.board-post-thumb{display:flex;align-items:center;gap:8px}
+.board-post-thumb img{width:88px;height:52px;object-fit:cover;border-radius:6px;border:1px solid var(--border)}
+.board-empty{padding:26px 14px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:10px;font-size:13px}
+@media(max-width:960px){.board-admin-grid,.board-two-col,.board-three-col{grid-template-columns:1fr}}
 </style>
-<script type="module" src="./orders.js"></script></body>
+<script type="module" src="./board.js"></script></body>
 </html>

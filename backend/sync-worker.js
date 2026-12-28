@@ -69,16 +69,20 @@ async function authorized(request,env){
  if(typeof expected!=='string'||expected.length<32||!value.startsWith('Bearer ')||value.length>400)return false;
  const a=await hash(value.slice(7)),b=await hash(expected);let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;
 }
-export async function uploadImage(payload,env,fetcher=fetch){
- const product=id(payload.productId);if(!env.IMAGEKIT_PRIVATE_KEY)throw new Error('ImageKit is not configured');
- if(!payload.base64||typeof payload.base64!=='string'||payload.base64.length>550000||!/^[A-Za-z0-9+/]+={0,2}$/.test(payload.base64))throw new Error('Invalid or oversized image');
- const bytes=Uint8Array.from(atob(payload.base64),c=>c.charCodeAt(0));
+export async function uploadWebpToFolder(folder,base64,env,fetcher=fetch){
+ if(!env.IMAGEKIT_PRIVATE_KEY)throw new Error('ImageKit is not configured');
+ if(!base64||typeof base64!=='string'||base64.length>550000||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))throw new Error('Invalid or oversized image');
+ const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
  if(bytes.length<20||bytes.length>400000||String.fromCharCode(...bytes.slice(0,4))!=='RIFF'||String.fromCharCode(...bytes.slice(8,12))!=='WEBP')throw new Error('Only compressed WebP up to 400 KB is accepted');
- const folder='/minirc/products/'+product, name=crypto.randomUUID()+'.webp';
+ const name=crypto.randomUUID()+'.webp';
  const form=new FormData();form.append('file',new Blob([bytes],{type:'image/webp'}),name);form.append('fileName',name);form.append('folder',folder);form.append('useUniqueFileName','false');
  const result=await fetcher('https://upload.imagekit.io/api/v1/files/upload',{method:'POST',headers:{Authorization:'Basic '+btoa(env.IMAGEKIT_PRIVATE_KEY+':')},body:form});if(!result.ok)throw new Error('ImageKit upload failed ('+result.status+')');
  const item=await result.json();if(!item.fileId||typeof item.filePath!=='string'||!item.filePath.startsWith(folder+'/')||!item.filePath.endsWith('.webp'))throw new Error('Unexpected ImageKit upload response');
  return {fileId:item.fileId,path:item.filePath,size:bytes.length,url:env.IMAGEKIT_URL_ENDPOINT+item.filePath};
+}
+export async function uploadImage(payload,env,fetcher=fetch){
+ const product=id(payload.productId);
+ return uploadWebpToFolder('/minirc/products/'+product,payload.base64,env,fetcher);
 }
 export async function internal(request,env){
  if(!await authorized(request,env))return res({error:'Unauthorized'},401);

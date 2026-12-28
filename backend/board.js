@@ -1,0 +1,227 @@
+import {uploadWebpToFolder} from './sync-worker.js';
+
+const DEFAULT_HERO_URL = '/hero-banner.jpg';
+const DEFAULT_TITLE_TH = 'MINI RC';
+const DEFAULT_TITLE_EN = 'MINI RC';
+const DEFAULT_SUBTITLE_TH = 'แคตตาล็อกอุปกรณ์ RC คุณภาพ พร้อมให้คำปรึกษาและสั่งซื้อผ่าน LINE';
+const DEFAULT_SUBTITLE_EN = 'RC Parts & Models Catalogue — Direct Inquiry via LINE';
+
+const postKinds = ['announcement', 'new_arrival', 'promo'];
+const postStatuses = ['draft', 'published'];
+
+const cleanId = (x) => {
+  const s = String(x ?? '').trim();
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(s)) throw Error('Invalid identifier');
+  return s;
+};
+const cleanText = (x, max, required = false) => {
+  const s = String(x ?? '').trim();
+  if (s.length > max || (required && !s)) throw Error('Invalid or missing field');
+  return s;
+};
+const cleanOne = (x, list) => {
+  if (!list.includes(x)) throw Error('Invalid value');
+  return x;
+};
+const flag = (x) => (x === true || x === 1 || x === '1' || x === 'true' ? 1 : 0);
+
+function pathUrl(endpoint, path) {
+  if (typeof endpoint !== 'string' || !endpoint.trim() || typeof path !== 'string' || !path.trim()) return '';
+  const segments = path.split('/').filter(Boolean);
+  if (segments.some((s) => s === '.' || s === '..')) return '';
+  return endpoint.replace(/\/$/, '') + '/' + segments.map(encodeURIComponent).join('/');
+}
+
+function serializeSite(row, endpoint) {
+  const key = row?.hero_image_key || '';
+  const url = key ? pathUrl(endpoint, key) || DEFAULT_HERO_URL : DEFAULT_HERO_URL;
+  return {
+    heroImageKey: key,
+    heroImageUrl: url,
+    heroTitle: {
+      th: row?.hero_title_th || DEFAULT_TITLE_TH,
+      en: row?.hero_title_en || row?.hero_title_th || DEFAULT_TITLE_EN,
+    },
+    heroSubtitle: {
+      th: row?.hero_subtitle_th || DEFAULT_SUBTITLE_TH,
+      en: row?.hero_subtitle_en || row?.hero_subtitle_th || DEFAULT_SUBTITLE_EN,
+    },
+    updatedAt: row?.updated_at || '',
+  };
+}
+
+function serializePost(row, endpoint) {
+  const key = row.image_key || '';
+  const imageUrl = key ? pathUrl(endpoint, key) : '';
+  const imageThumb = key ? pathUrl((endpoint || '').replace(/\/$/, '') + '/tr:w-800,q-80,f-auto', key) : '';
+  return {
+    id: row.id,
+    kind: row.kind || 'announcement',
+    title: {
+      th: row.title_th || row.title_en || '',
+      en: row.title_en || row.title_th || '',
+    },
+    body: {
+      th: row.body_th || row.body_en || '',
+      en: row.body_en || row.body_th || '',
+    },
+    imageKey: key,
+    imageUrl,
+    imageThumb,
+    linkSku: row.link_sku || '',
+    pinned: !!row.pinned,
+    status: row.status || 'published',
+    createdAt: row.created_at || '',
+    updatedAt: row.updated_at || '',
+  };
+}
+
+async function ensureSiteRow(env) {
+  await env.DB.prepare('INSERT OR IGNORE INTO site_settings(id) VALUES(1)').run();
+  return env.DB.prepare('SELECT * FROM site_settings WHERE id=1').first();
+}
+
+export async function getPublicBoard(env) {
+  const endpoint = env.IMAGEKIT_URL_ENDPOINT || '';
+  const [siteRow, postsRes] = await env.DB.batch([
+    env.DB.prepare('SELECT * FROM site_settings WHERE id=1'),
+    env.DB.prepare(
+      "SELECT * FROM board_posts WHERE status='published' ORDER BY pinned DESC, updated_at DESC, id LIMIT 30"
+    ),
+  ]);
+  const site = serializeSite(siteRow.results?.[0] || null, endpoint);
+  const posts = (postsRes.results || []).map((r) => serializePost(r, endpoint));
+  return { site, posts };
+}
+
+export async function boardRpc(method, args, env) {
+  const endpoint = env.IMAGEKIT_URL_ENDPOINT || '';
+  const [a, b] = args;
+
+  if (method === 'adminSiteGet') {
+    const row = await ensureSiteRow(env);
+    return serializeSite(row, endpoint);
+  }
+
+  if (method === 'adminSiteSave') {
+    const o = a && typeof a === 'object' && !Array.isArray(a) ? a : null;
+    if (!o) throw Error('Invalid site settings');
+    await ensureSiteRow(env);
+    const titleTh = cleanText(o.heroTitleTh ?? o.heroTitle?.th, 120, true);
+    const titleEn = cleanText(o.heroTitleEn ?? o.heroTitle?.en ?? titleTh, 120);
+    const subTh = cleanText(o.heroSubtitleTh ?? o.heroSubtitle?.th, 300);
+    const subEn = cleanText(o.heroSubtitleEn ?? o.heroSubtitle?.en ?? subTh, 300);
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      'UPDATE site_settings SET hero_title_th=?, hero_title_en=?, hero_subtitle_th=?, hero_subtitle_en=?, updated_at=? WHERE id=1'
+    )
+      .bind(titleTh, titleEn || titleTh, subTh, subEn || subTh, now)
+      .run();
+    const row = await env.DB.prepare('SELECT * FROM site_settings WHERE id=1').first();
+    return serializeSite(row, endpoint);
+  }
+
+  if (method === 'adminSiteUploadHero') {
+    await ensureSiteRow(env);
+    const item = await uploadWebpToFolder('/minirc/site', a, env);
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      'UPDATE site_settings SET hero_image_key=?, hero_image_file_id=?, updated_at=? WHERE id=1'
+    )
+      .bind(item.path, item.fileId, now)
+      .run();
+    const row = await env.DB.prepare('SELECT * FROM site_settings WHERE id=1').first();
+    return { ...serializeSite(row, endpoint), size: item.size };
+  }
+
+  if (method === 'adminSiteResetHero') {
+    await ensureSiteRow(env);
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      "UPDATE site_settings SET hero_image_key='', hero_image_file_id='', updated_at=? WHERE id=1"
+    )
+      .bind(now)
+      .run();
+    const row = await env.DB.prepare('SELECT * FROM site_settings WHERE id=1').first();
+    return serializeSite(row, endpoint);
+  }
+
+  if (method === 'adminPostList') {
+    const res = await env.DB.prepare(
+      'SELECT * FROM board_posts ORDER BY pinned DESC, updated_at DESC, id LIMIT 100'
+    ).all();
+    return { posts: (res.results || []).map((r) => serializePost(r, endpoint)) };
+  }
+
+  if (method === 'adminPostSave') {
+    const o = a && typeof a === 'object' && !Array.isArray(a) ? a : null;
+    if (!o) throw Error('Invalid post');
+    const existing = o.id
+      ? await env.DB.prepare('SELECT * FROM board_posts WHERE id=?').bind(cleanId(o.id)).first()
+      : null;
+    const pid = existing?.id || crypto.randomUUID();
+    const kind = cleanOne(o.kind || 'announcement', postKinds);
+    const status = cleanOne(o.status || 'published', postStatuses);
+    const titleTh = cleanText(o.titleTh ?? o.title?.th, 160, true);
+    const titleEn = cleanText(o.titleEn ?? o.title?.en ?? '', 160);
+    const bodyTh = cleanText(o.bodyTh ?? o.body?.th ?? '', 4000);
+    const bodyEn = cleanText(o.bodyEn ?? o.body?.en ?? '', 4000);
+    const linkSku = cleanText(o.linkSku ?? '', 100);
+    const pinned = flag(o.pinned);
+    const now = new Date().toISOString();
+    if (existing) {
+      await env.DB.prepare(
+        'UPDATE board_posts SET kind=?, title_th=?, title_en=?, body_th=?, body_en=?, link_sku=?, pinned=?, status=?, updated_at=? WHERE id=?'
+      )
+        .bind(kind, titleTh, titleEn, bodyTh, bodyEn, linkSku, pinned, status, now, pid)
+        .run();
+    } else {
+      await env.DB.prepare(
+        "INSERT INTO board_posts (id,kind,title_th,title_en,body_th,body_en,image_key,image_file_id,link_sku,pinned,status,created_at,updated_at) VALUES (?,?,?,?,?,?,'','',?,?,?,?,?)"
+      )
+        .bind(pid, kind, titleTh, titleEn, bodyTh, bodyEn, linkSku, pinned, status, now, now)
+        .run();
+    }
+    const row = await env.DB.prepare('SELECT * FROM board_posts WHERE id=?').bind(pid).first();
+    return { ok: true, post: serializePost(row, endpoint) };
+  }
+
+  if (method === 'adminPostUploadImage') {
+    const pid = cleanId(a);
+    const existing = await env.DB.prepare('SELECT id FROM board_posts WHERE id=?').bind(pid).first();
+    if (!existing) throw Error('ไม่พบโพสต์');
+    const item = await uploadWebpToFolder('/minirc/board/' + pid, b, env);
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      'UPDATE board_posts SET image_key=?, image_file_id=?, updated_at=? WHERE id=?'
+    )
+      .bind(item.path, item.fileId, now, pid)
+      .run();
+    const row = await env.DB.prepare('SELECT * FROM board_posts WHERE id=?').bind(pid).first();
+    return { ok: true, post: serializePost(row, endpoint), size: item.size };
+  }
+
+  if (method === 'adminPostRemoveImage') {
+    const pid = cleanId(a);
+    const existing = await env.DB.prepare('SELECT id FROM board_posts WHERE id=?').bind(pid).first();
+    if (!existing) throw Error('ไม่พบโพสต์');
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      "UPDATE board_posts SET image_key='', image_file_id='', updated_at=? WHERE id=?"
+    )
+      .bind(now, pid)
+      .run();
+    const row = await env.DB.prepare('SELECT * FROM board_posts WHERE id=?').bind(pid).first();
+    return { ok: true, post: serializePost(row, endpoint) };
+  }
+
+  if (method === 'adminPostRemove') {
+    const pid = cleanId(a);
+    const existing = await env.DB.prepare('SELECT id FROM board_posts WHERE id=?').bind(pid).first();
+    if (!existing) throw Error('ไม่พบโพสต์');
+    await env.DB.prepare('DELETE FROM board_posts WHERE id=?').bind(pid).run();
+    return { ok: true };
+  }
+
+  throw Error('Invalid operation');
+}
