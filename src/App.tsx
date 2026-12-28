@@ -229,7 +229,10 @@ function App(){
     </header>
     {view==='home'&&<section className="hero-banner" style={heroStyle} aria-label={board.site.heroTitle[lang]}>
       <div className="hero-art-wrap">
-        <img className="hero-art" src={board.site.heroImageUrl||'/hero-banner.jpg'} alt={board.site.heroTitle[lang]}/>
+        <picture className="hero-picture">
+          <source media="(max-width: 720px)" srcSet={board.site.heroImageKey ? board.site.heroImageUrl : '/hero-banner-mobile.jpg'}/>
+          <img className="hero-art" src={board.site.heroImageUrl||'/hero-banner.jpg'} alt={board.site.heroTitle[lang]}/>
+        </picture>
       </div>
       <div className="hero-bar">
         <div className="hero-bar-inner">
