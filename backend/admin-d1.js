@@ -103,6 +103,22 @@ export async function rpc(method,args,env){
  if(method==='adminRemoveProduct'){const p=await product(env,s,a);if(a!==c||p.content_hash!==b)throw Error('ข้อมูลเปลี่ยนแล้ว หรือยังไม่ได้ยืนยัน');return {ok:true,revision:await write(env,s,[query(env,'DELETE FROM products WHERE version=? AND id=?',v,a)])}}
  if(method==='adminCreateCategory'){const nameTh=text(a,200,true).normalize('NFKC'),nameEn=text(b,200,true).normalize('NFKC');if(await first(env,'SELECT id FROM categories WHERE version=? AND (lower(name_th)=lower(?) OR lower(name_en)=lower(?))',v,nameTh,nameEn))throw Error('หมวดหมู่ซ้ำ');const r={id:crypto.randomUUID(),parent_id:null,name_th:nameTh,name_en:nameEn,sort_order:(await first(env,'SELECT coalesce(max(sort_order),0) n FROM categories WHERE version=?',v)).n+10,status:'published'};await write(env,s,[insert(env,'categories',v,r)]);return toSheet('Categories',r)}
  if(method==='adminCreateBrand'){const name=text(a,200,true).normalize('NFKC');if(await first(env,'SELECT id FROM brands WHERE version=? AND lower(name)=lower(?)',v,name))throw Error('แบรนด์ซ้ำ');const r={id:crypto.randomUUID(),name,status:'published'};await write(env,s,[insert(env,'brands',v,r)]);return toSheet('Brands',r)}
+ if(method==='adminExternalImagesList'){
+  const limit=Math.max(1,Math.min(100,Math.floor(Number(a)||50)));
+  const z=await env.DB.batch([
+   query(env,"SELECT count(*) AS n FROM product_images WHERE version=? AND storage_provider='external'",v),
+   query(env,"SELECT i.id,i.product_id,i.object_key,p.sku FROM product_images i JOIN products p ON p.version=i.version AND p.id=i.product_id WHERE i.version=? AND i.storage_provider='external' ORDER BY p.sku,i.id LIMIT ?",v,limit)
+  ]);
+  return {remaining:z[0].results?.[0]?.n||0,items:(z[1].results||[]).map(r=>({id:r.id,productId:r.product_id,sku:r.sku,url:encodeURI(decodeURI(String(r.object_key||'')))}))};
+ }
+ if(method==='adminReplaceExternalImage'){
+  const imgId=id(a),pid=id(b),b64=c;
+  const found=await first(env,"SELECT id,product_id FROM product_images WHERE version=? AND id=? AND product_id=? AND storage_provider='external'",v,imgId,pid);
+  if(!found)throw Error('ไม่พบรูปภายนอกนี้ หรือย้ายไปแล้ว');
+  const item=await uploadImage({productId:pid,base64:b64},env);
+  const revision=await write(env,s,[query(env,"UPDATE product_images SET object_key=?,storage_provider='imagekit',provider_file_id=? WHERE version=? AND id=? AND product_id=?",item.path,item.fileId,v,imgId,pid)]);
+  return {ok:true,id:imgId,path:item.path,size:item.size,url:item.url,revision};
+ }
  if(['adminUploadImage','adminSetCover','adminRemoveImage'].includes(method)){
   await product(env,s,a);const images=await all(env,'SELECT * FROM product_images WHERE version=? AND product_id=? ORDER BY sort_order,id',v,a);
   if(method==='adminUploadImage'){if(images.length>=20)throw Error('สูงสุด 20 รูปต่อสินค้า');const item=await uploadImage({productId:a,base64:b},env);const r={id:crypto.randomUUID(),product_id:a,object_key:item.path,thumbnail_key:null,alt_th:'',alt_en:'',sort_order:images.length?Math.max(...images.map(x=>x.sort_order))+1:0,is_cover:images.length?0:1,storage_provider:'imagekit',provider_file_id:item.fileId};await write(env,s,[insert(env,'product_images',v,r)]);return {...toSheet('Product_Images',r),size:item.size,url:item.url}}

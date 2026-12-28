@@ -422,7 +422,17 @@ a{color:#ffb582}
         </div>
         <div class="card-box">
           <strong>สื่อและรูปภาพ (ImageKit)</strong>
-          <p class="subtle">รูปภาพจะถูกบีบอัดเป็น WebP บนอุปกรณ์ก่อนส่งขึ้น ImageKit และลิงก์ไฟล์ไว้ใน D1</p>
+          <p class="subtle">รูปภาพทุกภาพจะถูกบีบอัดเป็น WebP (≤ 400 KB) ก่อนส่งขึ้น ImageKit และลิงก์ไฟล์ไว้ใน D1</p>
+          <div id="migrateBox" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:grid;gap:8px">
+            <div class="subtle" id="migrateStatusText">กด “ตรวจสอบรูปภายนอก” เพื่อดูจำนวนรูปที่ยังไม่เข้า ImageKit</div>
+            <div class="operation-track" aria-hidden="true"><i id="migrateBar" style="transform:scaleX(0)"></i></div>
+            <div class="tool-row">
+              <button type="button" id="migrateCheckBtn">ตรวจสอบรูปภายนอก</button>
+              <button type="button" class="primary" id="migrateStartBtn">เริ่มย้ายเป็น WebP</button>
+              <button type="button" class="quiet hidden" id="migrateStopBtn">หยุดพัก</button>
+            </div>
+            <div class="subtle" id="migrateLogText" style="max-height:110px;overflow:auto;font-family:monospace;font-size:11px"></div>
+          </div>
           <div><a href="https://imagekit.io/dashboard" target="_blank" rel="noopener">เปิด ImageKit Dashboard ↗</a></div>
         </div>
       </div>
@@ -1633,5 +1643,5 @@ boot();
 .board-badge.expiry{background:#3b3119;color:#f9d27c}
 @media(max-width:960px){.board-admin-grid,.board-two-col,.board-three-col{grid-template-columns:1fr}}
 </style>
-<script type="module" src="./board.js"></script></body>
+<script type="module" src="./board.js"></script><script type="module" src="./migrate-images.js"></script></body>
 </html>
