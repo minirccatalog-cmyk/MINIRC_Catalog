@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 
-const operations = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync','adminPreview','adminImport','adminSiteGet','adminSiteSave','adminSiteUploadHero','adminSiteResetHero','adminPostList','adminPostSave','adminPostUploadImage','adminPostRemoveImage','adminPostRemove','adminExternalImagesList','adminReplaceExternalImage']);
+const operations = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync','adminPreview','adminImport','adminSiteGet','adminSiteSave','adminSiteUploadHero','adminSiteResetHero','adminPostList','adminPostSave','adminPostUploadImage','adminPostRemoveImage','adminPostRemove','adminExternalImagesList','adminFetchExternalImage','adminReplaceExternalImage']);
 const client = new OAuth2Client();
 const SESSION='__Host-minirc-admin', NONCE='__Host-minirc-nonce';
 const MAX=620000;

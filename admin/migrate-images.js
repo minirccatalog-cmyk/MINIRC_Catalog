@@ -24,40 +24,42 @@ async function rpc(method, ...args) {
   return d.result;
 }
 
-function loadCorsImage(url) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('โหลดรูปไม่สำเร็จ'));
-    img.src = url;
-  });
-}
-
-async function urlToWebpBase64(url) {
-  const img = await loadCorsImage(url);
+async function blobToWebpBase64(blob) {
+  const bitmap = await createImageBitmap(blob);
   const maxSides = [1400, 1200, 1000, 800];
   const qualities = [0.84, 0.74, 0.64, 0.54, 0.44];
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
 
   for (const maxSide of maxSides) {
-    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-    canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
-    canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width || 1, bitmap.height || 1));
+    canvas.width = Math.max(1, Math.round((bitmap.width || 1) * scale));
+    canvas.height = Math.max(1, Math.round((bitmap.height || 1) * scale));
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     for (const q of qualities) {
-      const blob = await new Promise((res) => canvas.toBlob(res, 'image/webp', q));
-      if (blob && blob.size >= 20 && blob.size <= 390000) {
-        const buf = new Uint8Array(await blob.arrayBuffer());
+      const out = await new Promise((res) => canvas.toBlob(res, 'image/webp', q));
+      if (out && out.size >= 20 && out.size <= 390000) {
+        const buf = new Uint8Array(await out.arrayBuffer());
         let bin = '';
-        for (const b of buf) bin += String.fromCharCode(b);
-        return { base64: btoa(bin), size: blob.size, w: canvas.width, h: canvas.height };
+        for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+        bitmap.close?.();
+        return { base64: btoa(bin), size: out.size, w: canvas.width, h: canvas.height };
       }
     }
   }
+  bitmap.close?.();
   throw Error('บีบอัดเป็น WebP ≤ 400KB ไม่สำเร็จ');
+}
+
+async function fetchAndCompress(item) {
+  // Fetch via Worker proxy to avoid browser CORS / 403 hotlink issues on minircflying.com
+  const fetched = await rpc('adminFetchExternalImage', item.id);
+  const bin = atob(fetched.base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], { type: fetched.contentType || 'image/jpeg' });
+  return blobToWebpBase64(blob);
 }
 
 function logLine(text) {
@@ -121,20 +123,23 @@ async function startMigration() {
         break;
       }
 
-      for (const item of todo) {
-        if (stopRequested) break;
-        status.textContent = `กำลังย้าย ${item.sku} (${migrated + 1}/${initialTotal}) · เหลือ ${batch.remaining}`;
-        try {
-          const comp = await urlToWebpBase64(item.url);
-          await rpc('adminReplaceExternalImage', item.id, item.productId, comp.base64);
-          migrated++;
-          logLine(`✓ ${item.sku} → ${Math.round(comp.size / 1024)} KB (${comp.w}×${comp.h})`);
-        } catch (err) {
-          failed++;
-          failedIds.add(item.id);
-          logLine(`✗ ${item.sku}: ${err.message}`);
-        }
-        setProgress(migrated + failed, initialTotal || 1);
+      // Process in parallel chunks of 4 for fast migration
+      for (let i = 0; i < todo.length && !stopRequested; i += 4) {
+        const slice = todo.slice(i, i + 4);
+        status.textContent = `กำลังย้าย ${migrated + 1}–${Math.min(migrated + slice.length, initialTotal)}/${initialTotal} · เหลือ ${batch.remaining}`;
+        await Promise.all(slice.map(async (item) => {
+          try {
+            const comp = await fetchAndCompress(item);
+            await rpc('adminReplaceExternalImage', item.id, item.productId, comp.base64);
+            migrated++;
+            logLine(`✓ ${item.sku} → ${Math.round(comp.size / 1024)} KB (${comp.w}×${comp.h})`);
+          } catch (err) {
+            failed++;
+            failedIds.add(item.id);
+            logLine(`✗ ${item.sku}: ${err.message}`);
+          }
+          setProgress(migrated + failed, initialTotal || 1);
+        }));
       }
     }
     if (stopRequested) {

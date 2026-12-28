@@ -111,6 +111,21 @@ export async function rpc(method,args,env){
   ]);
   return {remaining:z[0].results?.[0]?.n||0,items:(z[1].results||[]).map(r=>({id:r.id,productId:r.product_id,sku:r.sku,url:encodeURI(decodeURI(String(r.object_key||'')))}))};
  }
+ if(method==='adminFetchExternalImage'){
+  const imgId=id(a);
+  const found=await first(env,"SELECT id,object_key FROM product_images WHERE version=? AND id=? AND storage_provider='external'",v,imgId);
+  if(!found)throw Error('ไม่พบรูปภายนอกนี้');
+  const raw=String(found.object_key||'').trim();
+  if(!/^https:\/\/www\.minircflying\.com\/images\//i.test(raw))throw Error('ไม่อนุญาตโดเมนนี้');
+  const safeUrl=encodeURI(decodeURI(raw));
+  const r=await fetch(safeUrl,{headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36','Referer':'https://www.minircflying.com/'}});
+  if(!r.ok)throw Error('โหลดรูปจากเว็บเดิมไม่สำเร็จ ('+r.status+')');
+  const buf=new Uint8Array(await r.arrayBuffer());
+  if(!buf.length||buf.length>2500000)throw Error('ขนาดไฟล์ไม่ถูกต้อง');
+  let bin='';
+  for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode(...buf.subarray(i,i+8192));
+  return {ok:true,contentType:r.headers.get('Content-Type')||'image/jpeg',base64:btoa(bin)};
+ }
  if(method==='adminReplaceExternalImage'){
   const imgId=id(a),pid=id(b),b64=c;
   const found=await first(env,"SELECT id,product_id FROM product_images WHERE version=? AND id=? AND product_id=? AND storage_provider='external'",v,imgId,pid);
