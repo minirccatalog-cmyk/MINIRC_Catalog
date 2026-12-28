@@ -23,6 +23,18 @@ const cleanOne = (x, list) => {
   if (!list.includes(x)) throw Error('Invalid value');
   return x;
 };
+const cleanExpiresAt = (x) => {
+  const s = String(x ?? '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const iso = `${s}T23:59:59+07:00`;
+    if (Number.isNaN(Date.parse(iso))) throw Error('วันที่สิ้นสุดไม่ถูกต้อง');
+    return iso;
+  }
+  const d = Date.parse(s);
+  if (Number.isNaN(d)) throw Error('วันที่สิ้นสุดไม่ถูกต้อง');
+  return new Date(d).toISOString();
+};
 const cleanUrl = (x) => {
   const s = String(x ?? '').trim();
   if (!s) return '';
@@ -78,6 +90,7 @@ function serializePost(row, endpoint) {
     imageThumb,
     mediaUrl: row.media_url || '',
     linkSku: row.link_sku || '',
+    expiresAt: row.expires_at || '',
     pinned: !!row.pinned,
     status: row.status || 'published',
     createdAt: row.created_at || '',
@@ -95,7 +108,7 @@ export async function getPublicBoard(env) {
   const [siteRow, postsRes] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM site_settings WHERE id=1'),
     env.DB.prepare(
-      "SELECT * FROM board_posts WHERE status='published' ORDER BY pinned DESC, updated_at DESC, id LIMIT 30"
+      "SELECT * FROM board_posts WHERE status='published' AND (expires_at='' OR datetime(expires_at) >= datetime('now')) ORDER BY pinned DESC, updated_at DESC, id LIMIT 30"
     ),
   ]);
   const site = serializeSite(siteRow.results?.[0] || null, endpoint);
@@ -177,19 +190,20 @@ export async function boardRpc(method, args, env) {
     const bodyEn = cleanText(o.bodyEn ?? o.body?.en ?? '', 4000);
     const mediaUrl = cleanUrl(o.mediaUrl ?? o.media_url ?? '');
     const linkSku = cleanText(o.linkSku ?? '', 100);
+    const expiresAt = cleanExpiresAt(o.expiresAt ?? o.expires_at ?? '');
     const pinned = o.pinned === true || o.pinned === 1 || o.pinned === '1' || o.pinned === 'true' ? 1 : 0;
     const now = new Date().toISOString();
     if (existing) {
       await env.DB.prepare(
-        'UPDATE board_posts SET kind=?, title_th=?, title_en=?, body_th=?, body_en=?, media_url=?, link_sku=?, pinned=?, status=?, updated_at=? WHERE id=?'
+        'UPDATE board_posts SET kind=?, title_th=?, title_en=?, body_th=?, body_en=?, media_url=?, link_sku=?, expires_at=?, pinned=?, status=?, updated_at=? WHERE id=?'
       )
-        .bind(kind, titleTh, titleEn, bodyTh, bodyEn, mediaUrl, linkSku, pinned, status, now, pid)
+        .bind(kind, titleTh, titleEn, bodyTh, bodyEn, mediaUrl, linkSku, expiresAt, pinned, status, now, pid)
         .run();
     } else {
       await env.DB.prepare(
-        "INSERT INTO board_posts (id,kind,title_th,title_en,body_th,body_en,image_key,image_file_id,media_url,link_sku,pinned,status,created_at,updated_at) VALUES (?,?,?,?,?,?,'','',?,?,?,?,?,?)"
+        "INSERT INTO board_posts (id,kind,title_th,title_en,body_th,body_en,image_key,image_file_id,media_url,link_sku,expires_at,pinned,status,created_at,updated_at) VALUES (?,?,?,?,?,?,'','',?,?,?,?,?,?,?)"
       )
-        .bind(pid, kind, titleTh, titleEn, bodyTh, bodyEn, mediaUrl, linkSku, pinned, status, now, now)
+        .bind(pid, kind, titleTh, titleEn, bodyTh, bodyEn, mediaUrl, linkSku, expiresAt, pinned, status, now, now)
         .run();
     }
     const row = await env.DB.prepare('SELECT * FROM board_posts WHERE id=?').bind(pid).first();

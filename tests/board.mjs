@@ -76,7 +76,20 @@ const pubPinned = await boardRpc('adminPostSave', [{
   status: 'published',
   pinned: true,
   titleTh: 'โปรโมชั่นปักหมุด',
+  expiresAt: '2099-12-31',
 }], env);
+const expired = await boardRpc('adminPostSave', [{
+  kind: 'announcement',
+  status: 'published',
+  titleTh: 'ประกาศหมดอายุแล้ว',
+  expiresAt: '2020-01-01',
+}], env);
+await assert.rejects(() => boardRpc('adminPostSave', [{
+  kind: 'announcement',
+  status: 'published',
+  titleTh: 'bad expiry',
+  expiresAt: 'not-a-date',
+}], env));
 
 const pubBoard = await getPublicBoard(env);
 assert.equal(pubBoard.posts.length, 2, 'only published posts visible');
@@ -85,12 +98,13 @@ assert.equal(pubBoard.posts[1].id, pub1.post.id);
 assert.equal(pubBoard.posts[1].linkSku, 'DEMO-M2212');
 assert.equal(pubBoard.posts[1].mediaUrl, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 
-// Admin sees all 3 posts (draft + published)
+// Admin sees all 4 posts (draft + expired + 2 published)
 const adminList = await boardRpc('adminPostList', [], env);
-assert.equal(adminList.posts.length, 3);
+assert.equal(adminList.posts.length, 4);
 
-// Delete draft
+// Delete draft and expired
 await boardRpc('adminPostRemove', [draft.post.id], env);
+await boardRpc('adminPostRemove', [expired.post.id], env);
 const afterDel = await boardRpc('adminPostList', [], env);
 assert.equal(afterDel.posts.length, 2);
 

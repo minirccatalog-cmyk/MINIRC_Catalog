@@ -73,6 +73,7 @@ async function rpc(method, ...args) {
           status: o.status,
           linkSku: o.linkSku || '',
           mediaUrl: o.mediaUrl || '',
+          expiresAt: o.expiresAt ? (o.expiresAt.length === 10 ? o.expiresAt + 'T23:59:59+07:00' : o.expiresAt) : '',
           pinned: !!o.pinned,
           title: { th: o.titleTh, en: o.titleEn || '' },
           body: { th: o.bodyTh || '', en: o.bodyEn || '' },
@@ -85,6 +86,7 @@ async function rpc(method, ...args) {
           status: o.status || 'published',
           linkSku: o.linkSku || '',
           mediaUrl: o.mediaUrl || '',
+          expiresAt: o.expiresAt ? (o.expiresAt.length === 10 ? o.expiresAt + 'T23:59:59+07:00' : o.expiresAt) : '',
           pinned: !!o.pinned,
           title: { th: o.titleTh, en: o.titleEn || '' },
           body: { th: o.bodyTh || '', en: o.bodyEn || '' },
@@ -208,6 +210,17 @@ function renderPosts(posts) {
     sb.className = 'board-badge ' + (post.status === 'published' ? 'pub' : 'draft');
     sb.textContent = post.status === 'published' ? 'เผยแพร่' : 'ฉบับร่าง';
     badges.append(sb);
+    if (post.expiresAt) {
+      const expMs = Date.parse(post.expiresAt);
+      const isExpired = Number.isFinite(expMs) && expMs < Date.now();
+      const eb = document.createElement('span');
+      eb.className = 'board-badge ' + (isExpired ? 'expired' : 'expiry');
+      const dStr = Number.isFinite(expMs)
+        ? new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium' }).format(new Date(expMs))
+        : post.expiresAt.slice(0, 10);
+      eb.textContent = isExpired ? 'หมดอายุแล้ว (' + dStr + ')' : 'ถึง ' + dStr;
+      badges.append(eb);
+    }
 
     const title = document.createElement('strong');
     title.textContent = post.title?.th || post.title?.en || '(ไม่มีหัวข้อ)';
@@ -237,6 +250,7 @@ function openEditor(post = null) {
   f.elements.status.value = post?.status || 'published';
   f.elements.linkSku.value = post?.linkSku || '';
   f.elements.mediaUrl.value = post?.mediaUrl || '';
+  f.elements.expiresDate.value = post?.expiresAt ? String(post.expiresAt).slice(0, 10) : '';
   f.elements.pinned.checked = !!post?.pinned;
   f.elements.titleTh.value = post?.title?.th || '';
   f.elements.titleEn.value = post?.title?.en || '';
@@ -283,6 +297,23 @@ function wire() {
   $('boardNewPostBtn').onclick = () => openEditor(null);
   $('boardEditorClose').onclick = closeEditor;
   $('boardPostCancelBtn').onclick = closeEditor;
+
+  for (const btn of document.querySelectorAll('.board-expiry-presets button[data-days]')) {
+    btn.onclick = () => {
+      const days = btn.dataset.days;
+      const input = $('boardExpiresDate');
+      if (!days) {
+        input.value = '';
+        return;
+      }
+      const d = new Date();
+      d.setDate(d.getDate() + Number(days));
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      input.value = `${y}-${m}-${day}`;
+    };
+  }
 
   const siteForm = $('boardSiteForm');
   siteForm.elements.heroTitleTh.addEventListener('input', (e) => {
@@ -373,6 +404,7 @@ function wire() {
         status: f.elements.status.value,
         linkSku: f.elements.linkSku.value,
         mediaUrl: f.elements.mediaUrl.value.trim(),
+        expiresAt: f.elements.expiresDate.value.trim(),
         pinned: f.elements.pinned.checked,
         titleTh: f.elements.titleTh.value,
         titleEn: f.elements.titleEn.value,

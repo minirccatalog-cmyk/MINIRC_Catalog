@@ -168,6 +168,7 @@ export default function Board({posts,products,lang,loading,onBrowseAll,onSelectP
         const meta=kindMeta[post.kind]||kindMeta.announcement;
         const Icon=meta.Icon;
         const dateStr=formatDate(post.updatedAt||post.createdAt,lang);
+        const expStr=post.expiresAt?formatDate(post.expiresAt,lang):'';
         const hasMedia=Boolean(post.mediaUrl);
         return <article key={post.id} className={'board-card kind-'+post.kind+(post.pinned?' is-pinned':'')}>
           {hasMedia
@@ -177,6 +178,7 @@ export default function Board({posts,products,lang,loading,onBrowseAll,onSelectP
             <div className="board-card-meta">
               <span className={'board-kind kind-'+post.kind}><Icon size={13}/>{meta[lang]}</span>
               {post.pinned&&<span className="board-pin"><Pin size={12}/>{lang==='th'?'ปักหมุด':'Pinned'}</span>}
+              {expStr&&<span className="board-expiry">{lang==='th'?'ถึง ':'Until '}{expStr}</span>}
               {dateStr&&<time dateTime={post.updatedAt||post.createdAt}><Calendar size={12}/>{dateStr}</time>}
             </div>
             <h2>{post.title[lang]}</h2>

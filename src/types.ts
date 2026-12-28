@@ -4,5 +4,5 @@ export type Product={id:string;sku:string;name:Localized;description:Localized;c
 export type Category={id:string;name:Localized;parent?:string|null};
 export type Catalog={revision:number;products:Product[];categories:Category[];demo?:boolean};
 export type SiteSettings={heroImageKey?:string;heroImageUrl:string;heroTitle:Localized;heroSubtitle:Localized;updatedAt?:string};
-export type BoardPost={id:string;kind:'announcement'|'new_arrival'|'promo';title:Localized;body:Localized;imageUrl?:string;imageThumb?:string;mediaUrl?:string;linkSku?:string;pinned?:boolean;status?:'draft'|'published';createdAt?:string;updatedAt?:string};
+export type BoardPost={id:string;kind:'announcement'|'new_arrival'|'promo';title:Localized;body:Localized;imageUrl?:string;imageThumb?:string;mediaUrl?:string;linkSku?:string;expiresAt?:string;pinned?:boolean;status?:'draft'|'published';createdAt?:string;updatedAt?:string};
 export type BoardData={site:SiteSettings;posts:BoardPost[]};
