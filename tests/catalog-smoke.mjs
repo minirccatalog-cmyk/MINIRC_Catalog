@@ -10,7 +10,8 @@ try{
  // Home view shows Hero header + Update Board posts
  await page.locator('.board-card').first().waitFor();
  assert.equal(await page.locator('.board-card').count(),3);
- assert.equal(await page.locator('.topbar.is-hero').count(),1);
+ assert.equal(await page.locator('.hero-banner').count(),1);
+ assert.equal(await page.locator('.topbar .contact-menu').count(),0);
  assert.equal(await page.locator('.cart-trigger').count(),0);
  assert.equal(await page.locator('html').getAttribute('lang'),'th');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'industrial');
@@ -21,6 +22,7 @@ try{
  // Switch to Catalog view via Hero CTA
  await page.locator('.hero-btn-primary').click();
  await page.locator('.card').first().waitFor();
+ assert.equal(await page.locator('.topbar .contact-menu').count(),1);
  assert.equal(await page.locator('.card').count(),9);
  await page.screenshot({path:'test-results/desktop-industrial.png',fullPage:true});
 

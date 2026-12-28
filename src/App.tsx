@@ -50,10 +50,26 @@ function App(){
   const retrySeen=useRef(0);
   const [expandedCat,setExpandedCat]=useState<string|null>(null);
   const [drawerMode,setDrawerMode]=useState<'categories'|'filters'>('categories');
+  const [scrolled,setScrolled]=useState(false);
+  const [heroProgress,setHeroProgress]=useState(0);
   const sidebarRef=useRef<HTMLElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
 
   const w=words[lang];
+
+  useEffect(()=>{
+    let raf=0;
+    const update=()=>{
+      raf=0;
+      const y=window.scrollY||0;
+      setScrolled(y>12);
+      setHeroProgress(Math.min(1,Math.max(0,y/220)));
+    };
+    const onScroll=()=>{if(!raf)raf=requestAnimationFrame(update)};
+    update();
+    window.addEventListener('scroll',onScroll,{passive:true});
+    return()=>{window.removeEventListener('scroll',onScroll);if(raf)cancelAnimationFrame(raf)};
+  },[]);
 
   useEffect(()=>{const t=setTimeout(()=>setSearch({q,max}),220);return()=>clearTimeout(t)},[q,max]);
 
@@ -177,10 +193,14 @@ function App(){
   if(max)chips.push(['≤ ฿'+max,()=>setMax('')]);
   if(spec)chips.push([spec.split('|||')[1],()=>setSpec('')]);
   const status=(p:Product)=>w[p.availability as 'in_stock'|'out_of_stock'|'preorder']||w.unknown;
-  const heroStyle={'--hero-img':`url("${board.site.heroImageUrl||'/hero-banner.jpg'}")`} as CSSProperties;
+  const heroStyle={
+    '--hero-img':`url("${board.site.heroImageUrl||'/hero-banner.jpg'}")`,
+    '--hero-shift':`${Math.round(heroProgress*26)}px`,
+    '--hero-opacity':String(Math.max(0.25,1-heroProgress*0.85)),
+  } as CSSProperties;
 
   return <div className="app">
-    <header className={'topbar '+(view==='home'?'is-hero':'is-compact')} style={heroStyle}>
+    <header className={'topbar is-slim'+(scrolled?' is-scrolled':'')}>
       <div className="top-inner">
         <button className="icon-button mobile-menu" onClick={()=>openDrawer('categories')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='categories'} aria-label={w.categories}><Menu/></button>
         <a className="brandmark" href="#" onClick={e=>{e.preventDefault();goHome()}} aria-label="MINI RC home">MINI <span>RC</span></a>
@@ -190,7 +210,7 @@ function App(){
         </nav>
         <label className="search"><Search size={19}/><input value={q} onChange={e=>{setPage(1);setQ(e.target.value);if(e.target.value.trim()&&view==='home')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('')}} aria-label={w.clear}><X size={17}/></button>}</label>
         <div className="header-actions">
-          <ContactMenu lang={lang}/>
+          {view==='catalog'&&<ContactMenu lang={lang}/>}
           <details className="utility-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
             <summary aria-label={lang==='th'?'การตั้งค่า':'Settings'} title={lang==='th'?'การตั้งค่า':'Settings'}><MoreVertical size={22}/></summary>
             <div className="utility-popover">
@@ -204,18 +224,20 @@ function App(){
           </details>
         </div>
       </div>
-      {view==='home'&&<div className="hero-content">
-        <div className="hero-inner">
-          <span className="hero-badge">{lang==='th'?'แคตตาล็อก & กระดานอัปเดต':'Catalogue & Update Board'}</span>
+    </header>
+    {view==='home'&&<section className="hero-banner" style={heroStyle} aria-label={board.site.heroTitle[lang]}>
+      <div className="hero-bg" aria-hidden="true"/>
+      <div className="hero-inner">
+        <div className="hero-copy">
           <h2>{board.site.heroTitle[lang]}</h2>
           <p>{board.site.heroSubtitle[lang]}</p>
-          <div className="hero-ctas">
-            <button type="button" className="primary hero-btn-primary" onClick={goCatalog}><span>{lang==='th'?'ดูแคตตาล็อกสินค้า':'Browse catalogue'}</span><ArrowRight size={18}/></button>
-            <a className="hero-btn-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/><span>{lang==='th'?'แชท LINE':'Chat on LINE'} ({SHOP_LINE_ID})</span></a>
-          </div>
         </div>
-      </div>}
-    </header>
+        <div className="hero-ctas">
+          <button type="button" className="primary hero-btn-primary" onClick={goCatalog}><span>{lang==='th'?'ดูแคตตาล็อกสินค้า':'Browse catalogue'}</span><ArrowRight size={17}/></button>
+          <a className="hero-btn-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/><span>{lang==='th'?'แชท LINE':'LINE'} {SHOP_LINE_ID}</span></a>
+        </div>
+      </div>
+    </section>}
 
     <div className={'shell'+(view==='home'?' is-home':'')}>
       <aside ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters}>
