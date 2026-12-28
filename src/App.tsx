@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
-import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame} from 'lucide-react';
+import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame,Clock} from 'lucide-react';
 import type {BoardData,Catalog,Lang,Localized,Product} from './types';
 import {defaultSite,demo,demoBoard} from './demo';
 import Gallery,{Pic} from './Gallery';
@@ -18,6 +18,14 @@ const SHOP_LINE_ID='@MINIRC1';
 const SHOP_TEL='085-9001129';
 const SHOP_TEL_URL='tel:+66859001129';
 const SHOP_FB_URL='https://www.facebook.com/minirc.kai.sonthaya.thongdee/';
+const SHOP_HOURS={
+  th:'จ.–ศ. 09:00–17:00 · ส. 09:00–15:00 · หยุดวันอาทิตย์',
+  en:'Mon–Fri 09:00–17:00 · Sat 09:00–15:00 · Closed Sun',
+};
+const SHOP_HOURS_NOTE={
+  th:'นอกเวลาทำการสามารถฝากข้อความไว้ได้ ทางร้านจะตอบกลับในเวลาทำการ',
+  en:'Feel free to leave a message anytime — we will reply during business hours.',
+};
 const SHOP_FB_ICON=<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.89h2.78l-.44 2.91h-2.34V22c4.78-.76 8.43-4.92 8.43-9.94z"/></svg>;
 
 function ContactLinks({lang,compact=false}:{lang:Lang;compact?:boolean}){return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+SHOP_LINE_ID}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{SHOP_LINE_ID}</small></span></a><a className="shop-fb" href={SHOP_FB_URL} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'ติดตาม Facebook MINI RC':'Follow Facebook MINI RC'}>{SHOP_FB_ICON}<span><strong>Facebook</strong><small>MINI RC</small></span></a><a className="shop-phone" href={SHOP_TEL_URL} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+SHOP_TEL}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{SHOP_TEL}</small></span></a></div>}
@@ -236,7 +244,10 @@ function App(){
       </div>
       <div className="hero-bar">
         <div className="hero-bar-inner">
-          <p className="hero-bar-sub">{board.site.heroSubtitle[lang]}</p>
+          <div className="hero-bar-copy">
+            <p className="hero-bar-sub">{board.site.heroSubtitle[lang]}</p>
+            <p className="hero-bar-hours"><Clock size={13} aria-hidden="true"/><span>{lang==='th'?'เปิดทำการ: ':'Hours: '}{SHOP_HOURS[lang]}</span></p>
+          </div>
           <div className="hero-ctas">
             <button type="button" className="primary hero-btn-primary" onClick={goCatalog}><span>{lang==='th'?'ดูแคตตาล็อกสินค้า':'Browse catalogue'}</span><ArrowRight size={17}/></button>
             <a className="hero-btn-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/><span>{lang==='th'?'แชท LINE':'LINE'} {SHOP_LINE_ID}</span></a>
@@ -287,7 +298,7 @@ function App(){
       </main>
     </div>
 
-    <footer className="catalog-footer"><div className="footer-brand"><strong>MINI <span>RC</span></strong><span>{w.catalog}</span></div><div className="footer-contact"><span>{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</span><ContactLinks lang={lang} compact/></div></footer>
+    <footer className="catalog-footer"><div className="footer-brand"><strong>MINI <span>RC</span></strong><span>{w.catalog}</span><small className="footer-hours"><Clock size={13} aria-hidden="true"/><span>{SHOP_HOURS[lang]}</span></small><small className="footer-hours-note">{SHOP_HOURS_NOTE[lang]}</small></div><div className="footer-contact"><span>{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</span><ContactLinks lang={lang} compact/></div></footer>
 
     <dialog className="detail-dialog" ref={dialog} onCancel={()=>setActive(null)} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
 
