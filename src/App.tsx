@@ -5,6 +5,7 @@ import {defaultSite,demo,demoBoard} from './demo';
 import Gallery,{Pic} from './Gallery';
 import Board from './Board';
 import ShareCard from './ShareCard';
+import {loadFuzzyWasm,loadSearchIndex,runFuzzySearch,type SearchHit,type SearchItem} from './fuzzySearch';
 
 type Theme='industrial'|'performance';
 type GridCols=2|3|4;
@@ -62,10 +63,50 @@ function App(){
   const [drawerMode,setDrawerMode]=useState<'categories'|'filters'>('categories');
   const [scrolled,setScrolled]=useState(false);
   const [heroProgress,setHeroProgress]=useState(0);
+  const [fuzzyOpen,setFuzzyOpen]=useState(false);
+  const [fuzzyMeta,setFuzzyMeta]=useState<{ms:number;engine:'wasm'|'js'}>({ms:0,engine:'wasm'});
+  const [fuzzyHits,setFuzzyHits]=useState<SearchHit[]>([]);
+  const searchWasmRef=useRef<Awaited<ReturnType<typeof loadFuzzyWasm>>|null>(null);
+  const searchItemsRef=useRef<SearchItem[]>([]);
+  const searchWrapRef=useRef<HTMLDivElement>(null);
   const sidebarRef=useRef<HTMLElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
 
   const w=words[lang];
+
+  function primeSearch(){
+    if(!searchWasmRef.current)loadFuzzyWasm().then(mod=>{searchWasmRef.current=mod}).catch(()=>{});
+    if(!searchItemsRef.current.length){
+      loadSearchIndex(import.meta.env.DEV?demo.products:undefined).then(items=>{
+        searchItemsRef.current=items;
+        if(q.trim()){
+          const res=runFuzzySearch(q,items,searchWasmRef.current,8);
+          setFuzzyHits(res.hits);
+          setFuzzyMeta({ms:res.ms,engine:res.engine});
+        }
+      }).catch(()=>{});
+    }
+  }
+
+  useEffect(()=>{
+    const term=q.trim();
+    if(!term){setFuzzyHits([]);return}
+    if(searchItemsRef.current.length){
+      const res=runFuzzySearch(term,searchItemsRef.current,searchWasmRef.current,8);
+      setFuzzyHits(res.hits);
+      setFuzzyMeta({ms:res.ms,engine:res.engine});
+    }else{
+      primeSearch();
+    }
+  },[q]);
+
+  useEffect(()=>{
+    const onDocClick=(e:MouseEvent)=>{
+      if(searchWrapRef.current&&!searchWrapRef.current.contains(e.target as Node))setFuzzyOpen(false);
+    };
+    document.addEventListener('mousedown',onDocClick);
+    return()=>document.removeEventListener('mousedown',onDocClick);
+  },[]);
 
   useEffect(()=>{
     let raf=0;
@@ -218,7 +259,20 @@ function App(){
           <button type="button" className={view==='home'?'is-active':''} onClick={goHome}><Home size={15}/><span>{w.home}</span></button>
           <button type="button" className={view==='catalog'?'is-active':''} onClick={goCatalog}><LayoutGrid size={15}/><span>{w.products}</span></button>
         </nav>
-        <label className="search"><Search size={19}/><input value={q} onChange={e=>{setPage(1);setQ(e.target.value);if(e.target.value.trim()&&view==='home')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('')}} aria-label={w.clear}><X size={17}/></button>}</label>
+        <div className="search-wrap" ref={searchWrapRef}>
+          <label className="search"><Search size={19}/><input value={q} onFocus={()=>{primeSearch();setFuzzyOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setFuzzyOpen(false);if(e.key==='Enter'){setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);setFuzzyOpen(true);if(e.target.value.trim()&&view==='home')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('');setFuzzyHits([]);setFuzzyOpen(false)}} aria-label={w.clear}><X size={17}/></button>}</label>
+          {fuzzyOpen&&q.trim()&&fuzzyHits.length>0&&<div className="fuzzy-dropdown" role="listbox" aria-label={lang==='th'?'ผลลัพธ์แนะนำ':'Suggested products'}>
+            <div className="fuzzy-head"><span>{lang==='th'?'ค้นหาด่วน (พิมพ์ผิดได้)':'Instant fuzzy search'}</span><small>{fuzzyMeta.engine==='wasm'?'Rust/WASM':'JS'} · {fuzzyMeta.ms} ms</small></div>
+            {fuzzyHits.map(hit=><button key={hit.id} type="button" role="option" className="fuzzy-item" onClick={()=>{setFuzzyOpen(false);openSku(hit.sku)}}>
+              <div className="fuzzy-thumb">{hit.thumb?<img src={hit.thumb} alt="" loading="lazy"/>:<Package size={16}/>}</div>
+              <div className="fuzzy-info">
+                <strong>{hit.name[lang]}</strong>
+                <small>{hit.sku}{hit.brand?' · '+hit.brand:''}</small>
+              </div>
+              <span className="fuzzy-price">{hit.price===null?w.contact:'฿'+new Intl.NumberFormat('th-TH',{maximumFractionDigits:hit.price%1?2:0}).format(hit.price)}</span>
+            </button>)}
+          </div>}
+        </div>
         <div className="header-actions">
           {view==='catalog'&&<ContactMenu lang={lang}/>}
           <details className="utility-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>

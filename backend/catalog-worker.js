@@ -64,8 +64,41 @@ export async function catalog(url,env){
  }));
  return json({revision:state.revision,total:batch[0].results?.[0]?.count||0,products,categories:(batch[2].results||[]).map(c=>({id:c.id,name:localized(c.name_th,c.name_en),parent:c.parent_id})),brands:(batch[3].results||[]).map(b=>b.name),categoryBrands,facets},200,true);
 }
+export async function searchIndex(env){
+ const state=await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();
+ if(!state?.active_version)return json({revision:state?.revision||0,items:[]},200,true);
+ const v=state.active_version;
+ const rows=await env.DB.prepare(
+  "SELECT p.id,p.sku,p.name_th,p.name_en,p.category_id,p.price_minor,p.currency,p.availability,b.name AS brand_name,"+
+  "(SELECT CASE WHEN i.storage_provider='external' THEN i.object_key ELSE '' END FROM product_images i WHERE i.version=p.version AND i.product_id=p.id ORDER BY i.is_cover DESC,i.sort_order,i.id LIMIT 1) AS ext_img,"+
+  "(SELECT CASE WHEN i.storage_provider='imagekit' THEN i.object_key ELSE '' END FROM product_images i WHERE i.version=p.version AND i.product_id=p.id ORDER BY i.is_cover DESC,i.sort_order,i.id LIMIT 1) AS ik_img "+
+  "FROM products p JOIN categories c ON c.version=p.version AND c.id=p.category_id LEFT JOIN brands b ON b.version=p.version AND b.id=p.brand_id "+
+  "WHERE p.version=? AND p.status='published' AND c.status='published' ORDER BY p.id"
+ ).bind(v).all();
+ const endpoint=env.IMAGEKIT_URL_ENDPOINT||'';
+ const items=(rows.results||[]).map(p=>{
+  let thumb='';
+  if(p.ext_img&&/^https:\/\/www\.minircflying\.com\/images\//i.test(p.ext_img))thumb=encodeURI(decodeURI(p.ext_img));
+  else if(p.ik_img)thumb=pathUrl(endpoint+'/tr:w-200,q-70,f-auto',p.ik_img);
+  return {id:p.id,sku:p.sku,name:localized(p.name_th,p.name_en),category:p.category_id,brand:p.brand_name||'',price:p.price_minor===null?null:p.price_minor/100,currency:p.currency||'THB',availability:p.availability,thumb};
+ });
+ return new Response(JSON.stringify({revision:state.revision,items}),{status:200,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=60, s-maxage=300','X-Content-Type-Options':'nosniff'}});
+}
 export default {async fetch(request,env,ctx){
  const url=new URL(request.url);
+ if(url.pathname==='/api/search-index'&&request.method==='GET'){
+  try{
+   if(typeof caches!=='undefined'){
+    const key=new Request(url.origin+'/api/search-index',{method:'GET'});
+    const hit=await caches.default.match(key);
+    if(hit)return hit;
+    const res=await searchIndex(env);
+    if(res.ok)ctx.waitUntil(caches.default.put(key,res.clone()));
+    return res;
+   }
+   return await searchIndex(env);
+  }catch{return json({error:'Search index temporarily unavailable'},503)}
+ }
  if(url.pathname==='/api/board'&&request.method==='GET'){
   try{
    if(typeof caches!=='undefined'){

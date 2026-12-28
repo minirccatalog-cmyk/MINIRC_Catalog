@@ -14,6 +14,10 @@
       "destination": "https://minirc-api.minirc-catalog.workers.dev/api/catalog"
     },
     {
+      "source": "/api/search-index",
+      "destination": "https://minirc-api.minirc-catalog.workers.dev/api/search-index"
+    },
+    {
       "source": "/admin",
       "destination": "/admin/index.html"
     },
