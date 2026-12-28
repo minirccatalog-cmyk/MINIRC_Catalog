@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
-import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid} from 'lucide-react';
+import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame} from 'lucide-react';
 import type {BoardData,Catalog,Lang,Localized,Product} from './types';
 import {defaultSite,demo,demoBoard} from './demo';
 import Gallery,{Pic} from './Gallery';
@@ -17,8 +17,10 @@ const SHOP_LINE_URL='https://line.me/R/ti/p/@kcv3426r';
 const SHOP_LINE_ID='@MINIRC1';
 const SHOP_TEL='085-9001129';
 const SHOP_TEL_URL='tel:+66859001129';
+const SHOP_FB_URL='https://www.facebook.com/minirc.kai.sonthaya.thongdee/';
+const SHOP_FB_ICON=<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.89h2.78l-.44 2.91h-2.34V22c4.78-.76 8.43-4.92 8.43-9.94z"/></svg>;
 
-function ContactLinks({lang,compact=false}:{lang:Lang;compact?:boolean}){return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+SHOP_LINE_ID}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{SHOP_LINE_ID}</small></span></a><a className="shop-phone" href={SHOP_TEL_URL} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+SHOP_TEL}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{SHOP_TEL}</small></span></a></div>}
+function ContactLinks({lang,compact=false}:{lang:Lang;compact?:boolean}){return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+SHOP_LINE_ID}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{SHOP_LINE_ID}</small></span></a><a className="shop-fb" href={SHOP_FB_URL} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'ติดตาม Facebook MINI RC':'Follow Facebook MINI RC'}>{SHOP_FB_ICON}<span><strong>Facebook</strong><small>MINI RC</small></span></a><a className="shop-phone" href={SHOP_TEL_URL} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+SHOP_TEL}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{SHOP_TEL}</small></span></a></div>}
 function ContactMenu({lang}:{lang:Lang}){const label=lang==='th'?'ติดต่อร้าน':'Contact shop';return <details className="contact-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}><summary aria-label={label} title={label}><MessageCircle size={21} aria-hidden="true"/><span>{label}</span></summary><div className="contact-popover"><ContactLinks lang={lang}/></div></details>}
 
 const words={
@@ -28,7 +30,7 @@ const words={
 
 const local=(key:string)=>{try{return localStorage.getItem(key)}catch{return null}};
 const save=(key:string,value:string)=>{try{localStorage.setItem(key,value)}catch{}};
-const icons:Record<string,typeof Package>={aircraft:Plane,motor:Settings,propeller:Wind,servo:Settings,radio:Radio,battery:Battery,esc:Settings,cars:Car,fpv:Wind};
+const icons:Record<string,typeof Package>={aircraft:Plane,motor:Settings,engine:Flame,propeller:Wind,servo:Settings,radio:Radio,battery:Battery,esc:Settings,cars:Car,fpv:Wind};
 const money=(p:Product,lang:Lang,contact:string)=>p.price===null?contact:new Intl.NumberFormat(lang==='th'?'th-TH':'en-TH',{style:'currency',currency:p.currency||'THB',maximumFractionDigits:p.price%1?2:0}).format(p.price);
 
 function App(){
@@ -226,15 +228,17 @@ function App(){
       </div>
     </header>
     {view==='home'&&<section className="hero-banner" style={heroStyle} aria-label={board.site.heroTitle[lang]}>
-      <div className="hero-bg" aria-hidden="true"/>
-      <div className="hero-inner">
-        <div className="hero-copy">
-          <h2>{board.site.heroTitle[lang]}</h2>
-          <p>{board.site.heroSubtitle[lang]}</p>
-        </div>
-        <div className="hero-ctas">
-          <button type="button" className="primary hero-btn-primary" onClick={goCatalog}><span>{lang==='th'?'ดูแคตตาล็อกสินค้า':'Browse catalogue'}</span><ArrowRight size={17}/></button>
-          <a className="hero-btn-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/><span>{lang==='th'?'แชท LINE':'LINE'} {SHOP_LINE_ID}</span></a>
+      <div className="hero-art-wrap">
+        <img className="hero-art" src={board.site.heroImageUrl||'/hero-banner.jpg'} alt={board.site.heroTitle[lang]}/>
+      </div>
+      <div className="hero-bar">
+        <div className="hero-bar-inner">
+          <p className="hero-bar-sub">{board.site.heroSubtitle[lang]}</p>
+          <div className="hero-ctas">
+            <button type="button" className="primary hero-btn-primary" onClick={goCatalog}><span>{lang==='th'?'ดูแคตตาล็อกสินค้า':'Browse catalogue'}</span><ArrowRight size={17}/></button>
+            <a className="hero-btn-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/><span>{lang==='th'?'แชท LINE':'LINE'} {SHOP_LINE_ID}</span></a>
+            <a className="hero-btn-fb" href={SHOP_FB_URL} target="_blank" rel="noopener noreferrer" aria-label="Facebook MINI RC">{SHOP_FB_ICON}<span>Facebook</span></a>
+          </div>
         </div>
       </div>
     </section>}

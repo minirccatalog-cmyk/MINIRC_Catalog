@@ -982,7 +982,7 @@ async function refresh(){
     const thumb=el('div','thumb');
     if(p.localThumb||p.Cover_Key){
       const img=el('img');img.alt='';img.loading='lazy';
-      img.src=p.localThumb||(IMAGEKIT_ENDPOINT+'/tr:w-160,q-75,f-auto'+p.Cover_Key);
+      img.src=p.localThumb||(/^https:\/\//i.test(p.Cover_Key||'')?encodeURI(decodeURI(p.Cover_Key)):(IMAGEKIT_ENDPOINT+'/tr:w-160,q-75,f-auto'+p.Cover_Key));
       thumb.append(img);
     }else thumb.textContent='RC';
 
@@ -1114,7 +1114,7 @@ function renderImages(){
   for(const item of state.images){
     const card=el('div','image-card'),img=el('img');
     img.alt='รูปสินค้า';img.loading='lazy';
-    img.src=demoMode&&item.localUrl?item.localUrl:(IMAGEKIT_ENDPOINT+'/tr:w-400,q-75,f-auto'+item.Object_Key);
+    img.src=demoMode&&item.localUrl?item.localUrl:(/^https:\/\//i.test(item.Object_Key||'')?encodeURI(decodeURI(item.Object_Key)):(IMAGEKIT_ENDPOINT+'/tr:w-400,q-75,f-auto'+item.Object_Key));
     const isCover=item.Is_Cover===true||String(item.Is_Cover).toLowerCase()==='true';
     if(isCover)card.append(el('span','cover-badge','ภาพปก'));
     const info=el('div','card-actions');
