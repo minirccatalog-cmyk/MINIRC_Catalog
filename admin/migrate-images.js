@@ -168,30 +168,69 @@ function pctColor(pct) {
   return '#6fcf8b';
 }
 
+const RING_CIRC = 2 * Math.PI * 46; // r=46
+
+function setRing(el, pct, color) {
+  if (!el) return;
+  const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
+  const vis = clamped > 0 && clamped < 1 ? 1.2 : clamped; // keep tiny non-zero slice visible
+  const dash = (vis / 100) * RING_CIRC;
+  el.style.strokeDasharray = `${dash.toFixed(2)} ${RING_CIRC.toFixed(2)}`;
+  el.style.stroke = color;
+}
+
+function paintUsage(u) {
+  const sUsed = Number(u.storageBytes || 0);
+  const sLim = Number(u.storageLimitBytes || 3 * 1024 ** 3);
+  const sPct = Math.min(100, Math.max(0, Number(u.storagePct || 0)));
+  const sFree = Math.max(0, sLim - sUsed);
+  const sColor = sPct >= 90 ? '#c94c40' : sPct >= 70 ? '#e0aa3e' : '#e0aa3e';
+
+  $('ikStoragePct').textContent = `${sPct.toFixed(1)}%`;
+  $('ikStorageUsed').textContent = fmtBytes(sUsed);
+  $('ikStorageUsedPct').textContent = `${sPct.toFixed(2)}%`;
+  $('ikStorageFree').textContent = fmtBytes(sFree);
+  $('ikStorageFreePct').textContent = `${(100 - sPct).toFixed(2)}%`;
+  setRing($('ikStorageRing'), sPct, sColor);
+
+  const bUsed = Number(u.bandwidthBytes || 0);
+  const bLim = Number(u.bandwidthLimitBytes || 20 * 1024 ** 3);
+  const bPct = Math.min(100, Math.max(0, Number(u.bandwidthPct || 0)));
+  const bFree = Math.max(0, bLim - bUsed);
+  const bColor = bPct >= 90 ? '#c94c40' : bPct >= 70 ? '#e0aa3e' : '#57b47c';
+
+  $('ikBandwidthPct').textContent = `${bPct.toFixed(1)}%`;
+  $('ikBandwidthUsed').textContent = fmtBytes(bUsed);
+  $('ikBandwidthUsedPct').textContent = `${bPct.toFixed(2)}%`;
+  $('ikBandwidthFree').textContent = fmtBytes(bFree);
+  $('ikBandwidthFreePct').textContent = `${(100 - bPct).toFixed(2)}%`;
+  setRing($('ikBandwidthRing'), bPct, bColor);
+
+  const ext = Number(u.extensionUnits || 0);
+  $('ikExtUsed').textContent = `${ext} / 650`;
+  $('ikExtPct').textContent = `${((ext / 650) * 100).toFixed(2)}%`;
+}
+
 async function refreshUsage() {
-  const sText = $('ikStorageText');
-  const bText = $('ikBandwidthText');
   const cText = $('ikCountsText');
-  if (!sText) return;
+  if (!$('ikStoragePct')) return;
   if (demoMode) {
-    sText.textContent = '97.53 MB / 3.00 GB (3.17%)';
-    $('ikStorageBar').style.transform = 'scaleX(0.0317)';
-    bText.textContent = '0 B / 20.00 GB (0%)';
-    $('ikBandwidthBar').style.transform = 'scaleX(0)';
-    cText.textContent = 'โหมดสาธิต: รูปสินค้า 1,451 รูปใน ImageKit';
+    paintUsage({
+      storageBytes: 97.53 * 1024 * 1024,
+      storageLimitBytes: 3 * 1024 ** 3,
+      storagePct: 3.17,
+      bandwidthBytes: 10.1 * 1024 * 1024,
+      bandwidthLimitBytes: 20 * 1024 ** 3,
+      bandwidthPct: 0.05,
+      extensionUnits: 0,
+    });
+    cText.textContent = 'โหมดสาธิต: สินค้า ImageKit 1,451 รูป · ภายนอก 0 รูป · โพสต์ 0 รูป · แบนเนอร์ 0 รูป';
     return;
   }
   cText.textContent = 'กำลังดึงข้อมูลจาก ImageKit...';
   try {
     const u = await rpc('adminImageKitUsage');
-    const sPct = Math.min(100, Math.max(0, u.storagePct || 0));
-    const bPct = Math.min(100, Math.max(0, u.bandwidthPct || 0));
-    sText.textContent = `${fmtBytes(u.storageBytes)} / 3.00 GB (${sPct}%)`;
-    $('ikStorageBar').style.transform = `scaleX(${sPct / 100})`;
-    $('ikStorageBar').style.background = pctColor(sPct);
-    bText.textContent = `${fmtBytes(u.bandwidthBytes)} / 20.00 GB (${bPct}%)`;
-    $('ikBandwidthBar').style.transform = `scaleX(${bPct / 100})`;
-    $('ikBandwidthBar').style.background = pctColor(bPct);
+    paintUsage(u);
     cText.textContent = `ช่วง ${u.startDate} – ${u.endDate} · สินค้า ImageKit ${u.imagekitProductImages} รูป · ภายนอก ${u.externalProductImages} รูป · โพสต์ ${u.boardImages} รูป · แบนเนอร์ ${u.heroImages} รูป`;
   } catch (e) {
     cText.textContent = 'ดึงข้อมูลพื้นที่ไม่สำเร็จ: ' + e.message;
