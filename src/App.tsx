@@ -19,15 +19,17 @@ const PAGE=12;
 const CACHE_TTL=120000;
 const CACHE_MAX=40;
 const SHEET_FALLBACK_URL=(import.meta.env.VITE_SHEET_FALLBACK_URL as string|undefined)||'https://script.google.com/macros/s/AKfycbwUud5FstMpJzBdB3E1cixY4MaY4t7wQtXe-6F75y5Hcr16vsuXA_cvvI5E4nOyToDP/exec';
-function useIdlePrefetch(run:()=>void,deps:unknown[]){
+function useIdlePrefetch(run:()=>void|(()=>void),deps:unknown[]){
   useEffect(()=>{
     const w=window as Window&{requestIdleCallback?:(cb:()=>void,opts?:{timeout:number})=>number;cancelIdleCallback?:(h:number)=>void};
+    let cancel:void|(()=>void);
+    const start=()=>{cancel=run()};
     if(typeof w.requestIdleCallback==='function'){
-      const id=w.requestIdleCallback(run,{timeout:900});
-      return()=>w.cancelIdleCallback?.(id);
+      const id=w.requestIdleCallback(start);
+      return()=>{w.cancelIdleCallback?.(id);cancel?.()};
     }
-    const id=globalThis.setTimeout(run,220);
-    return()=>globalThis.clearTimeout(id);
+    const id=globalThis.setTimeout(start,650);
+    return()=>{globalThis.clearTimeout(id);cancel?.()};
   },deps);
 }
 const SHOP_LINE_URL='https://line.me/R/ti/p/@kcv3426r';
@@ -77,6 +79,7 @@ function App(){
   const [loading,setLoading]=useState(!import.meta.env.DEV),[error,setError]=useState(false),[usingFallback,setUsingFallback]=useState(false),[retry,setRetry]=useState(0),[drawer,setDrawer]=useState(false),[active,setActive]=useState<Product|null>(null),[hasLoaded,setHasLoaded]=useState(import.meta.env.DEV);
   const [search,setSearch]=useState({q,max});
   const cache=useRef(new Map<string,{time:number;data:Data}>());
+  const cacheRevision=useRef<string|null>(null);
   const retrySeen=useRef(0);
   const [expandedCat,setExpandedCat]=useState<string|null>(null);
   const [drawerMode,setDrawerMode]=useState<'categories'|'filters'>('categories');
@@ -221,6 +224,8 @@ function App(){
         }
       }
       if(!result||c.signal.aborted)return;
+      const identity=(result.source||'d1')+':'+result.revision;
+      if(cacheRevision.current!==identity){cache.current.clear();cacheRevision.current=identity}
       cache.current.set(key,{time:Date.now(),data:result});
       if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
       setUsingFallback(result.source==='sheet');
@@ -230,24 +235,25 @@ function App(){
     return()=>c.abort();
   },[search,q,max,category,brand,stock,sort,spec,page,retry,lang]);
 
-  // Silently prefetch next & previous pages during idle time for instant paging
+  // Only prefetch the next page after the visitor actually starts paging.
   useIdlePrefetch(()=>{
-    if(import.meta.env.DEV||view!=='catalog'||loading||error||usingFallback||!hasLoaded)return;
+    if(import.meta.env.DEV||view!=='catalog'||loading||error||usingFallback||!hasLoaded||page<2||search.q||search.max||spec)return;
+    const connection=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    if(connection?.saveData||connection?.effectiveType?.includes('2g'))return;
     const totalPages=Math.max(1,Math.ceil((data.total??data.products.length)/PAGE));
-    const targets=[page+1,page-1].filter(p=>p>=1&&p<=totalPages);
-    for(const tp of targets){
-      const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',max:search.max,sort,spec,page:String(tp),lang});
-      const k=params.toString();
-      const hit=cache.current.get(k);
-      if(hit&&Date.now()-hit.time<CACHE_TTL)continue;
-      fetch('/api/catalog?'+k,{priority:'low' as RequestPriority}).then(r=>r.ok?r.json():null).then(res=>{
-        if(res&&Array.isArray(res.products)&&Array.isArray(res.categories)){
-          cache.current.set(k,{time:Date.now(),data:res});
-          if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
-        }
-      }).catch(()=>{});
-    }
-  },[view,page,loading,error,hasLoaded,data.total,search.q,search.max,category,brand,stock,sort,spec,lang]);
+    if(page>=totalPages)return;
+    const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',max:search.max,sort,spec,page:String(page+1),lang});
+    const k=params.toString(),hit=cache.current.get(k);
+    if(hit&&Date.now()-hit.time<CACHE_TTL)return;
+    const controller=new AbortController(),identity=cacheRevision.current;
+    fetch('/api/catalog?'+k,{priority:'low' as RequestPriority,signal:controller.signal}).then(r=>r.ok?r.json():null).then(res=>{
+      if(!controller.signal.aborted&&identity===cacheRevision.current&&res&&res.revision===data.revision&&Array.isArray(res.products)&&Array.isArray(res.categories)){
+        cache.current.set(k,{time:Date.now(),data:res});
+        if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
+      }
+    }).catch(()=>{});
+    return()=>controller.abort();
+  },[view,page,loading,error,hasLoaded,usingFallback,data.total,data.revision,search.q,search.max,category,brand,stock,sort,spec,lang]);
 
   useEffect(()=>{if(active){setShareStatus('');dialog.current?.showModal()}else dialog.current?.close()},[active]);
 

@@ -1,3 +1,4 @@
+import {revisionMemo} from './revision-cache.js';
 // D1-first administration. The public catalogue and admin share the active version.
 import {normalizeSnapshot,syncCatalog,uploadImage,deleteImageKitFile,getImageKitUsage} from './sync-worker.js';
 const json=(v,s=200)=>Response.json(v,{status:s,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -44,24 +45,27 @@ export async function rpc(method,args,env){
   if(st){listConds.push('p.status=?');listArgs.push(st)}
   const listWhere=' WHERE '+listConds.join(' AND ');
   const coverSql="(SELECT object_key FROM product_images i WHERE i.version=p.version AND i.product_id=p.id ORDER BY i.is_cover DESC,i.sort_order,i.id LIMIT 1) AS cover_key";
-  const z=await env.DB.batch([
-   query(env,"SELECT count(*) AS all_n,coalesce(sum(CASE WHEN p.status='published' THEN 1 ELSE 0 END),0) AS pub_n,coalesce(sum(CASE WHEN p.status='draft' THEN 1 ELSE 0 END),0) AS draft_n,coalesce(sum(CASE WHEN p.status='hidden' THEN 1 ELSE 0 END),0) AS hidden_n"+baseFrom+baseWhere,...baseArgs),
-   query(env,'SELECT count(*) n'+baseFrom+listWhere,...listArgs),
-   query(env,'SELECT p.*,'+coverSql+baseFrom+listWhere+' ORDER BY p.updated_at DESC,p.id LIMIT 25 OFFSET ?',...listArgs,(page-1)*25),
-   query(env,'SELECT * FROM categories WHERE version=? ORDER BY sort_order,id',v),
-   query(env,'SELECT * FROM brands WHERE version=? ORDER BY name,id',v),
-   query(env,'SELECT category_id AS k,count(*) AS n FROM products WHERE version=? GROUP BY category_id',v),
-   query(env,'SELECT brand_id AS k,count(*) AS n FROM products WHERE version=? AND brand_id IS NOT NULL GROUP BY brand_id',v)
+  const [counts,rows,metadata]=await Promise.all([
+   revisionMemo(env,s,'admin-count',[q,brandId,avail],async()=>{
+    const cnt=await first(env,"SELECT count(*) AS all_n,coalesce(sum(CASE WHEN p.status='published' THEN 1 ELSE 0 END),0) AS pub_n,coalesce(sum(CASE WHEN p.status='draft' THEN 1 ELSE 0 END),0) AS draft_n,coalesce(sum(CASE WHEN p.status='hidden' THEN 1 ELSE 0 END),0) AS hidden_n"+baseFrom+baseWhere,...baseArgs);
+    return {all:cnt?.all_n||0,published:cnt?.pub_n||0,draft:cnt?.draft_n||0,hidden:cnt?.hidden_n||0};
+   }),
+   all(env,'SELECT p.*,'+coverSql+baseFrom+listWhere+' ORDER BY p.updated_at DESC,p.id LIMIT 25 OFFSET ?',...listArgs,(page-1)*25),
+   revisionMemo(env,s,'admin-metadata',[],async()=>{
+    const z=await env.DB.batch([
+     query(env,'SELECT * FROM categories WHERE version=? ORDER BY sort_order,id',v),
+     query(env,'SELECT * FROM brands WHERE version=? ORDER BY name,id',v),
+     query(env,'SELECT category_id,brand_id,count(*) AS n FROM products WHERE version=? GROUP BY category_id,brand_id',v)
+    ]);
+    const categoryCounts=Object.create(null),brandCounts=Object.create(null);
+    for(const r of z[2].results){categoryCounts[r.category_id]=(categoryCounts[r.category_id]||0)+r.n;if(r.brand_id!=null)brandCounts[r.brand_id]=(brandCounts[r.brand_id]||0)+r.n}
+    return {categories:z[0].results.map(r=>toSheet('Categories',r)),brands:z[1].results.map(r=>toSheet('Brands',r)),categoryCounts,brandCounts};
+   })
   ]);
-  const cnt=z[0].results[0]||{};
   return {
-   total:z[1].results[0].n,
-   counts:{all:cnt.all_n||0,published:cnt.pub_n||0,draft:cnt.draft_n||0,hidden:cnt.hidden_n||0},
-   products:z[2].results.map(r=>({...toSheet('Products',r),Cover_Key:r.cover_key||''})),
-   categories:z[3].results.map(r=>toSheet('Categories',r)),
-   brands:z[4].results.map(r=>toSheet('Brands',r)),
-   categoryCounts:Object.fromEntries(z[5].results.map(r=>[r.k,r.n])),
-   brandCounts:Object.fromEntries(z[6].results.map(r=>[r.k,r.n])),
+   total:counts[st||'all'],counts,
+   products:rows.map(r=>({...toSheet('Products',r),Cover_Key:r.cover_key||''})),
+   ...metadata,
    status:await getStatus(env,s)
   }
  }

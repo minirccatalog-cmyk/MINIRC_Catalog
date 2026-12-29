@@ -1,3 +1,4 @@
+import {revisionMemo} from './revision-cache.js';
 import {getPublicBoard} from './board.js';
 import {routeD1} from './admin-d1.js';
 import {mirror} from './mirror.js';
@@ -13,7 +14,7 @@ function pathUrl(endpoint,path) {
   if(segments.some(s=>s==='.'||s==='..'))return '';
   return endpoint.replace(/\/$/,'')+'/'+segments.map(encodeURIComponent).join('/');
 }
-export async function catalog(url,env){
+export async function catalog(url,env,stateOverride){
  const qp=url.searchParams;
  const q=(qp.get('q')||'').trim().slice(0,80);
  const category=(qp.get('category')||'').slice(0,100);
@@ -24,7 +25,7 @@ export async function catalog(url,env){
  const sort=qp.get('sort')||'featured', lang=qp.get('lang')==='en'?'en':'th';
  const page=Math.max(1,Math.min(10000,Math.floor(Number(qp.get('page'))||1)));
  const spec=(qp.get('spec')||'').slice(0,200).split('|||');
- const state=await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();
+ const state=stateOverride??await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();
  if(!state?.active_version)return json({revision:state?.revision||0,total:0,categories:[],products:[],brands:[],facets:[]},200,true);
  const v=state.active_version;
  const from=" FROM products p JOIN categories c ON c.version=p.version AND c.id=p.category_id LEFT JOIN brands b ON b.version=p.version AND b.id=p.brand_id ";
@@ -37,35 +38,46 @@ export async function catalog(url,env){
  if(spec.length===2&&spec[0]&&spec[1]){conditions.push("EXISTS(SELECT 1 FROM specifications s WHERE s.version=p.version AND s.product_id=p.id AND s.label_en=? AND s.value_en=?)");args.push(spec[0],spec[1])}
  const where=' WHERE '+conditions.join(' AND ');
  const order=sort==='price-asc'?'p.price_minor IS NULL, p.price_minor ASC,p.id':sort==='price-desc'?'p.price_minor IS NULL,p.price_minor DESC,p.id':sort==='name'?(lang==='en'?'p.name_en,p.id':'p.name_th,p.id'):'p.id';
- const batch=await env.DB.batch([
- env.DB.prepare('SELECT COUNT(*) count'+from+where).bind(...args),
- env.DB.prepare('SELECT p.*,b.name AS brand_name'+from+where+' ORDER BY '+order+' LIMIT ? OFFSET ?').bind(...args,PAGE_SIZE,(page-1)*PAGE_SIZE),
- env.DB.prepare("SELECT id,name_th,name_en,parent_id FROM categories WHERE version=? AND status='published' ORDER BY sort_order,id").bind(v),
- env.DB.prepare("SELECT DISTINCT b.name"+from+" WHERE p.version=? AND p.status='published' AND c.status='published' AND b.status='published' ORDER BY b.name").bind(v),
- env.DB.prepare("SELECT DISTINCT p.category_id,b.name"+from+" WHERE p.version=? AND p.status='published' AND c.status='published' AND b.status='published' ORDER BY p.category_id,b.name").bind(v)
+ const common=!q&&!qp.get('spec')&&max===null&&url.search.length<220;
+ const edge={origin:url.origin};
+ const [total,pageRows,metadata,facets]=await Promise.all([
+  revisionMemo(env,state,'public-count',[category,brand,stock,max,q,spec],async()=>{
+   const r=await env.DB.prepare('SELECT COUNT(*) count'+from+where).bind(...args).first();
+   return r?.count||0;
+  },common?edge:{}),
+  env.DB.prepare('SELECT p.*,b.name AS brand_name'+from+where+' ORDER BY '+order+' LIMIT ? OFFSET ?').bind(...args,PAGE_SIZE,(page-1)*PAGE_SIZE).all(),
+  revisionMemo(env,state,'public-metadata',[],async()=>{
+   const batch=await env.DB.batch([
+    env.DB.prepare("SELECT id,name_th,name_en,parent_id FROM categories WHERE version=? AND status='published' ORDER BY sort_order,id").bind(v),
+    env.DB.prepare("SELECT DISTINCT p.category_id,b.name"+from+" WHERE p.version=? AND p.status='published' AND c.status='published' AND b.status='published' ORDER BY p.category_id,b.name").bind(v)
+   ]);
+   const categoryBrands=Object.create(null),brands=new Set();
+   for(const row of batch[1].results||[]){
+    (categoryBrands[row.category_id]??=[]).push(row.name);brands.add(row.name);
+   }
+   return {categories:(batch[0].results||[]).map(c=>({id:c.id,name:localized(c.name_th,c.name_en),parent:c.parent_id})),brands:[...brands].sort(),categoryBrands};
+  },edge),
+  category?revisionMemo(env,state,'public-facets',[category],async()=>{
+   const f=await env.DB.prepare("SELECT DISTINCT s.label_th,s.label_en,s.value_th,s.value_en FROM specifications s JOIN products p ON p.version=s.version AND p.id=s.product_id WHERE p.version=? AND p.category_id=? AND p.status='published' ORDER BY s.label_en,s.value_en LIMIT 200").bind(v,category).all();
+   const m=new Map();for(const s of f.results||[]){const label=localized(s.label_th,s.label_en),value=localized(s.value_th,s.value_en);if(!m.has(label.en))m.set(label.en,{label,values:[]});m.get(label.en).values.push(value)}return [...m.values()];
+  },edge):[]
  ]);
- const categoryBrands={};
- for(const row of batch[4].results||[]){
-  if(!categoryBrands[row.category_id])categoryBrands[row.category_id]=[];
-  categoryBrands[row.category_id].push(row.name);
- }
- const rows=batch[1].results||[],ids=rows.map(p=>p.id);
- let specs=[],images=[],facets=[];
+ const rows=pageRows.results||[],ids=rows.map(p=>p.id);
+ let specs=[],images=[];
  if(ids.length){
  const detail=await env.DB.batch([
  env.DB.prepare('SELECT * FROM specifications WHERE version=? AND product_id IN ('+placeholder(ids)+') ORDER BY sort_order,attribute_id').bind(v,...ids),
  env.DB.prepare('SELECT * FROM product_images WHERE version=? AND product_id IN ('+placeholder(ids)+') ORDER BY is_cover DESC,sort_order,id').bind(v,...ids)
  ]);specs=detail[0].results||[];images=detail[1].results||[];
  }
- if(category){const f=await env.DB.prepare("SELECT DISTINCT s.label_th,s.label_en,s.value_th,s.value_en FROM specifications s JOIN products p ON p.version=s.version AND p.id=s.product_id WHERE p.version=? AND p.category_id=? AND p.status='published' ORDER BY s.label_en,s.value_en LIMIT 200").bind(v,category).all();const m=new Map();for(const s of f.results||[]){const label=localized(s.label_th,s.label_en),value=localized(s.value_th,s.value_en);if(!m.has(label.en))m.set(label.en,{label,values:[]});m.get(label.en).values.push(value)}facets=[...m.values()]}
  const products=rows.map(p=>({id:p.id,sku:p.sku,name:localized(p.name_th,p.name_en),description:localized(p.description_th,p.description_en),category:p.category_id,brand:p.brand_name||'',price:p.price_minor===null?null:p.price_minor/100,currency:p.currency,availability:p.availability,videoUrl:p.video_url||'',
  specs:specs.filter(s=>s.product_id===p.id).map(s=>({label:localized(s.label_th,s.label_en),value:localized(s.value_th,s.value_en)})),
  images:images.filter(i=>i.product_id===p.id&&(i.storage_provider==='imagekit'||i.storage_provider==='external')).map(i=>{if(i.storage_provider==='external'){const raw=String(i.object_key||'').trim();if(!/^https:\/\/www\.minircflying\.com\/images\//i.test(raw))return null;const safe=encodeURI(decodeURI(raw));return {url:safe,thumb:safe,alt:localized(i.alt_th,i.alt_en)}}const endpoint=env.IMAGEKIT_URL_ENDPOINT,path=i.object_key,url=pathUrl(endpoint,path);if(!url)return null;return {url,thumb:pathUrl(endpoint+'/tr:w-500,q-75,f-auto',path),alt:localized(i.alt_th,i.alt_en)}}).filter(Boolean)
  }));
- return json({revision:state.revision,total:batch[0].results?.[0]?.count||0,products,categories:(batch[2].results||[]).map(c=>({id:c.id,name:localized(c.name_th,c.name_en),parent:c.parent_id})),brands:(batch[3].results||[]).map(b=>b.name),categoryBrands,facets},200,true);
+ return json({revision:state.revision,total,products,...metadata,facets},200,true);
 }
-export async function searchIndex(env){
- const state=await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();
+export async function searchIndex(env,stateOverride){
+ const state=stateOverride??await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();
  if(!state?.active_version)return json({revision:state?.revision||0,items:[]},200,true);
  const v=state.active_version;
  const rows=await env.DB.prepare(
@@ -101,7 +113,8 @@ export async function d1Health(env){
   limits:{rowsReadDaily:5000000,rowsWrittenDaily:100000,storageBytes:5*1024*1024*1024}
  };
  try{
-  const ping=await env.DB.prepare('SELECT 1 AS ok').all();
+  // A constant SELECT reads no table rows and can succeed after the row quota is exhausted.
+  const ping=await env.DB.prepare('SELECT revision FROM catalog_state WHERE id=1').all();
   if(ping?.meta?.size_after!=null)out.sizeBytes=Number(ping.meta.size_after);
   if(!ping?.results?.length)out.status='error';
  }catch(e){
@@ -136,16 +149,18 @@ export default {async fetch(request,env,ctx){
  }
  if(url.pathname==='/api/search-index'&&request.method==='GET'){
   try{
+   const state=await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();
    if(typeof caches!=='undefined'){
-    const key=new Request(url.origin+'/api/search-index',{method:'GET'});
+    const u=new URL(url.origin+'/api/search-index');u.searchParams.set('_rev',String(state?.revision??0));u.searchParams.set('_version',String(state?.active_version??''));
+    const key=new Request(u,{method:'GET'});
     const hit=await caches.default.match(key);
     if(hit)return hit;
-    const res=await searchIndex(env);
+    const res=await searchIndex(env,state);
     if(res.ok)ctx.waitUntil(caches.default.put(key,res.clone()));
     return res;
    }
-   return await searchIndex(env);
-  }catch{return json({error:'Search index temporarily unavailable'},503)}
+   return await searchIndex(env,state);
+  }catch(e){console.warn('Search index query failed:',String(e?.message||e).slice(0,200));return json({error:'Search index temporarily unavailable'},503)}
  }
  if(url.pathname==='/api/board'&&request.method==='GET'){
   try{
@@ -158,19 +173,20 @@ export default {async fetch(request,env,ctx){
     return res;
    }
    return json(await getPublicBoard(env),200,true);
-  }catch{return json({error:'Board temporarily unavailable'},503)}
+  }catch(e){console.warn('Board query failed:',String(e?.message||e).slice(0,200));return json({error:'Board temporarily unavailable'},503)}
  }
  if(url.pathname==='/api/admin-d1/rpc'||url.pathname.startsWith('/api/internal/mirror/'))return routeD1(request,env,(path,b,e)=>mirror(path,b,e,env.MERGE_ENGINE));
  if(url.pathname.startsWith('/api/internal/')) return internal(request,env);
  if(url.pathname==='/api/catalog'&&request.method==='GET'){
   try{
+   const state=await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();
    // Cache only common browse requests, not arbitrary search terms or unbounded query keys.
    const common=!url.searchParams.get('q')&&!url.searchParams.get('spec')&&!url.searchParams.get('max')&&url.search.length<220;
    if(common&&typeof caches!=='undefined'){
-    const u=new URL(url.origin+'/api/catalog');for(const k of ['category','brand','stock','sort','page','lang']){const value=url.searchParams.get(k);if(value)u.searchParams.set(k,value)}const key=new Request(u,{method:'GET'});const hit=await caches.default.match(key);if(hit)return hit;const res=await catalog(url,env);if(res.ok)ctx.waitUntil(caches.default.put(key,res.clone()));return res;
+    const u=new URL(url.origin+'/api/catalog');for(const k of ['category','brand','stock','sort','page','lang']){const value=url.searchParams.get(k);if(value)u.searchParams.set(k,value)}u.searchParams.set('_rev',String(state?.revision??0));u.searchParams.set('_version',String(state?.active_version??''));const key=new Request(u,{method:'GET'});const hit=await caches.default.match(key);if(hit)return hit;const res=await catalog(url,env,state);if(res.ok)ctx.waitUntil(caches.default.put(key,res.clone()));return res;
    }
-   return await catalog(url,env);
-  }catch{return json({error:'Catalog temporarily unavailable'},503)}
+   return await catalog(url,env,state);
+  }catch(e){console.warn('Catalog query failed:',String(e?.message||e).slice(0,200));return json({error:'Catalog temporarily unavailable'},503)}
  }
  if(url.pathname.startsWith('/api/'))return json({error:'Not found'},404);
  return env.ASSETS?env.ASSETS.fetch(request):new Response('Not found',{status:404});
