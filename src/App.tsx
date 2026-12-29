@@ -66,6 +66,30 @@ function useDelayedLoading(active:boolean,delay=200){
   useEffect(()=>{if(!active){setVisible(false);return}const t=setTimeout(()=>setVisible(true),delay);return()=>clearTimeout(t)},[active,delay]);
   return active&&visible;
 }
+function HeroArtwork({pending,src,mobileSrc,alt}:{pending:boolean;src:string;mobileSrc:string;alt:string}){
+  const [loaded,setLoaded]=useState(false);
+  const [fallback,setFallback]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const start=useRef(Date.now());
+  const revealTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  useEffect(()=>()=>{if(revealTimer.current!==null)clearTimeout(revealTimer.current)},[]);
+  const loading=pending||(!loaded&&!failed);
+  const ready=()=>{
+    if(revealTimer.current!==null)return;
+    // A short minimum visual duration prevents a flash on a quick first load.
+    revealTimer.current=setTimeout(()=>setLoaded(true),Math.max(0,240-(Date.now()-start.current)));
+  };
+  const actualSrc=fallback?'/hero-banner.jpg':src;
+  const actualMobile=fallback?'/hero-banner-mobile.jpg':mobileSrc;
+  return <div className={'hero-art-wrap'+(loading?' is-hero-loading':'')} aria-busy={loading}>
+    {loading&&<div className="hero-loading-placeholder motion-shimmer" aria-hidden="true"/>}
+    {!pending&&!failed&&<picture className={'hero-picture'+(loading?' hero-picture-pending':' hero-reveal')}>
+      <source media="(max-width: 720px)" srcSet={actualMobile}/>
+      <img className="hero-art" src={actualSrc} alt={alt} onLoad={ready} onError={()=>{if(!fallback&&(src!=='/hero-banner.jpg'||mobileSrc!=='/hero-banner-mobile.jpg')){setFallback(true);return}setFailed(true)}}/>
+    </picture>}
+    {!pending&&failed&&<div className="hero-loading-placeholder hero-unavailable" role="img" aria-label={alt}>MINI RC</div>}
+  </div>;
+}
 function App(){
   const [lang,setLang]=useState<Lang>(()=>local('minirc-lang')==='en'?'en':local('minirc-lang')==='th'?'th':navigator.language.toLowerCase().startsWith('en')?'en':'th');
   const [theme,setTheme]=useState<Theme>(()=>local('minirc-theme')==='performance'?'performance':'industrial');
@@ -393,12 +417,13 @@ function App(){
       </div>
     </header>
     {view==='home'&&<section className="hero-banner" style={heroStyle} aria-label={board.site.heroTitle[lang]}>
-      <div className="hero-art-wrap" aria-busy={boardInitial}>
-        {boardInitial?<div className={'hero-loading-placeholder'+(showBoardSkeleton?' motion-shimmer':'')} aria-hidden="true"/>:<picture className="hero-picture hero-reveal">
-          <source media="(max-width: 720px)" srcSet={board.site.heroImageKey ? board.site.heroImageUrl : '/hero-banner-mobile.jpg'}/>
-          <img className="hero-art" src={board.site.heroImageUrl||'/hero-banner.jpg'} alt={board.site.heroTitle[lang]}/>
-        </picture>}
-      </div>
+      <HeroArtwork
+        key={(board.site.heroImageUrl||'/hero-banner.jpg')+'|'+(board.site.heroImageKey||'')+'|'+(boardInitial?'pending':'ready')}
+        pending={boardInitial}
+        src={board.site.heroImageUrl||'/hero-banner.jpg'}
+        mobileSrc={board.site.heroImageKey&&board.site.heroImageUrl?board.site.heroImageUrl:'/hero-banner-mobile.jpg'}
+        alt={board.site.heroTitle[lang]}
+      />
       <div className="hero-bar">
         <div className="hero-bar-inner">
           <div className="hero-bar-copy">

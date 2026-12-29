@@ -643,3 +643,13 @@ dialog[open]::backdrop{animation:ui-backdrop-in var(--t-med) var(--ease-out) bot
 @keyframes catalog-reveal{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:720px){.hero-loading-placeholder{aspect-ratio:1152/864;max-height:none}.catalog-motion.motion-next,.catalog-motion.motion-prev{animation-duration:.22s}}
 @media(prefers-reduced-motion:reduce){.catalog-motion,.catalog-skeleton-grid,.hero-reveal,.board-reveal,.board-featured-reveal,.hero-loading-placeholder,.motion-photo{animation:none!important;transition:none!important}.catalog-retain{opacity:1}}
+
+/* Keep the Hero skeleton visible through the real image download and decoding. */
+.hero-art-wrap.is-hero-loading{background:var(--body);overflow:hidden;opacity:1;transform:none}
+.hero-picture.hero-picture-pending{position:absolute;inset:0;opacity:0;pointer-events:none;overflow:hidden}
+.hero-loading-placeholder{position:relative;overflow:hidden;background:var(--line);border-radius:0}
+.hero-loading-placeholder.motion-shimmer{background:linear-gradient(105deg,#dce1e4 20%,#f7f8f9 48%,#dce1e4 76%);background-size:220% 100%;animation:hero-skeleton-sweep 1.2s ease-in-out infinite}
+:root[data-theme=performance] .hero-loading-placeholder.motion-shimmer{background:linear-gradient(105deg,#363e40 20%,#505b5e 48%,#363e40 76%);background-size:220% 100%}
+.hero-unavailable{display:grid;place-items:center;color:var(--muted);font-weight:850;font-size:clamp(20px,4vw,48px)}
+@keyframes hero-skeleton-sweep{from{background-position:120% 0}to{background-position:-120% 0}}
+@media(prefers-reduced-motion:reduce){.hero-loading-placeholder.motion-shimmer{animation:none!important;background:var(--line)}}
