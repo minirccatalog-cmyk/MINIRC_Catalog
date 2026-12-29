@@ -317,6 +317,23 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
 @media(prefers-reduced-motion:reduce){
   *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+/* Loading motion: compact feedback instead of a horizontal progress strip. */
+.operation:not(.hidden){position:fixed;top:74px;right:18px;left:auto;display:flex;flex-direction:row-reverse;align-items:center;justify-content:flex-end;gap:11px;max-width:calc(100% - 36px);padding:12px 15px;border:1px solid var(--border);border-radius:12px;background:#252c31;box-shadow:0 8px 30px #0005;animation:adm-fade-up .22s ease both;z-index:50}
+.operation>div:first-child{display:grid;gap:3px;margin:0}
+.operation-spinner,#submitProductBtn.saving-motion::before{content:'';flex:none;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:admin-motion-spin .7s linear infinite;display:inline-block}
+.operation-spinner{color:var(--accent)}
+#submitProductBtn.saving-motion{display:inline-flex;align-items:center;justify-content:center;gap:8px;opacity:1}
+.admin-sk{display:block;border-radius:5px;background:linear-gradient(105deg,#30383c 25%,#414a4f 50%,#30383c 75%);background-size:200% 100%;animation:adm-shimmer 1.4s ease-in-out infinite}
+.admin-sk-thumb{width:44px;height:44px;flex:none;border-radius:6px}
+.admin-sk-copy{display:grid;gap:8px;flex:1;min-width:0}
+.admin-sk-long{width:72%;height:14px}.admin-sk-short{width:36%;height:10px}.admin-sk-price{height:13px;width:68%}.admin-sk-pill{height:23px;width:75%}.admin-sk-dot{width:28px;height:24px}
+.admin-skeleton-row{pointer-events:none;min-height:65px}
+.admin-initial-loading .tab-count{color:transparent;min-width:25px;background:linear-gradient(105deg,#30383c 25%,#414a4f 50%,#30383c 75%);background-size:200% 100%;animation:adm-shimmer 1.4s ease-in-out infinite}
+.admin-list-reveal{animation:adm-fade-up .24s cubic-bezier(.2,.8,.2,1) both}
+.list.is-updating{opacity:.92;transition:opacity .18s ease;pointer-events:none}
+@keyframes admin-motion-spin{to{transform:rotate(360deg)}}
+@media(max-width:720px){.operation:not(.hidden){top:66px;right:10px;max-width:calc(100% - 20px)}.admin-sk-thumb{width:35px;height:35px}.admin-sk-copy{gap:5px}.admin-sk-pill{width:90%;height:18px}}
+@media(prefers-reduced-motion:reduce){.admin-sk,.admin-initial-loading .tab-count,.admin-list-reveal,.operation-spinner,#submitProductBtn.saving-motion::before{animation:none!important}}
 </style>
 </head>
 <body>
@@ -341,7 +358,7 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
 
 <div id="operation" class="operation hidden" role="status" aria-live="polite">
   <div><strong id="operationTitle"></strong><span id="operationDetail"></span></div>
-  <div class="operation-track" aria-hidden="true"><i id="operationBar"></i></div>
+  <span class="operation-spinner" aria-hidden="true"></span>
 </div>
 
 <div class="shell" id="shell">
@@ -911,10 +928,16 @@ const rpc=async(name,...args)=>{
 
 const el=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=String(text);return x};
 function message(text,error=false){notice.textContent=text;notice.className='notice'+(error?' err':'')+(text?'':' hidden')}
+let savingProduct=false;
 function progress(title,detail='',ratio=null){
-  $('operation').classList.remove('hidden');$('operationTitle').textContent=title;$('operationDetail').textContent=detail;
-  const bar=$('operationBar');bar.classList.toggle('indeterminate',ratio===null);
-  bar.style.transform=ratio===null?'':`scaleX(${Math.max(0,Math.min(1,ratio))})`;
+  const percentage=ratio===null?'':(' '+Math.round(Math.max(0,Math.min(1,ratio))*100)+'%');
+  if(savingProduct){
+    $('operation').classList.add('hidden');
+    const btn=$('submitProductBtn');btn.classList.add('saving-motion');
+    btn.textContent=title+percentage;btn.title=detail;btn.setAttribute('aria-busy','true');
+    return;
+  }
+  $('operation').classList.remove('hidden');$('operationTitle').textContent=title+percentage;$('operationDetail').textContent=detail;
 }
 function busy(value){
   state.busy=value;
@@ -923,7 +946,7 @@ function busy(value){
   $('files').disabled=value;$('quality').disabled=value;
   document.querySelectorAll('button').forEach(b=>{if(!['uploadBtn','prev','next','toastClose','menuToggle'].includes(b.id))b.disabled=value});
   $('uploadBtn').disabled=value||!state.active||!state.queue.length;
-  $('editorPanel').classList.toggle('loading',value);
+  $('editorPanel').classList.toggle('loading',value&&!savingProduct);
 }
 function status(s){
   const dirty=s.dirty,failed=s.error;
@@ -1017,13 +1040,13 @@ function updateStatusUI(){
   const hint=$('statusHint'),btn=$('submitProductBtn');
   if(val==='draft'){
     hint.textContent='ลูกค้ายังไม่เห็นสินค้านี้ (ใช้เตรียมข้อมูลก่อนเปิดขาย)';hint.className='status-note is-draft';
-    btn.textContent='บันทึกฉบับร่าง';
+    if(!savingProduct)btn.textContent='บันทึกฉบับร่าง';
   }else if(val==='hidden'){
     hint.textContent='ซ่อนสินค้าออกจากหน้าร้านชั่วคราว (ลูกค้าไม่เห็น)';hint.className='status-note';
-    btn.textContent='บันทึก (ซ่อนสินค้า)';
+    if(!savingProduct)btn.textContent='บันทึก (ซ่อนสินค้า)';
   }else{
     hint.textContent='ลูกค้าจะเห็นสินค้านี้บนหน้าร้าน';hint.className='status-note is-pub';
-    btn.textContent='บันทึกและเผยแพร่';
+    if(!savingProduct)btn.textContent='บันทึกและเผยแพร่';
   }
 }
 form.elements.Status.addEventListener('change',updateStatusUI);
@@ -1147,7 +1170,29 @@ function quickPublishSwitch(p){
   return box;
 }
 
-let savedProductId=null,refreshId=0;
+let savedProductId=null,refreshId=0,adminListReady=false,adminLoadingTimer=null;
+function clearAdminListMotion(){
+  clearTimeout(adminLoadingTimer);
+  $('list').classList.remove('is-updating');
+  $('list').removeAttribute('aria-busy');
+  $('viewProducts').classList.remove('admin-initial-loading');
+  $('list').querySelectorAll('.admin-skeleton-row').forEach(row=>row.remove());
+}
+function adminListMotion(id){
+  clearAdminListMotion();
+  $('list').setAttribute('aria-busy','true');
+  adminLoadingTimer=setTimeout(()=>{
+    if(id!==refreshId)return;
+    if(adminListReady){$('list').classList.add('is-updating');return}
+    $('viewProducts').classList.add('admin-initial-loading');
+    for(let i=0;i<7;i++){
+      const row=el('div','product-row admin-skeleton-row');row.setAttribute('aria-hidden','true');
+      const item=el('div','item-main'),thumb=el('div','admin-sk admin-sk-thumb'),copy=el('div','admin-sk-copy');
+      copy.append(el('span','admin-sk admin-sk-long'),el('span','admin-sk admin-sk-short'));
+      item.append(thumb,copy);row.append(item,el('span','admin-sk admin-sk-price'),el('span','admin-sk admin-sk-pill'),el('span','admin-sk admin-sk-pill'),el('span','admin-sk admin-sk-dot'));$('list').append(row);
+    }
+  },200);
+}
 async function refresh(){
   const id=++refreshId;
   const filters={};
@@ -1157,7 +1202,13 @@ async function refresh(){
   const qVal=$('search').value;
   const cacheKey=JSON.stringify([qVal,state.page,filters.brandId||'',filters.availability||'',filters.status||'']);
   const cached=window.__adminListCache?.get(cacheKey);
-  const d=cached&&Date.now()-cached.time<45000?cached.data:await rpc('adminList',qVal,state.page,filters);
+  const hit=cached&&Date.now()-cached.time<45000;
+  let d;
+  if(!hit)adminListMotion(id);else clearAdminListMotion();
+  try{d=hit?cached.data:await rpc('adminList',qVal,state.page,filters)}
+  finally{if(id===refreshId)clearAdminListMotion()}
+  if(id!==refreshId)return;
+  adminListReady=true;
   if(!window.__adminListCache)window.__adminListCache=new Map();
   if(!cached||Date.now()-cached.time>=45000){
     window.__adminListCache.set(cacheKey,{time:Date.now(),data:d});
@@ -1188,7 +1239,7 @@ async function refresh(){
   $('countDraft').textContent=state.counts.draft;
   $('countHidden').textContent=state.counts.hidden;
 
-  $('list').replaceChildren();
+  $('list').replaceChildren();$('list').classList.remove('admin-list-reveal');void $('list').offsetWidth;$('list').classList.add('admin-list-reveal');
   for(const p of d.products){
     const row=el('div','product-row'+(p.Product_ID===state.active?' active':'')+(p.Product_ID===savedProductId?' saved':''));
     row.dataset.productId=p.Product_ID;
@@ -1274,6 +1325,7 @@ function savedD1(){status({configured:true,dirty:true})}
 
 form.onsubmit=async e=>{
   e.preventDefault();if(state.busy)return;
+  savingProduct=true;
   try{
     busy(true);
     const data={Product_ID:state.active||'',expected:state.expected,base:state.base,baseSpecs:state.baseSpecs};
@@ -1295,7 +1347,7 @@ form.onsubmit=async e=>{
       const msg=next.product.Status==='draft'?'บันทึก '+name+' เป็นฉบับร่างแล้ว':next.product.Status==='hidden'?'บันทึกการซ่อน '+name+' แล้ว':'บันทึกและเผยแพร่ '+name+' แล้ว';
       closeEditor();highlightSaved();toast(msg);
     }else message('บันทึกสินค้าแล้ว แต่รูปอัปโหลดไม่ครบ: '+uploadError+' · ลองรูปที่เหลือใหม่ได้',true);
-  }catch(err){message(err.message,true)}finally{busy(false);renderQueue()}
+  }catch(err){message(err.message,true)}finally{savingProduct=false;const btn=$('submitProductBtn');btn.classList.remove('saving-motion');btn.removeAttribute('aria-busy');btn.removeAttribute('title');updateStatusUI();busy(false);renderQueue()}
 };
 
 $('newBtn').onclick=()=>{if(!state.busy&&confirmDiscard()){switchView('products');setProduct({},[],[],'');message('')}};

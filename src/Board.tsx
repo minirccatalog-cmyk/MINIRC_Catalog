@@ -8,6 +8,9 @@ type Props={
   products:Product[];
   lang:Lang;
   loading:boolean;
+  skeletonVisible:boolean;
+  productsLoading:boolean;
+  productsSkeletonVisible:boolean;
   onBrowseAll:()=>void;
   onSelectProduct:(product:Product)=>void;
   onOpenSku:(sku:string)=>void;
@@ -215,7 +218,7 @@ function BoardPostModal({post,lang,onClose,onOpenSku}:{post:BoardPost;lang:Lang;
   </dialog>;
 }
 
-export default function Board({posts,products,lang,loading,onBrowseAll,onSelectProduct,onOpenSku,money,statusLabel}:Props){
+export default function Board({posts,products,lang,loading,skeletonVisible,productsLoading,productsSkeletonVisible,onBrowseAll,onSelectProduct,onOpenSku,money,statusLabel}:Props){
   const [filter,setFilter]=useState<'all'|BoardPost['kind']>('all');
   const [activePost,setActivePost]=useState<BoardPost|null>(null);
   const filtered=useMemo(()=>filter==='all'?posts:posts.filter(p=>p.kind===filter),[posts,filter]);
@@ -242,14 +245,14 @@ export default function Board({posts,products,lang,loading,onBrowseAll,onSelectP
       })}
     </div>
 
-    {loading?<div className="board-grid" role="status" aria-label={lang==='th'?'กำลังโหลดประกาศ':'Loading updates'}>
+    {loading?<div className={'board-grid'+(!skeletonVisible?' skeleton-quiet':'')} role="status" aria-label={lang==='th'?'กำลังโหลดประกาศ':'Loading updates'}>
       {Array.from({length:3},(_,i)=><div key={i} className="board-skeleton"><span/><span/><span/></div>)}
     </div>:filtered.length===0?<div className="board-empty">
       <Megaphone size={34}/>
       <h2>{lang==='th'?'ยังไม่มีประกาศในหมวดนี้':'No updates in this category yet'}</h2>
       <p>{lang==='th'?'เลือกดูสินค้าทั้งหมดในแคตตาล็อกได้เลยครับ':'Browse our full product catalogue instead.'}</p>
       <button type="button" className="primary" onClick={onBrowseAll}>{lang==='th'?'ไปหน้าแคตตาล็อกสินค้า':'Open catalogue'}</button>
-    </div>:<div className="board-grid">
+    </div>:<div className="board-grid board-reveal">
       {filtered.map(post=>{
         const meta=kindMeta[post.kind]||kindMeta.announcement;
         const Icon=meta.Icon;
@@ -291,7 +294,7 @@ export default function Board({posts,products,lang,loading,onBrowseAll,onSelectP
 
     {activePost&&<BoardPostModal post={activePost} lang={lang} onClose={()=>setActivePost(null)} onOpenSku={onOpenSku}/>}
 
-    {featured.length>0&&<div className="board-featured">
+    {(featured.length>0||productsLoading)&&<div className="board-featured">
       <div className="board-featured-head">
         <h2>{lang==='th'?'สินค้าแนะนำล่าสุด':'Latest products'}</h2>
         <button type="button" className="board-cta-link" onClick={onBrowseAll}>
@@ -299,8 +302,8 @@ export default function Board({posts,products,lang,loading,onBrowseAll,onSelectP
           <ArrowRight size={16}/>
         </button>
       </div>
-      <div className="grid">
-        {featured.map((p,i)=><button className="card" key={p.id} onClick={()=>onSelectProduct(p)}>
+      <div className={'grid'+(productsLoading&&!productsSkeletonVisible?' skeleton-quiet':' board-featured-reveal')} aria-busy={productsLoading}>
+        {productsLoading?Array.from({length:6},(_,i)=><div className="skeleton-card" key={i} aria-hidden="true"><div/><span/><span/><span/></div>):featured.map((p,i)=><button className="card" key={p.id} onClick={()=>onSelectProduct(p)}>
           <div className="media"><Pic p={p} priority={i===0} lang={lang}/><span className={'status '+p.availability}>{statusLabel(p)}</span></div>
           <div className="card-body">
             <div className="sku">{p.sku}</div>
