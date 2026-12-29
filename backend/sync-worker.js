@@ -84,6 +84,44 @@ export async function uploadImage(payload,env,fetcher=fetch){
  const product=id(payload.productId);
  return uploadWebpToFolder('/minirc/products/'+product,payload.base64,env,fetcher);
 }
+export async function deleteImageKitFile(fileId,env,fetcher=fetch){
+ if(!env.IMAGEKIT_PRIVATE_KEY||!fileId||fileId==='external'||typeof fileId!=='string'||fileId.length>200)return {deleted:false,skipped:true};
+ try{
+  const r=await fetcher('https://api.imagekit.io/v1/files/'+encodeURIComponent(fileId),{
+   method:'DELETE',
+   headers:{Authorization:'Basic '+btoa(env.IMAGEKIT_PRIVATE_KEY+':')}
+  });
+  return {deleted:r.ok||r.status===404,status:r.status};
+ }catch{return {deleted:false,status:0}}
+}
+export async function getImageKitUsage(env,fetcher=fetch){
+ if(!env.IMAGEKIT_PRIVATE_KEY)throw new Error('ImageKit is not configured');
+ const now=new Date();
+ const endDate=now.toISOString().slice(0,10);
+ const startDate=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)).toISOString().slice(0,10);
+ const r=await fetcher(`https://api.imagekit.io/v1/accounts/usage?startDate=${startDate}&endDate=${endDate}`,{
+  method:'GET',
+  headers:{Authorization:'Basic '+btoa(env.IMAGEKIT_PRIVATE_KEY+':')}
+ });
+ if(!r.ok)throw new Error('ImageKit usage API error ('+r.status+')');
+ const d=await r.json();
+ const storageBytes=Number(d.mediaLibraryStorageBytes||0);
+ const bandwidthBytes=Number(d.bandwidthBytes||0);
+ const storageLimitBytes=3*1024*1024*1024; // 3 GB Free Forever
+ const bandwidthLimitBytes=20*1024*1024*1024; // 20 GB / month Free Forever
+ return {
+  startDate,
+  endDate,
+  storageBytes,
+  storageLimitBytes,
+  storagePct:Number(((storageBytes/storageLimitBytes)*100).toFixed(2)),
+  bandwidthBytes,
+  bandwidthLimitBytes,
+  bandwidthPct:Number(((bandwidthBytes/bandwidthLimitBytes)*100).toFixed(2)),
+  videoProcessingUnits:Number(d.videoProcessingUnitsCount||0),
+  extensionUnits:Number(d.extensionUnitsCount||0),
+ };
+}
 export async function internal(request,env){
  if(!await authorized(request,env))return res({error:'Unauthorized'},401);
  const path=new URL(request.url).pathname; if(env.CATALOG_AUTHORITY==='d1'&&path==='/api/internal/sync')return res({error:'Legacy import disabled'},409);

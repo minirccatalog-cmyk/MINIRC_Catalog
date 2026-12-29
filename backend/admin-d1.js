@@ -1,5 +1,5 @@
 // D1-first administration. The public catalogue and admin share the active version.
-import {normalizeSnapshot,syncCatalog,uploadImage} from './sync-worker.js';
+import {normalizeSnapshot,syncCatalog,uploadImage,deleteImageKitFile,getImageKitUsage} from './sync-worker.js';
 const json=(v,s=200)=>Response.json(v,{status:s,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const tables=['Products','Categories','Brands','Specifications','Product_Images'];
 export const mapping={
@@ -100,7 +100,24 @@ export async function rpc(method,args,env){
   if(Array.isArray(o.specifications)){if(o.specifications.length>50)throw Error('จำกัด 50 คุณสมบัติ');const seen=new Set();stm.push(query(env,'DELETE FROM specifications WHERE version=? AND product_id=?',v,pid));for(const [i,x] of o.specifications.entries()){const aid=x.Attribute_ID?id(x.Attribute_ID):crypto.randomUUID();if(seen.has(aid))throw Error('Duplicate specification');seen.add(aid);stm.push(insert(env,'specifications',v,{product_id:pid,attribute_id:aid,label_th:text(x.Label_TH,150,true),label_en:text(x.Label_EN,150,true),value_th:text(x.Value_TH,500),value_en:text(x.Value_EN,500),numeric_value:previous.find(y=>y.attribute_id===aid&&y.value_th===x.Value_TH&&y.value_en===x.Value_EN)?.numeric_value??null,unit:text(x.Unit??previous.find(y=>y.attribute_id===aid)?.unit,50),sort_order:i}))}}
   const revision=await write(env,s,stm);return {ok:true,id:pid,revision,detail:await getProduct(env,s,pid)}
  }
- if(method==='adminRemoveProduct'){const p=await product(env,s,a);if(a!==c||p.content_hash!==b)throw Error('ข้อมูลเปลี่ยนแล้ว หรือยังไม่ได้ยืนยัน');return {ok:true,revision:await write(env,s,[query(env,'DELETE FROM products WHERE version=? AND id=?',v,a)])}}
+ if(method==='adminImageKitUsage'){
+  const usage=await getImageKitUsage(env);
+  const c=await env.DB.batch([
+   query(env,"SELECT count(*) AS n FROM product_images WHERE version=? AND storage_provider='imagekit'",v),
+   query(env,"SELECT count(*) AS n FROM product_images WHERE version=? AND storage_provider='external'",v),
+   query(env,"SELECT count(*) AS n FROM board_posts WHERE image_file_id<>''"),
+   query(env,"SELECT count(*) AS n FROM site_settings WHERE id=1 AND hero_image_file_id<>''")
+  ]);
+  return {...usage,imagekitProductImages:c[0].results?.[0]?.n||0,externalProductImages:c[1].results?.[0]?.n||0,boardImages:c[2].results?.[0]?.n||0,heroImages:c[3].results?.[0]?.n||0};
+ }
+ if(method==='adminRemoveProduct'){
+  const p=await product(env,s,a);if(a!==c||p.content_hash!==b)throw Error('ข้อมูลเปลี่ยนแล้ว หรือยังไม่ได้ยืนยัน');
+  const imgs=await all(env,'SELECT provider_file_id,storage_provider FROM product_images WHERE version=? AND product_id=?',v,a);
+  const revision=await write(env,s,[query(env,'DELETE FROM products WHERE version=? AND id=?',v,a)]);
+  let deletedFiles=0;
+  for(const img of imgs){if(img.storage_provider==='imagekit'&&img.provider_file_id){const res=await deleteImageKitFile(img.provider_file_id,env);if(res.deleted)deletedFiles++}}
+  return {ok:true,revision,deletedFiles};
+ }
  if(method==='adminCreateCategory'){const nameTh=text(a,200,true).normalize('NFKC'),nameEn=text(b,200,true).normalize('NFKC');if(await first(env,'SELECT id FROM categories WHERE version=? AND (lower(name_th)=lower(?) OR lower(name_en)=lower(?))',v,nameTh,nameEn))throw Error('หมวดหมู่ซ้ำ');const r={id:crypto.randomUUID(),parent_id:null,name_th:nameTh,name_en:nameEn,sort_order:(await first(env,'SELECT coalesce(max(sort_order),0) n FROM categories WHERE version=?',v)).n+10,status:'published'};await write(env,s,[insert(env,'categories',v,r)]);return toSheet('Categories',r)}
  if(method==='adminCreateBrand'){const name=text(a,200,true).normalize('NFKC');if(await first(env,'SELECT id FROM brands WHERE version=? AND lower(name)=lower(?)',v,name))throw Error('แบรนด์ซ้ำ');const r={id:crypto.randomUUID(),name,status:'published'};await write(env,s,[insert(env,'brands',v,r)]);return toSheet('Brands',r)}
  if(method==='adminExternalImagesList'){
@@ -140,7 +157,12 @@ export async function rpc(method,args,env){
   const found=images.find(x=>x.id===id(b));if(!found)throw Error('ไม่พบรูป');
   const stm=method==='adminSetCover'?[query(env,'UPDATE product_images SET is_cover=0 WHERE version=? AND product_id=?',v,a),query(env,'UPDATE product_images SET is_cover=1 WHERE version=? AND product_id=? AND id=?',v,a,b)]:[query(env,'DELETE FROM product_images WHERE version=? AND product_id=? AND id=?',v,a,b)];
   if(method==='adminRemoveImage'&&found.is_cover){const next=images.find(x=>x.id!==b);if(next)stm.push(query(env,'UPDATE product_images SET is_cover=1 WHERE version=? AND id=?',v,next.id))}
-  return {ok:true,revision:await write(env,s,stm),retainedInStorage:true}
+  const revision=await write(env,s,stm);
+  let deletedFromStorage=false;
+  if(method==='adminRemoveImage'&&found.storage_provider==='imagekit'&&found.provider_file_id){
+   const d=await deleteImageKitFile(found.provider_file_id,env);deletedFromStorage=d.deleted;
+  }
+  return {ok:true,revision,retainedInStorage:method==='adminRemoveImage'?!deletedFromStorage:true,deletedFromStorage}
  }
  throw Error('Invalid operation')
 }

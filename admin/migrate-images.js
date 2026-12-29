@@ -155,7 +155,55 @@ async function startMigration() {
   }
 }
 
+function fmtBytes(b) {
+  if (!Number.isFinite(b) || b <= 0) return '0 B';
+  if (b >= 1024 ** 3) return (b / 1024 ** 3).toFixed(2) + ' GB';
+  if (b >= 1024 ** 2) return (b / 1024 ** 2).toFixed(2) + ' MB';
+  return Math.round(b / 1024) + ' KB';
+}
+
+function pctColor(pct) {
+  if (pct >= 90) return '#ee8585';
+  if (pct >= 70) return '#f5b846';
+  return '#6fcf8b';
+}
+
+async function refreshUsage() {
+  const sText = $('ikStorageText');
+  const bText = $('ikBandwidthText');
+  const cText = $('ikCountsText');
+  if (!sText) return;
+  if (demoMode) {
+    sText.textContent = '97.53 MB / 3.00 GB (3.17%)';
+    $('ikStorageBar').style.transform = 'scaleX(0.0317)';
+    bText.textContent = '0 B / 20.00 GB (0%)';
+    $('ikBandwidthBar').style.transform = 'scaleX(0)';
+    cText.textContent = 'โหมดสาธิต: รูปสินค้า 1,451 รูปใน ImageKit';
+    return;
+  }
+  cText.textContent = 'กำลังดึงข้อมูลจาก ImageKit...';
+  try {
+    const u = await rpc('adminImageKitUsage');
+    const sPct = Math.min(100, Math.max(0, u.storagePct || 0));
+    const bPct = Math.min(100, Math.max(0, u.bandwidthPct || 0));
+    sText.textContent = `${fmtBytes(u.storageBytes)} / 3.00 GB (${sPct}%)`;
+    $('ikStorageBar').style.transform = `scaleX(${sPct / 100})`;
+    $('ikStorageBar').style.background = pctColor(sPct);
+    bText.textContent = `${fmtBytes(u.bandwidthBytes)} / 20.00 GB (${bPct}%)`;
+    $('ikBandwidthBar').style.transform = `scaleX(${bPct / 100})`;
+    $('ikBandwidthBar').style.background = pctColor(bPct);
+    cText.textContent = `ช่วง ${u.startDate} – ${u.endDate} · สินค้า ImageKit ${u.imagekitProductImages} รูป · ภายนอก ${u.externalProductImages} รูป · โพสต์ ${u.boardImages} รูป · แบนเนอร์ ${u.heroImages} รูป`;
+  } catch (e) {
+    cText.textContent = 'ดึงข้อมูลพื้นที่ไม่สำเร็จ: ' + e.message;
+  }
+}
+
 function wire() {
+  if ($('ikRefreshBtn')) {
+    $('ikRefreshBtn').onclick = refreshUsage;
+    const syncNav = document.querySelector('.nav-item[data-view="sync"]');
+    if (syncNav) syncNav.addEventListener('click', () => refreshUsage());
+  }
   if (!$('migrateCheckBtn')) return;
   $('migrateCheckBtn').onclick = checkCount;
   $('migrateStartBtn').onclick = startMigration;

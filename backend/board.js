@@ -1,4 +1,4 @@
-import {uploadWebpToFolder} from './sync-worker.js';
+import {uploadWebpToFolder,deleteImageKitFile} from './sync-worker.js';
 
 const DEFAULT_HERO_URL = '/hero-banner.jpg';
 const DEFAULT_TITLE_TH = 'MINI RC';
@@ -144,7 +144,7 @@ export async function boardRpc(method, args, env) {
   }
 
   if (method === 'adminSiteUploadHero') {
-    await ensureSiteRow(env);
+    const oldRow = await ensureSiteRow(env);
     const item = await uploadWebpToFolder('/minirc/site', a, env);
     const now = new Date().toISOString();
     await env.DB.prepare(
@@ -152,18 +152,24 @@ export async function boardRpc(method, args, env) {
     )
       .bind(item.path, item.fileId, now)
       .run();
+    if (oldRow?.hero_image_file_id && oldRow.hero_image_file_id !== item.fileId) {
+      await deleteImageKitFile(oldRow.hero_image_file_id, env);
+    }
     const row = await env.DB.prepare('SELECT * FROM site_settings WHERE id=1').first();
     return { ...serializeSite(row, endpoint), size: item.size };
   }
 
   if (method === 'adminSiteResetHero') {
-    await ensureSiteRow(env);
+    const oldRow = await ensureSiteRow(env);
     const now = new Date().toISOString();
     await env.DB.prepare(
       "UPDATE site_settings SET hero_image_key='', hero_image_file_id='', updated_at=? WHERE id=1"
     )
       .bind(now)
       .run();
+    if (oldRow?.hero_image_file_id) {
+      await deleteImageKitFile(oldRow.hero_image_file_id, env);
+    }
     const row = await env.DB.prepare('SELECT * FROM site_settings WHERE id=1').first();
     return serializeSite(row, endpoint);
   }
@@ -227,7 +233,7 @@ export async function boardRpc(method, args, env) {
 
   if (method === 'adminPostRemoveImage') {
     const pid = cleanId(a);
-    const existing = await env.DB.prepare('SELECT id FROM board_posts WHERE id=?').bind(pid).first();
+    const existing = await env.DB.prepare('SELECT id,image_file_id FROM board_posts WHERE id=?').bind(pid).first();
     if (!existing) throw Error('ไม่พบโพสต์');
     const now = new Date().toISOString();
     await env.DB.prepare(
@@ -235,15 +241,17 @@ export async function boardRpc(method, args, env) {
     )
       .bind(now, pid)
       .run();
+    if (existing.image_file_id) await deleteImageKitFile(existing.image_file_id, env);
     const row = await env.DB.prepare('SELECT * FROM board_posts WHERE id=?').bind(pid).first();
     return { ok: true, post: serializePost(row, endpoint) };
   }
 
   if (method === 'adminPostRemove') {
     const pid = cleanId(a);
-    const existing = await env.DB.prepare('SELECT id FROM board_posts WHERE id=?').bind(pid).first();
+    const existing = await env.DB.prepare('SELECT id,image_file_id FROM board_posts WHERE id=?').bind(pid).first();
     if (!existing) throw Error('ไม่พบโพสต์');
     await env.DB.prepare('DELETE FROM board_posts WHERE id=?').bind(pid).run();
+    if (existing.image_file_id) await deleteImageKitFile(existing.image_file_id, env);
     return { ok: true };
   }
 

@@ -421,9 +421,30 @@ a{color:#ffb582}
           <p class="subtle">D1 เป็นฐานข้อมูลหลักของ Admin และการแสดงผลหน้าร้าน ใช้ปุ่มด้านบนเพื่อส่งออกหรือตรวจรับการแก้ไขจาก Google Sheets</p>
         </div>
         <div class="card-box">
-          <strong>สื่อและรูปภาพ (ImageKit)</strong>
-          <p class="subtle">รูปภาพทุกภาพจะถูกบีบอัดเป็น WebP (≤ 400 KB) ก่อนส่งขึ้น ImageKit และลิงก์ไฟล์ไว้ใน D1</p>
-          <div id="migrateBox" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:grid;gap:8px">
+          <strong>พื้นที่เก็บรูปภาพ (ImageKit Dashboard)</strong>
+          <p class="subtle">ทุกภาพถูกบีบอัดเป็น WebP (≤ 400 KB) และเมื่อลบสินค้า/ประกาศ/รูป ระบบจะลบไฟล์ใน ImageKit ให้อัตโนมัติ</p>
+          <div id="ikUsageBox" style="margin-top:10px;display:grid;gap:10px">
+            <div style="display:grid;gap:5px">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px">
+                <span>พื้นที่เก็บไฟล์ (Media Library)</span>
+                <strong id="ikStorageText">—</strong>
+              </div>
+              <div class="operation-track" style="height:8px" aria-hidden="true"><i id="ikStorageBar" style="transform:scaleX(0);background:#6fcf8b"></i></div>
+            </div>
+            <div style="display:grid;gap:5px">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px">
+                <span>แบนด์วิดท์เดือนนี้ (Bandwidth)</span>
+                <strong id="ikBandwidthText">—</strong>
+              </div>
+              <div class="operation-track" style="height:8px" aria-hidden="true"><i id="ikBandwidthBar" style="transform:scaleX(0);background:#6fcf8b"></i></div>
+            </div>
+            <div class="subtle" id="ikCountsText">กดรีเฟรชเพื่อดูข้อมูลล่าสุด</div>
+            <div class="tool-row">
+              <button type="button" id="ikRefreshBtn">รีเฟรชข้อมูลพื้นที่</button>
+              <a href="https://imagekit.io/dashboard/usage" target="_blank" rel="noopener" style="align-self:center;font-size:12.5px">เปิด ImageKit Dashboard ↗</a>
+            </div>
+          </div>
+          <div id="migrateBox" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:grid;gap:8px">
             <div class="subtle" id="migrateStatusText">กด “ตรวจสอบรูปภายนอก” เพื่อดูจำนวนรูปที่ยังไม่เข้า ImageKit</div>
             <div class="operation-track" aria-hidden="true"><i id="migrateBar" style="transform:scaleX(0)"></i></div>
             <div class="tool-row">
@@ -433,7 +454,6 @@ a{color:#ffb582}
             </div>
             <div class="subtle" id="migrateLogText" style="max-height:110px;overflow:auto;font-family:monospace;font-size:11px"></div>
           </div>
-          <div><a href="https://imagekit.io/dashboard" target="_blank" rel="noopener">เปิด ImageKit Dashboard ↗</a></div>
         </div>
       </div>
     </section>
