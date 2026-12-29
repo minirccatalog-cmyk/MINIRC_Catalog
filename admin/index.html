@@ -825,6 +825,7 @@ function uploadRpc(id,encoded,onBytes){
 }
 
 const rpc=async(name,...args)=>{
+  if(name!=='adminList'&&name!=='adminStatus'&&name!=='adminGetProduct'&&window.__adminListCache)window.__adminListCache.clear();
   if(demoMode)return mock(name,...args);
   const r=await fetch('/api/admin?action=rpc',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({method:name,args})});
   const d=await r.json();
@@ -1041,7 +1042,27 @@ async function refresh(){
   if(state.brandFilter)filters.brandId=state.brandFilter;
   if(state.stockFilter)filters.availability=state.stockFilter;
   if(state.statusFilter)filters.status=state.statusFilter;
-  const d=await rpc('adminList',$('search').value,state.page,filters);
+  const qVal=$('search').value;
+  const cacheKey=JSON.stringify([qVal,state.page,filters.brandId||'',filters.availability||'',filters.status||'']);
+  const cached=window.__adminListCache?.get(cacheKey);
+  const d=cached&&Date.now()-cached.time<45000?cached.data:await rpc('adminList',qVal,state.page,filters);
+  if(!window.__adminListCache)window.__adminListCache=new Map();
+  if(!cached||Date.now()-cached.time>=45000){
+    window.__adminListCache.set(cacheKey,{time:Date.now(),data:d});
+    if(window.__adminListCache.size>20)window.__adminListCache.delete(window.__adminListCache.keys().next().value);
+  }
+  const _maxP=Math.max(1,Math.ceil(d.total/25));
+  if(state.page<_maxP){
+    const nk=JSON.stringify([qVal,state.page+1,filters.brandId||'',filters.availability||'',filters.status||'']);
+    const nh=window.__adminListCache.get(nk);
+    if(!nh||Date.now()-nh.time>=45000){
+      const pf=()=>rpc('adminList',qVal,state.page+1,filters).then(res=>{
+        window.__adminListCache.set(nk,{time:Date.now(),data:res});
+        if(window.__adminListCache.size>20)window.__adminListCache.delete(window.__adminListCache.keys().next().value);
+      }).catch(()=>{});
+      if('requestIdleCallback' in window)requestIdleCallback(pf,{timeout:800});else setTimeout(pf,250);
+    }
+  }
   if(id!==refreshId)return;
   state.total=d.total;
   state.counts=d.counts||{all:d.total,published:0,draft:0,hidden:0};

@@ -16,6 +16,19 @@ type View='home'|'catalog';
 type Data=Catalog&{total?:number;brands?:string[];categoryBrands?:Record<string,string[]>;facets?:{label:Localized;values:Localized[]}[]};
 
 const PAGE=12;
+const CACHE_TTL=120000;
+const CACHE_MAX=40;
+function useIdlePrefetch(run:()=>void,deps:unknown[]){
+  useEffect(()=>{
+    const w=window as Window&{requestIdleCallback?:(cb:()=>void,opts?:{timeout:number})=>number;cancelIdleCallback?:(h:number)=>void};
+    if(typeof w.requestIdleCallback==='function'){
+      const id=w.requestIdleCallback(run,{timeout:900});
+      return()=>w.cancelIdleCallback?.(id);
+    }
+    const id=globalThis.setTimeout(run,220);
+    return()=>globalThis.clearTimeout(id);
+  },deps);
+}
 const SHOP_LINE_URL='https://line.me/R/ti/p/@kcv3426r';
 const SHOP_LINE_ID='@MINIRC1';
 const SHOP_TEL='085-9001129';
@@ -170,7 +183,7 @@ function App(){
     return()=>c.abort();
   },[retry]);
 
-  // Fetch Catalog
+  // Fetch Catalog with extended LRU cache (40 pages / 2 min TTL)
   useEffect(()=>{
     if(import.meta.env.DEV||search.q!==q||search.max!==max)return;
     const c=new AbortController();
@@ -180,7 +193,10 @@ function App(){
     const force=retrySeen.current!==retry;
     retrySeen.current=retry;
     setError(false);
-    if(hit&&Date.now()-hit.time<15000&&!force){setData(hit.data);setHasLoaded(true);setLoading(false);return}
+    if(hit&&Date.now()-hit.time<CACHE_TTL&&!force){
+      cache.current.delete(key);cache.current.set(key,hit);
+      setData(hit.data);setHasLoaded(true);setLoading(false);return
+    }
     setLoading(true);
     (async()=>{
       try{
@@ -190,7 +206,7 @@ function App(){
         if(!Array.isArray(result.products)||!Array.isArray(result.categories))throw Error('shape');
         if(c.signal.aborted)return;
         cache.current.set(key,{time:Date.now(),data:result});
-        if(cache.current.size>16)cache.current.delete(cache.current.keys().next().value!);
+        if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
         setData(result);
         setHasLoaded(true);
       }catch{if(!c.signal.aborted)setError(true)}
@@ -198,6 +214,25 @@ function App(){
     })();
     return()=>c.abort();
   },[search,q,max,category,brand,stock,sort,spec,page,retry,lang]);
+
+  // Silently prefetch next & previous pages during idle time for instant paging
+  useIdlePrefetch(()=>{
+    if(import.meta.env.DEV||view!=='catalog'||loading||error||!hasLoaded)return;
+    const totalPages=Math.max(1,Math.ceil((data.total??data.products.length)/PAGE));
+    const targets=[page+1,page-1].filter(p=>p>=1&&p<=totalPages);
+    for(const tp of targets){
+      const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',max:search.max,sort,spec,page:String(tp),lang});
+      const k=params.toString();
+      const hit=cache.current.get(k);
+      if(hit&&Date.now()-hit.time<CACHE_TTL)continue;
+      fetch('/api/catalog?'+k,{priority:'low' as RequestPriority}).then(r=>r.ok?r.json():null).then(res=>{
+        if(res&&Array.isArray(res.products)&&Array.isArray(res.categories)){
+          cache.current.set(k,{time:Date.now(),data:res});
+          if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
+        }
+      }).catch(()=>{});
+    }
+  },[view,page,loading,error,hasLoaded,data.total,search.q,search.max,category,brand,stock,sort,spec,lang]);
 
   useEffect(()=>{if(active){setShareStatus('');dialog.current?.showModal()}else dialog.current?.close()},[active]);
 
@@ -351,7 +386,7 @@ function App(){
           {chips.length>0&&<div className="filter-chips">{chips.map(([label,remove],i)=><button key={i} onClick={()=>{setPage(1);remove()}} aria-label={w.clear+' '+label}>{label}<X size={14}/></button>)}</div>}
           {loading&&hasLoaded&&<div className="catalog-progress" role="status" aria-label={w.loading}><i/></div>}
           {error&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}
-          {loading&&!hasLoaded?<div className="grid" role="status" aria-label={w.loading}>{Array.from({length:6},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&!products.length?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div className="grid" aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i===0} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
+          {loading&&!hasLoaded?<div className="grid" role="status" aria-label={w.loading}>{Array.from({length:6},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&!products.length?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div className={'grid'+(loading?' is-updating':'')} aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i<3} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
           {!error&&<Pagination page={page} totalPages={pages} totalItems={total} loading={loading} lang={lang} onChange={next=>{setPage(next);scrollToListTop(catalogTopRef.current,74)}}/>}
         </>}
       </main>

@@ -3,7 +3,7 @@ import {routeD1} from './admin-d1.js';
 import {mirror} from './mirror.js';
 import {internal} from './sync-worker.js';
 const PAGE_SIZE=12;
-const json=(data,status=200,cache=false)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':cache?'public, max-age=30, s-maxage=60':'no-store','X-Content-Type-Options':'nosniff'}});
+const json=(data,status=200,cache=false)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':cache?'public, max-age=60, s-maxage=180':'no-store','X-Content-Type-Options':'nosniff'}});
 const localized=(th,en)=>({th:th||en||'',en:en||th||''});
 const escapeLike=s=>s.replace(/[\\%_]/g,c=>'\\'+c);
 const placeholder=a=>a.map(()=>'?').join(',');
@@ -117,9 +117,9 @@ export default {async fetch(request,env,ctx){
  if(url.pathname==='/api/catalog'&&request.method==='GET'){
   try{
    // Cache only common browse requests, not arbitrary search terms or unbounded query keys.
-   const common=!url.searchParams.get('q')&&!url.searchParams.get('spec')&&!url.searchParams.get('brand')&&!url.searchParams.get('max')&&url.search.length<200;
+   const common=!url.searchParams.get('q')&&!url.searchParams.get('spec')&&!url.searchParams.get('max')&&url.search.length<220;
    if(common&&typeof caches!=='undefined'){
-    const u=new URL(url.origin+'/api/catalog');for(const k of ['category','stock','sort','page','lang']){const value=url.searchParams.get(k);if(value)u.searchParams.set(k,value)}const key=new Request(u,{method:'GET'});const hit=await caches.default.match(key);if(hit)return hit;const res=await catalog(url,env);if(res.ok)ctx.waitUntil(caches.default.put(key,res.clone()));return res;
+    const u=new URL(url.origin+'/api/catalog');for(const k of ['category','brand','stock','sort','page','lang']){const value=url.searchParams.get(k);if(value)u.searchParams.set(k,value)}const key=new Request(u,{method:'GET'});const hit=await caches.default.match(key);if(hit)return hit;const res=await catalog(url,env);if(res.ok)ctx.waitUntil(caches.default.put(key,res.clone()));return res;
    }
    return await catalog(url,env);
   }catch{return json({error:'Catalog temporarily unavailable'},503)}
