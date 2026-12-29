@@ -88,3 +88,28 @@ function adminImport(opts){assertOwner_();return runMirror_(()=>{
  const r=mirrorCall_('import',sheetData_(),{expectedRevision:opts.revision,signature:opts.signature,confirmed:true,confirmDeletion:opts.confirmDeletion===true});
  try{return {...r,projection:exportD1_(true)}}catch(e){return {...r,warning:'บันทึก D1 แล้ว กรุณาซิงค์อีกครั้ง '+e.message}}
 })}
+function resetSheetFromD1(){assertOwner_();return runMirror_(()=>{
+ const snap=api_('/api/internal/mirror/snapshot');
+ if(!snap||!snap.tables||!Number.isSafeInteger(snap.revision))throw Error('โหลดข้อมูลจาก D1 ไม่สำเร็จ');
+ const ss=ss_();let total=0;
+ for(const t of MIRROR_TABS){
+  const sh=ss.getSheetByName(t),h=MINI_RC_HEADERS[t];
+  if(!sh||!h)throw Error('ไม่พบแท็บ '+t);
+  const actual=sh.getRange(1,1,1,h.length).getDisplayValues()[0];
+  if(actual.some((x,i)=>x!==h[i]))throw Error('หัวคอลัมน์เปลี่ยน: '+t);
+  const rows=snap.tables[t]||[];
+  const last=sh.getLastRow();
+  if(last>1)sh.getRange(2,1,last-1,h.length).clearContent();
+  if(rows.length){
+   const values=rows.map(r=>h.map(k=>literal_(r[k]===undefined||r[k]===null?'':r[k])));
+   sh.getRange(2,1,values.length,h.length).setValues(values);
+  }
+  total+=rows.length;
+ }
+ SpreadsheetApp.flush();
+ const props=PROPS(),allProps=props.getProperties();
+ for(const k in allProps)if(k.startsWith('cell:'))props.deleteProperty(k);
+ api_('/api/internal/mirror/ack',{revision:snap.revision});
+ props.setProperties({D1_EXPORTED:String(snap.revision),LAST_SYNC:new Date().toISOString()});
+ return {ok:true,revision:snap.revision,updated:total,added:0,removed:0};
+})}

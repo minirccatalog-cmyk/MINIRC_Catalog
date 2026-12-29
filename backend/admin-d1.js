@@ -192,6 +192,10 @@ export async function routeD1(req,env,mirror){
    const rows=await all(env,"SELECT DISTINCT tab,coalesce(json_extract(latest,'$.id'),json_extract(prior,'$.id'),json_extract(latest,'$.product_id'),json_extract(prior,'$.product_id')) AS id FROM mirror_events");
    return json({ok:true,keys:rows})
   }
+  if(!admin&&path==='/api/internal/mirror/snapshot'&&req.method==='GET'){
+   const snap=await snapshot(env);
+   return json({ok:true,revision:snap.revision,tables:snap.tables})
+  }
   if(req.method!=='POST')return json({error:'Method not allowed'},405);
   const max=admin?620000:4000000;if(Number(req.headers.get('Content-Length')||0)>max)return json({error:'Request too large'},413);const raw=await req.text();if(raw.length>max)return json({error:'Request too large'},413);const b=JSON.parse(raw);
   if(admin){if(!Array.isArray(b.args)||b.args.length>4)return json({error:'Invalid operation'},400);return json({ok:true,result:await rpc(b.method,b.args,env)})}
