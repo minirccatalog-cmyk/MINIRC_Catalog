@@ -88,6 +88,12 @@ function adminImport(opts){assertOwner_();return runMirror_(()=>{
  const r=mirrorCall_('import',sheetData_(),{expectedRevision:opts.revision,signature:opts.signature,confirmed:true,confirmDeletion:opts.confirmDeletion===true});
  try{return {...r,projection:exportD1_(true)}}catch(e){return {...r,warning:'บันทึก D1 แล้ว กรุณาซิงค์อีกครั้ง '+e.message}}
 })}
+function pushSheetToD1LWW_(){
+ const data=sheetData_();
+ const res=api_('/api/internal/mirror/lww-import',{tables:data.tables});
+ PROPS().setProperties({D1_EXPORTED:String(res.revision),LAST_SYNC:new Date().toISOString(),SHEET_DIRTY:'0'});
+ return res;
+}
 function resetSheetFromD1(){assertOwner_();return runMirror_(()=>{
  const snap=api_('/api/internal/mirror/snapshot');
  if(!snap||!snap.tables||!Number.isSafeInteger(snap.revision))throw Error('โหลดข้อมูลจาก D1 ไม่สำเร็จ');

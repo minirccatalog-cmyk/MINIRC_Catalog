@@ -207,6 +207,17 @@ export async function routeD1(req,env,mirror){
    await env.DB.batch([query(env,'INSERT OR IGNORE INTO admin_provision(id,digest) VALUES(1,?)',b.digest)]);
    return json({ok:true})
   }
+  if(path==='/api/internal/mirror/lww-import'){
+   const cur=await snapshot(env);
+   await normalizeSnapshot({schema:1,tables:b.tables});
+   const res=await syncCatalog({schema:1,tables:b.tables,expectedRevision:cur.revision,allowEmpty:true,allowBulkDelete:true},env);
+   const nextRev=res.revision;
+   await env.DB.batch([
+    query(env,'UPDATE catalog_mirror_state SET sheet_revision=?,synced_at=? WHERE id=1',nextRev,new Date().toISOString()),
+    query(env,'DELETE FROM mirror_events WHERE rev<=?',nextRev)
+   ]);
+   return json({ok:true,revision:nextRev,added:res.added||0,updated:res.updated||0,removed:res.removed||0});
+  }
   return json(await mirror(path,b,env));
  }catch(e){return json({error:String(e.message||'Operation failed').slice(0,250)},400)}
 }
