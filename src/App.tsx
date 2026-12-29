@@ -176,12 +176,24 @@ function App(){
     (async()=>{
       try{
         const r=await fetch('/api/board',{signal:c.signal});
-        if(!r.ok)throw Error('board');
+        if(!r.ok)throw Error('board '+r.status);
         const json=await r.json();
         if(!c.signal.aborted&&json?.site&&Array.isArray(json.posts)){
           setBoard({site:json.site,posts:json.posts});
+          return;
         }
-      }catch{}
+        throw Error('board shape');
+      }catch{
+        if(c.signal.aborted)return;
+        try{
+          const fb=await fetch(SHEET_FALLBACK_URL+'?action=board',{signal:c.signal});
+          if(!fb.ok)throw Error('board fallback');
+          const fbJson=await fb.json();
+          if(!c.signal.aborted&&fbJson?.site&&Array.isArray(fbJson.posts)){
+            setBoard({site:fbJson.site,posts:fbJson.posts});
+          }
+        }catch{}
+      }
       finally{if(!c.signal.aborted)setBoardLoading(false)}
     })();
     return()=>c.abort();

@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 
-const SHEET_FALLBACK_OPS = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminCreateCategory','adminCreateBrand','adminUploadImage','adminSetCover','adminRemoveImage']);
+const SHEET_FALLBACK_OPS = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminCreateCategory','adminCreateBrand','adminUploadImage','adminSetCover','adminRemoveImage','adminSiteGet','adminSiteSave','adminPostList','adminPostSave','adminPostRemove']);
 const operations = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync','adminPreview','adminImport','adminSiteGet','adminSiteSave','adminSiteUploadHero','adminSiteResetHero','adminPostList','adminPostSave','adminPostUploadImage','adminPostRemoveImage','adminPostRemove','adminExternalImagesList','adminFetchExternalImage','adminReplaceExternalImage','adminImageKitUsage','adminD1Quota']);
 const client = new OAuth2Client();
 const SESSION='__Host-minirc-admin', NONCE='__Host-minirc-nonce';

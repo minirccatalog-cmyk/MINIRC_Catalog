@@ -3,6 +3,7 @@ let bridgeAuthorized_=false;
 function doGet(e){
  try{
   if(e&&e.parameter&&e.parameter.action==='catalog')return publicCatalogResponse_(e);
+  if(e&&e.parameter&&e.parameter.action==='board')return publicBoardResponse_();
  }catch(err){return bridgeResponse_({error:String(err.message||'Sheet fallback failed').slice(0,200)})}
  return ContentService.createTextOutput('MINI RC backend').setMimeType(ContentService.MimeType.TEXT)
 }
@@ -23,7 +24,9 @@ function doPost(e){
    adminSaveProduct:sheetAdminSaveProduct,adminRemoveProduct:sheetAdminRemoveProduct,
    adminCreateCategory:sheetAdminCreateCategory,adminCreateBrand:sheetAdminCreateBrand,
    adminSetCover:sheetAdminSetCover,adminRemoveImage:sheetAdminRemoveImage,
-   adminUploadImage:sheetAdminUploadImage
+   adminUploadImage:sheetAdminUploadImage,
+   adminSiteGet:sheetSiteGet,adminSiteSave:sheetSiteSave,
+   adminPostList:sheetPostList,adminPostSave:sheetPostSave,adminPostRemove:sheetPostRemove
   };
   if(!Object.prototype.hasOwnProperty.call(operations,p.method))throw Error('Invalid operation');
   const cache=CacheService.getScriptCache(),lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Busy');
