@@ -468,3 +468,152 @@ dialog:has(.gallery.is-full){width:100vw;max-width:100vw;height:100dvh;max-heigh
   .hp-desktop{display:none}
   .hp-mobile{display:block}
 }
+
+/* =====================================================================
+   Cohesive Motion & Shimmer Skeleton System (balanced 200ms–320ms feel)
+   ===================================================================== */
+:root{
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --ease-soft:cubic-bezier(.4,0,.2,1);
+  --t-fast:160ms;
+  --t-med:240ms;
+  --t-slow:320ms;
+  --shimmer-base:#e4e8ec;
+  --shimmer-hi:#f3f5f7;
+}
+:root[data-theme=performance]{
+  --shimmer-base:#262d30;
+  --shimmer-hi:#343d41;
+}
+
+@keyframes ui-fade-up{
+  from{opacity:0;transform:translateY(10px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes ui-pop-in{
+  from{opacity:0;transform:translateY(-6px) scale(.97)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes ui-pop-up{
+  from{opacity:0;transform:translate(-50%,8px) scale(.97)}
+  to{opacity:1;transform:translate(-50%,0) scale(1)}
+}
+@keyframes ui-sub-expand{
+  from{opacity:0;transform:translateY(-6px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes ui-shimmer{
+  0%{background-position:-200% 0}
+  100%{background-position:200% 0}
+}
+@keyframes ui-backdrop-in{
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes ui-modal-enter{
+  from{opacity:0;transform:translateY(14px) scale(.965)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+
+/* Smooth view & card entrances */
+.board-wrap{animation:ui-fade-up var(--t-slow) var(--ease-out) both}
+.breadcrumbs,.title-row,.toolbar{animation:ui-fade-up var(--t-med) var(--ease-out) both}
+.board-card{animation:ui-fade-up var(--t-slow) var(--ease-out) both}
+.board-card:nth-child(2){animation-delay:45ms}
+.board-card:nth-child(3){animation-delay:90ms}
+.board-card:nth-child(n+4){animation-delay:120ms}
+.grid:not(.is-updating)>.card{animation:ui-fade-up var(--t-med) var(--ease-out) both}
+.grid:not(.is-updating)>.card:nth-child(2){animation-delay:25ms}
+.grid:not(.is-updating)>.card:nth-child(3){animation-delay:50ms}
+.grid:not(.is-updating)>.card:nth-child(4){animation-delay:75ms}
+.grid:not(.is-updating)>.card:nth-child(n+5){animation-delay:95ms}
+
+/* Smooth sidebar & subcategory dropdown */
+.category{transition:background-color var(--t-fast) var(--ease-soft),color var(--t-fast) var(--ease-soft),transform var(--t-fast) var(--ease-out)}
+.category:active{transform:scale(.98)}
+.category-sub{animation:ui-sub-expand var(--t-med) var(--ease-out) both;transform-origin:top}
+.category-sub button{transition:background-color var(--t-fast) var(--ease-soft),color var(--t-fast) var(--ease-soft),transform var(--t-fast) var(--ease-out)}
+.category-sub button:active{transform:scale(.98)}
+.cat-chevron{transition:transform var(--t-med) var(--ease-out)}
+
+/* Smooth mobile sidebar drawers (open & close) */
+@media(max-width:720px){
+  .sidebar.drawer-categories{transition:transform var(--t-slow) var(--ease-out),visibility 0s linear var(--t-slow)!important}
+  .sidebar.drawer-categories.is-open{visibility:visible;transition:transform var(--t-slow) var(--ease-out),visibility 0s linear 0s!important;animation:none}
+  .sidebar.drawer-filters{transition:transform var(--t-slow) var(--ease-out),visibility 0s linear var(--t-slow)!important}
+  .sidebar.drawer-filters.is-open{visibility:visible;transition:transform var(--t-slow) var(--ease-out),visibility 0s linear 0s!important;animation:none}
+  .overlay{animation:ui-backdrop-in var(--t-med) var(--ease-out) both}
+}
+
+/* Tactile button & control feedback */
+.top-nav button,
+.board-filters button,
+.board-expand-btn,
+.board-sku-btn,
+.hero-btn-primary,
+.hero-btn-line,
+.hero-btn-fb,
+.primary,
+.hp-btn,
+.hp-seg button,
+.share-product,
+.capture-btn,
+.share-card-btn-line,
+.share-card-btn-save,
+.board-modal-btn-close,
+.board-modal-sku,
+.board-lightbox-btn,
+.mobile-filter,
+.filter-chips button{
+  transition:transform var(--t-fast) var(--ease-out),background-color var(--t-fast) var(--ease-soft),border-color var(--t-fast) var(--ease-soft),color var(--t-fast) var(--ease-soft),box-shadow var(--t-fast) var(--ease-soft);
+}
+.top-nav button:active:not(:disabled),
+.board-filters button:active:not(:disabled),
+.board-expand-btn:active:not(:disabled),
+.board-sku-btn:active:not(:disabled),
+.hero-btn-primary:active:not(:disabled),
+.hero-btn-line:active:not(:disabled),
+.hero-btn-fb:active:not(:disabled),
+.hp-btn:active:not(:disabled),
+.share-product:active:not(:disabled),
+.capture-btn:active:not(:disabled),
+.share-card-btn-line:active:not(:disabled),
+.share-card-btn-save:active:not(:disabled),
+.board-modal-btn-close:active:not(:disabled),
+.board-modal-sku:active:not(:disabled),
+.board-lightbox-btn:active:not(:disabled),
+.mobile-filter:active:not(:disabled),
+.filter-chips button:active:not(:disabled){
+  transform:scale(.965);
+}
+
+/* Smooth popovers, dropdowns & modals */
+.contact-popover,.utility-popover,.fuzzy-dropdown{animation:ui-pop-in var(--t-med) var(--ease-out) both;transform-origin:top right}
+.hp-mobile-pop{animation:ui-pop-up var(--t-med) var(--ease-out) both}
+.fuzzy-item{transition:background-color var(--t-fast) var(--ease-soft),transform var(--t-fast) var(--ease-out)}
+.fuzzy-item:active{transform:scale(.99)}
+dialog[open]{animation:ui-modal-enter var(--t-med) var(--ease-out) both}
+dialog[open]::backdrop{animation:ui-backdrop-in var(--t-med) var(--ease-out) both}
+.board-lightbox{animation:ui-backdrop-in var(--t-fast) var(--ease-out) both}
+.board-lightbox-stage img{animation:ui-modal-enter var(--t-med) var(--ease-out) both}
+
+/* Upgraded shimmer skeleton loading (cards, board posts, images) */
+.skeleton-card{animation:none}
+.skeleton-card div,.skeleton-card span,
+.board-skeleton span{
+  background:linear-gradient(90deg,var(--shimmer-base) 25%,var(--shimmer-hi) 50%,var(--shimmer-base) 75%);
+  background-size:200% 100%;
+  animation:ui-shimmer 1.35s ease-in-out infinite;
+}
+.skeleton-card span:nth-child(3){animation-delay:80ms}
+.skeleton-card span:nth-child(4){animation-delay:160ms}
+.board-skeleton span:nth-child(2){animation-delay:90ms}
+.board-skeleton span:nth-child(3){animation-delay:180ms}
+.media{background:linear-gradient(90deg,var(--shimmer-base) 25%,var(--shimmer-hi) 50%,var(--shimmer-base) 75%);background-size:200% 100%;animation:ui-shimmer 1.6s ease-in-out infinite}
+.product-photo,.board-card-media img{transition:opacity var(--t-med) var(--ease-out),transform var(--t-med) var(--ease-out)}
+
+/* Keep accessibility first */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .media{animation:none!important;background:var(--shimmer-base)}
+}
