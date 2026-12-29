@@ -1,5 +1,5 @@
-import {useMemo,useState} from 'react';
-import {ArrowRight,ChevronRight,Megaphone,Pin,Sparkles,Tag,Calendar,Play,ExternalLink} from 'lucide-react';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {ArrowRight,ChevronRight,Megaphone,Pin,Sparkles,Tag,Calendar,Play,ExternalLink,Maximize2,X} from 'lucide-react';
 import type {BoardPost,Lang,Product} from './types';
 import {Pic} from './Gallery';
 
@@ -68,15 +68,15 @@ export function parseMediaUrl(raw:string|undefined):EmbedInfo|null{
   return {type:'link',label:host,url:u.href};
 }
 
-function MediaEmbed({url,title,lang}:{url:string;title:string;lang:Lang}){
-  const [playing,setPlaying]=useState(false);
+function MediaEmbed({url,title,lang,expanded=false}:{url:string;title:string;lang:Lang;expanded?:boolean}){
+  const [playing,setPlaying]=useState(expanded);
   const info=parseMediaUrl(url);
   if(!info)return null;
 
   if(info.type==='youtube'){
     const src=`https://www.youtube-nocookie.com/embed/${info.id}?autoplay=1&rel=0`;
-    const thumb=`https://i.ytimg.com/vi/${info.id}/hqdefault.jpg`;
-    return <div className={'board-media-embed is-youtube'+(info.short?' is-short':'')}>
+    const thumb=`https://i.ytimg.com/vi/${info.id}/${expanded?'maxresdefault':'hqdefault'}.jpg`;
+    return <div className={'board-media-embed is-youtube'+(info.short?' is-short':'')+(expanded?' is-expanded':'')}>
       {playing
         ?<iframe src={src} title={title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen loading="lazy"/>
         :<button type="button" className="board-yt-facade" onClick={()=>setPlaying(true)} aria-label={(lang==='th'?'เล่นวิดีโอ ':'Play video ')+title}>
@@ -89,10 +89,10 @@ function MediaEmbed({url,title,lang}:{url:string;title:string;lang:Lang}){
 
   if(info.type==='facebook'){
     return <div className="board-media-embed-wrap">
-      <div className={'board-media-embed '+(info.isVideo?'is-fb-video':'is-fb-post')}>
+      <div className={'board-media-embed '+(info.isVideo?'is-fb-video':'is-fb-post')+(expanded?' is-expanded':'')}>
         <iframe src={info.embedUrl} title={title} scrolling="no" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowFullScreen loading="lazy"/>
       </div>
-      <a className="board-media-link" href={info.url} target="_blank" rel="noopener noreferrer">
+      <a className="board-media-link" href={info.url} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>
         <span>{lang==='th'?'เปิดโพสต์บน Facebook':'Open on Facebook'}</span>
         <ExternalLink size={13}/>
       </a>
@@ -101,17 +101,17 @@ function MediaEmbed({url,title,lang}:{url:string;title:string;lang:Lang}){
 
   if(info.type==='tiktok'){
     return <div className="board-media-embed-wrap">
-      <div className="board-media-embed is-tiktok">
+      <div className={'board-media-embed is-tiktok'+(expanded?' is-expanded':'')}>
         <iframe src={`https://www.tiktok.com/embed/v2/${info.id}`} title={title} allow="autoplay; encrypted-media; fullscreen" allowFullScreen loading="lazy"/>
       </div>
-      <a className="board-media-link" href={info.url} target="_blank" rel="noopener noreferrer">
+      <a className="board-media-link" href={info.url} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>
         <span>{lang==='th'?'เปิดวิดีโอบน TikTok':'Open on TikTok'}</span>
         <ExternalLink size={13}/>
       </a>
     </div>;
   }
 
-  return <a className="board-external-card" href={info.url} target="_blank" rel="noopener noreferrer">
+  return <a className="board-external-card" href={info.url} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>
     <span>{lang==='th'?'เปิดลิงก์':'Open link'} ({info.label})</span>
     <ExternalLink size={15}/>
   </a>;
@@ -130,8 +130,73 @@ function formatDate(iso:string|undefined,lang:Lang){
   return new Intl.DateTimeFormat(lang==='th'?'th-TH':'en-GB',{dateStyle:'medium'}).format(d);
 }
 
+function BoardPostModal({post,lang,onClose,onOpenSku}:{post:BoardPost;lang:Lang;onClose:()=>void;onOpenSku:(sku:string)=>void}){
+  const ref=useRef<HTMLDialogElement|null>(null);
+  const meta=kindMeta[post.kind]||kindMeta.announcement;
+  const Icon=meta.Icon;
+  const dateStr=formatDate(post.updatedAt||post.createdAt,lang);
+  const expStr=post.expiresAt?formatDate(post.expiresAt,lang):'';
+  const fullImg=post.imageUrl||post.imageThumb||'';
+
+  useEffect(()=>{
+    const d=ref.current;
+    if(!d)return;
+    if(!d.open)d.showModal();
+    const prevOverflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    const onCancel=(e:Event)=>{e.preventDefault();onClose()};
+    d.addEventListener('cancel',onCancel);
+    return ()=>{
+      document.body.style.overflow=prevOverflow;
+      d.removeEventListener('cancel',onCancel);
+      if(d.open)d.close();
+    };
+  },[onClose]);
+
+  return <dialog ref={ref} className="board-modal" aria-label={post.title[lang]} onClick={e=>{if(e.target===ref.current)onClose()}}>
+    <div className="board-modal-shell">
+      <button type="button" className="board-modal-close" onClick={onClose} aria-label={lang==='th'?'ปิดหน้าต่าง':'Close'}>
+        <X size={20}/>
+      </button>
+
+      {post.mediaUrl
+        ?<div className="board-modal-media">
+          <MediaEmbed url={post.mediaUrl} title={post.title[lang]} lang={lang} expanded/>
+        </div>
+        :fullImg&&<div className="board-modal-media is-image">
+          <img src={fullImg} alt={post.title[lang]}/>
+          <a className="board-modal-raw" href={fullImg} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'เปิดรูปขนาดเต็ม':'Open full image'}>
+            <ExternalLink size={14}/>
+            <span>{lang==='th'?'เปิดรูปเต็ม':'Full image'}</span>
+          </a>
+        </div>}
+
+      <div className="board-modal-body">
+        <div className="board-card-meta">
+          <span className={'board-kind kind-'+post.kind}><Icon size={13}/>{meta[lang]}</span>
+          {post.pinned&&<span className="board-pin"><Pin size={12}/>{lang==='th'?'ปักหมุด':'Pinned'}</span>}
+          {expStr&&<span className="board-expiry">{lang==='th'?'ถึง ':'Until '}{expStr}</span>}
+          {dateStr&&<time dateTime={post.updatedAt||post.createdAt}><Calendar size={12}/>{dateStr}</time>}
+        </div>
+        <h2>{post.title[lang]}</h2>
+        {post.body[lang]&&<p className="board-modal-text">{post.body[lang]}</p>}
+        {(post.linkSku||post.mediaUrl)&&<div className="board-modal-actions">
+          {post.linkSku&&<button type="button" className="primary board-modal-sku" onClick={()=>{onClose();onOpenSku(post.linkSku!)}}>
+            <span>{lang==='th'?'ดูสินค้า':'View product'} ({post.linkSku})</span>
+            <ChevronRight size={17}/>
+          </button>}
+          <button type="button" className="board-modal-btn-close" onClick={onClose}>
+            {lang==='th'?'ปิด':'Close'}
+          </button>
+        </div>}
+      </div>
+    </div>
+  </dialog>;
+}
+
 export default function Board({posts,products,lang,loading,onBrowseAll,onSelectProduct,onOpenSku,money,statusLabel}:Props){
   const [filter,setFilter]=useState<'all'|BoardPost['kind']>('all');
+  const [activePost,setActivePost]=useState<BoardPost|null>(null);
   const filtered=useMemo(()=>filter==='all'?posts:posts.filter(p=>p.kind===filter),[posts,filter]);
   const featured=products.slice(0,6);
 
@@ -172,8 +237,13 @@ export default function Board({posts,products,lang,loading,onBrowseAll,onSelectP
         const hasMedia=Boolean(post.mediaUrl);
         return <article key={post.id} className={'board-card kind-'+post.kind+(post.pinned?' is-pinned':'')}>
           {hasMedia
-            ?<MediaEmbed url={post.mediaUrl!} title={post.title[lang]} lang={lang}/>
-            :(post.imageThumb||post.imageUrl)&&<div className="board-card-media"><img src={post.imageThumb||post.imageUrl} alt={post.title[lang]} loading="lazy"/></div>}
+            ?<div className="board-card-media-slot">
+              <MediaEmbed url={post.mediaUrl!} title={post.title[lang]} lang={lang}/>
+            </div>
+            :(post.imageThumb||post.imageUrl)&&<button type="button" className="board-card-media is-zoomable" onClick={()=>setActivePost(post)} aria-label={(lang==='th'?'ขยายดูประกาศ ':'Expand post ')+post.title[lang]}>
+              <img src={post.imageThumb||post.imageUrl} alt={post.title[lang]} loading="lazy"/>
+              <span className="board-zoom-badge" aria-hidden="true"><Maximize2 size={14}/></span>
+            </button>}
           <div className="board-card-body">
             <div className="board-card-meta">
               <span className={'board-kind kind-'+post.kind}><Icon size={13}/>{meta[lang]}</span>
@@ -181,18 +251,24 @@ export default function Board({posts,products,lang,loading,onBrowseAll,onSelectP
               {expStr&&<span className="board-expiry">{lang==='th'?'ถึง ':'Until '}{expStr}</span>}
               {dateStr&&<time dateTime={post.updatedAt||post.createdAt}><Calendar size={12}/>{dateStr}</time>}
             </div>
-            <h2>{post.title[lang]}</h2>
-            {post.body[lang]&&<p>{post.body[lang]}</p>}
-            {post.linkSku&&<div className="board-card-foot">
-              <button type="button" className="board-sku-btn" onClick={()=>onOpenSku(post.linkSku!)}>
+            <h2 className="board-card-title-btn" onClick={()=>setActivePost(post)}>{post.title[lang]}</h2>
+            {post.body[lang]&&<p className="board-card-excerpt" onClick={()=>setActivePost(post)}>{post.body[lang]}</p>}
+            <div className="board-card-foot">
+              <button type="button" className="board-expand-btn" onClick={()=>setActivePost(post)}>
+                <Maximize2 size={14}/>
+                <span>{lang==='th'?'ขยายดูเต็ม':'View full post'}</span>
+              </button>
+              {post.linkSku&&<button type="button" className="board-sku-btn" onClick={e=>{e.stopPropagation();onOpenSku(post.linkSku!)}}>
                 <span>{lang==='th'?'ดูสินค้า':'View product'} ({post.linkSku})</span>
                 <ChevronRight size={16}/>
-              </button>
-            </div>}
+              </button>}
+            </div>
           </div>
         </article>;
       })}
     </div>}
+
+    {activePost&&<BoardPostModal post={activePost} lang={lang} onClose={()=>setActivePost(null)} onOpenSku={onOpenSku}/>}
 
     {featured.length>0&&<div className="board-featured">
       <div className="board-featured-head">
