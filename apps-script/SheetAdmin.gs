@@ -278,6 +278,35 @@ function sheetAdminCreateBrand(nameRaw) {
   });
 }
 
+function sheetAdminUploadImage(productId, base64) {
+  assertOwner_();
+  return lock_(() => {
+    const pid = sheetCheckId_(productId);
+    if (!sheetFindRow_('Products', r => String(r.Product_ID) === pid)) throw Error('ไม่พบสินค้าใน Sheet');
+    const images = values_('Product_Images').filter(i => String(i.Product_ID) === pid);
+    if (images.length >= 20) throw Error('สูงสุด 20 รูปต่อสินค้า');
+    if (typeof base64 !== 'string' || !base64.length || base64.length > 580000) throw Error('ขนาดรูปไม่ถูกต้อง');
+    const item = api_('/api/internal/image', { productId: pid, base64 });
+    const sortOrder = images.length ? Math.max.apply(null, images.map(x => Number(x.Sort_Order) || 0)) + 1 : 0;
+    const row = {
+      Image_ID: Utilities.getUuid(),
+      Product_ID: pid,
+      Object_Key: item.path,
+      Thumbnail_Key: '',
+      Alt_TH: '',
+      Alt_EN: '',
+      Sort_Order: sortOrder,
+      Is_Cover: images.length === 0,
+      Storage_Provider: 'imagekit',
+      Provider_File_ID: item.fileId
+    };
+    writeRow_('Product_Images', row);
+    SpreadsheetApp.flush();
+    sheetDirty_();
+    return { ...row, size: item.size || 0, url: item.url || sheetPathUrl_(SHEET_IMAGEKIT_ENDPOINT, item.path), source: 'sheet' };
+  });
+}
+
 function sheetAdminSetCover(productId, imageId) {
   assertOwner_();
   return lock_(() => {

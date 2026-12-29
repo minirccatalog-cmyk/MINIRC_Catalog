@@ -22,7 +22,8 @@ function doPost(e){
    adminStatus:sheetAdminStatus,adminList:sheetAdminList,adminGetProduct:sheetAdminGetProduct,
    adminSaveProduct:sheetAdminSaveProduct,adminRemoveProduct:sheetAdminRemoveProduct,
    adminCreateCategory:sheetAdminCreateCategory,adminCreateBrand:sheetAdminCreateBrand,
-   adminSetCover:sheetAdminSetCover,adminRemoveImage:sheetAdminRemoveImage
+   adminSetCover:sheetAdminSetCover,adminRemoveImage:sheetAdminRemoveImage,
+   adminUploadImage:sheetAdminUploadImage
   };
   if(!Object.prototype.hasOwnProperty.call(operations,p.method))throw Error('Invalid operation');
   const cache=CacheService.getScriptCache(),lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Busy');
