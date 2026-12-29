@@ -601,6 +601,9 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
 
             <label class="full">รายละเอียดภาษาไทย<textarea name="Description_TH" rows="3" maxlength="10000"></textarea></label>
             <label class="full">รายละเอียดภาษาอังกฤษ<textarea name="Description_EN" rows="3" maxlength="10000"></textarea></label>
+            <label class="full">ลิงก์วิดีโอสินค้า (YouTube / Facebook / TikTok)
+              <input name="Video_URL" type="url" maxlength="500" placeholder="https://www.youtube.com/watch?v=... หรือ Facebook / TikTok">
+            </label>
           </div>
 
           <div class="section" style="margin-top:16px">
@@ -752,7 +755,7 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
 'use strict';
 const $=id=>document.getElementById(id);
 const form=$('productForm'),notice=$('notice'),wrap=$('wrap'),shell=$('shell');
-const fields=['SKU','Price','Name_TH','Name_EN','Category_ID','Brand_ID','Availability','Status','Description_TH','Description_EN'];
+const fields=['SKU','Price','Name_TH','Name_EN','Category_ID','Brand_ID','Availability','Status','Description_TH','Description_EN','Video_URL'];
 const IMAGEKIT_ENDPOINT='https://ik.imagekit.io/minirccatalog';
 const state={page:1,total:0,counts:{all:0,published:0,draft:0,hidden:0},categories:[],brands:[],categoryCounts:{},brandCounts:{},active:null,expected:'',busy:false,queue:[],images:[],statusFilter:'',brandFilter:'',stockFilter:'',view:'products'};
 const demoMode=!window.google?.script?.run&&['localhost','127.0.0.1'].includes(location.hostname);

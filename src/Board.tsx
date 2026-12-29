@@ -68,7 +68,7 @@ export function parseMediaUrl(raw:string|undefined):EmbedInfo|null{
   return {type:'link',label:host,url:u.href};
 }
 
-function MediaEmbed({url,title,lang,expanded=false}:{url:string;title:string;lang:Lang;expanded?:boolean}){
+export function MediaEmbed({url,title,lang,expanded=false}:{url:string;title:string;lang:Lang;expanded?:boolean}){
   const [playing,setPlaying]=useState(expanded);
   const info=parseMediaUrl(url);
   if(!info)return null;
