@@ -378,11 +378,7 @@ a{color:#ffb582}
           <span class="sr-only">จัดการ</span>
         </div>
         <div class="list" id="list"></div>
-        <div class="pages">
-          <button id="prev">ก่อนหน้า</button>
-          <span id="pageLabel">—</span>
-          <button id="next">ถัดไป</button>
-        </div>
+        <div class="pages hybrid-pagination" id="adminPagination"></div>
       </section>
     </section>
 
@@ -1086,8 +1082,16 @@ async function refresh(){
   }
   if(!d.products.length)$('list').append(el('div','placeholder','ไม่พบสินค้าตามเงื่อนไข'));
   const maxPage=Math.max(1,Math.ceil(d.total/25));
-  $('pageLabel').textContent=state.page+' / '+maxPage+' · '+d.total+' รายการ';
-  $('prev').disabled=state.page<=1;$('next').disabled=state.page>=maxPage;
+  try{sessionStorage.setItem('minirc-admin-page',String(state.page))}catch{}
+  if(window.renderHybridPagination){
+    window.renderHybridPagination($('adminPagination'),{
+      page:state.page,
+      totalPages:maxPage,
+      totalItems:d.total,
+      scrollTarget:$('viewProducts'),
+      onChange:next=>{state.page=next;refresh().catch(e=>toast(e.message,true))}
+    });
+  }
 }
 
 function highlightSaved(){
@@ -1397,9 +1401,6 @@ for(const tab of document.querySelectorAll('.tab[data-status]')){
     state.statusFilter=tab.dataset.status;state.page=1;refresh().catch(err=>toast(err.message,true));
   };
 }
-$('prev').onclick=()=>{state.page=Math.max(1,state.page-1);refresh()};
-$('next').onclick=()=>{state.page++;refresh()};
-
 async function submitCategory(){
   if(state.busy)return;
   if(!$('addCategoryForm').reportValidity())return;
@@ -1721,7 +1722,29 @@ boot();
 .ik-table tr:last-child td{border-bottom:0}
 .ik-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px;vertical-align:middle}
 @media(max-width:760px){.ik-donuts{grid-template-columns:1fr}}
+.pages.hybrid-pagination{display:block;padding:12px 16px;border-top:1px solid var(--border)}
+.hp-desktop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hp-summary{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.hp-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.hp-numbers{display:flex;align-items:center;gap:4px}
+.hp-btn{min-height:34px;min-width:34px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:#242b31;color:#e8ecee;font-size:13px;font-weight:600}
+.hp-btn:hover:not(:disabled){border-color:var(--accent);color:#ffb37f}
+.hp-btn.hp-num.is-current{background:var(--accent);border-color:var(--accent);color:var(--ink);font-weight:800}
+.hp-ellipsis{padding:0 4px;color:var(--muted)}
+.hp-jump{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.hp-jump label{display:inline-flex;align-items:center;gap:6px}
+.hp-jump input{width:54px;height:34px;text-align:center;padding:0 6px}
+.hp-mobile{display:none;position:relative}
+.hp-seg{display:grid;grid-template-columns:42px 42px minmax(0,1fr) 42px 42px;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#191f24}
+.hp-seg button{height:42px;border:0;border-right:1px solid var(--border);border-radius:0;background:transparent;padding:0;font-size:14px;font-weight:700}
+.hp-seg button:last-child{border-right:0}
+.hp-seg-mid{color:var(--accent)!important;font-variant-numeric:tabular-nums}
+.hp-mobile-pop{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);z-index:35;width:min(250px,calc(100vw - 24px));padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--panel);box-shadow:0 12px 32px #0008;display:grid;gap:8px;font-size:12.5px}
+.hp-mobile-pop-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.hp-mobile-pop-row input{height:38px;text-align:center;font-weight:700}
+.hp-go-primary{height:38px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--ink);font-weight:800}
+@media(max-width:720px){.hp-desktop{display:none}.hp-mobile{display:block}}
 @media(max-width:960px){.board-admin-grid,.board-two-col,.board-three-col{grid-template-columns:1fr}}
 </style>
-<script type="module" src="./board.js"></script><script type="module" src="./migrate-images.js"></script></body>
+<script type="module" src="./pagination.js"></script><script type="module" src="./board.js"></script><script type="module" src="./migrate-images.js"></script></body>
 </html>
