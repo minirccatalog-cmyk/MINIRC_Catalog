@@ -108,13 +108,17 @@ export async function rpc(method,args,env){
  }
  if(method==='adminImageKitUsage'){
   const usage=await getImageKitUsage(env);
-  const c=await env.DB.batch([
-   query(env,"SELECT count(*) AS n FROM product_images WHERE version=? AND storage_provider='imagekit'",v),
-   query(env,"SELECT count(*) AS n FROM product_images WHERE version=? AND storage_provider='external'",v),
-   query(env,"SELECT count(*) AS n FROM board_posts WHERE image_file_id<>''"),
-   query(env,"SELECT count(*) AS n FROM site_settings WHERE id=1 AND hero_image_file_id<>''")
-  ]);
-  return {...usage,imagekitProductImages:c[0].results?.[0]?.n||0,externalProductImages:c[1].results?.[0]?.n||0,boardImages:c[2].results?.[0]?.n||0,heroImages:c[3].results?.[0]?.n||0};
+  let counts={imagekitProductImages:null,externalProductImages:null,boardImages:null,heroImages:null};
+  try{
+   const c=await env.DB.batch([
+    query(env,"SELECT count(*) AS n FROM product_images WHERE version=? AND storage_provider='imagekit'",v),
+    query(env,"SELECT count(*) AS n FROM product_images WHERE version=? AND storage_provider='external'",v),
+    query(env,"SELECT count(*) AS n FROM board_posts WHERE image_file_id<>''"),
+    query(env,"SELECT count(*) AS n FROM site_settings WHERE id=1 AND hero_image_file_id<>''")
+   ]);
+   counts={imagekitProductImages:c[0].results?.[0]?.n||0,externalProductImages:c[1].results?.[0]?.n||0,boardImages:c[2].results?.[0]?.n||0,heroImages:c[3].results?.[0]?.n||0};
+  }catch{}
+  return {...usage,...counts};
  }
  if(method==='adminRemoveProduct'){
   const p=await product(env,s,a);if(a!==c||p.content_hash!==b)throw Error('ข้อมูลเปลี่ยนแล้ว หรือยังไม่ได้ยืนยัน');

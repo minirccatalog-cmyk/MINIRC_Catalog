@@ -231,9 +231,16 @@ async function refreshUsage() {
   try {
     const u = await rpc('adminImageKitUsage');
     paintUsage(u);
-    cText.textContent = `ช่วง ${u.startDate} – ${u.endDate} · สินค้า ImageKit ${u.imagekitProductImages} รูป · ภายนอก ${u.externalProductImages} รูป · โพสต์ ${u.boardImages} รูป · แบนเนอร์ ${u.heroImages} รูป`;
+    if (u.imagekitProductImages == null) {
+      cText.textContent = `ช่วง ${u.startDate} – ${u.endDate} · โหลดตัวเลข ImageKit สำเร็จ (D1 พักโควตาชั่วคราว)`;
+    } else {
+      cText.textContent = `ช่วง ${u.startDate} – ${u.endDate} · สินค้า ImageKit ${u.imagekitProductImages} รูป · ภายนอก ${u.externalProductImages} รูป · โพสต์ ${u.boardImages} รูป · แบนเนอร์ ${u.heroImages} รูป`;
+    }
   } catch (e) {
-    cText.textContent = 'ดึงข้อมูลพื้นที่ไม่สำเร็จ: ' + e.message;
+    const msg = String(e?.message || e);
+    cText.textContent = /Unexpected token|DOCTYPE|not valid JSON/i.test(msg)
+      ? 'ไม่สามารถดึงข้อมูลพื้นที่ ImageKit ชั่วคราว (เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON หรือกำลังรีสตาร์ท กรุณากดรีเฟรชอีกครั้ง)'
+      : 'ดึงข้อมูลพื้นที่ไม่สำเร็จ: ' + msg;
   }
 }
 
