@@ -102,6 +102,7 @@ function App(){
   const [q,setQ]=useState(deepLink.current||''),[category,setCategory]=useState(''),[brand,setBrand]=useState(''),[stock,setStock]=useState(false),[max,setMax]=useState(''),[sort,setSort]=useState<Sort>('featured'),[spec,setSpec]=useState('');
   const [page,setPage]=useState<number>(()=>{try{const n=Number(sessionStorage.getItem('minirc-catalog-page'));return Number.isInteger(n)&&n>=1?n:1}catch{return 1}});
   const catalogTopRef=useRef<HTMLDivElement>(null);
+  const [loadedPage,setLoadedPage]=useState(page);
   useEffect(()=>{try{sessionStorage.setItem('minirc-catalog-page',String(page))}catch{}},[page]);
   const [data,setData]=useState<Data>(import.meta.env.DEV?demo:{revision:0,products:[],categories:[]});
   const [board,setBoard]=useState<BoardData>(import.meta.env.DEV?demoBoard:{site:defaultSite,posts:[]});
@@ -249,7 +250,7 @@ function App(){
     setPendingMotion(kind);
     const present=(result:Data&{source?:string})=>{
       presented.current={filters,q:search.q,page};
-      setData(result);setUsingFallback(result.source==='sheet');setHasLoaded(true);
+      setData(result);setLoadedPage(page);setUsingFallback(result.source==='sheet');setHasLoaded(true);
       setMotion(m=>({id:m.id+1,kind}));
     };
     const force=retrySeen.current!==retry;
@@ -329,6 +330,8 @@ function App(){
   const total=import.meta.env.DEV?demoFiltered.length:(data.total??data.products.length);
   const products=import.meta.env.DEV?demoFiltered.slice((page-1)*PAGE,page*PAGE):data.products;
   const pages=Math.max(1,Math.ceil(total/PAGE));
+  const changingPage=!import.meta.env.DEV&&hasLoaded&&loadedPage!==page;
+  const skeletonCount=changingPage?Math.max(1,Math.min(PAGE,total-(page-1)*PAGE)):hasLoaded?Math.min(PAGE,Math.max(1,products.length||6)):6;
   const brands=data.brands||[...new Set(data.products.map(p=>p.brand))].filter(Boolean);
   const categoryBrands=useMemo(()=>{
     if(data.categoryBrands)return data.categoryBrands;
@@ -475,10 +478,10 @@ function App(){
           <div className="title-row"><h1>{category?categoryName(category):w.all}<i/></h1>{data.demo&&<span className="demo-label"><Info size={15}/>{w.demo}</span>}</div>
           <div className="toolbar" ref={catalogTopRef}><div className="total"><strong>{loading&&!hasLoaded?'…':total}</strong> {w.count}</div><button className="mobile-filter" onClick={()=>openDrawer('filters')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='filters'}><SlidersHorizontal size={17}/>{w.filters}</button>{any&&<button className="toolbar-clear" onClick={clear}>{w.clear}</button>}<label className="sort"><span>{w.sort}</span><select value={sort} onChange={e=>{setPage(1);setSort(e.target.value as Sort)}}><option value="featured">{w.featured}</option><option value="price-asc">{w.priceAsc}</option><option value="price-desc">{w.priceDesc}</option><option value="name">{w.name}</option></select></label></div>
           {chips.length>0&&<div className="filter-chips">{chips.map(([label,remove],i)=><button key={i} onClick={()=>{setPage(1);remove()}} aria-label={w.clear+' '+label}>{label}<X size={14}/></button>)}</div>}
-          {loading&&<span className="motion-sr" role="status">{w.loading}</span>}
-          {error&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}
-          {loading&&(!hasLoaded||(pendingMotion==='filter'&&showSkeleton))?<div className={'grid catalog-skeleton-grid'+(!showSkeleton?' skeleton-quiet':'')} role="status" aria-label={w.loading} aria-busy="true">{Array.from({length:hasLoaded?Math.min(PAGE,Math.max(1,products.length||6)):6},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&!products.length?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div key={motion.id} className={'grid catalog-motion motion-'+motion.kind+(loading?' catalog-retain':'')} aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i<3} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
-          {!error&&<Pagination page={page} totalPages={pages} totalItems={total} loading={loading} lang={lang} onChange={next=>{setPage(next);scrollToListTop(catalogTopRef.current,74)}}/>}
+          {(loading||changingPage)&&!error&&<span className="motion-sr" role="status">{w.loading}</span>}
+          {error&&!changingPage&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}
+          {(!error&&changingPage||loading&&(!hasLoaded||(pendingMotion==='filter'&&showSkeleton)))?<div className={'grid catalog-skeleton-grid'+(changingPage?' catalog-page-skeleton':!showSkeleton?' skeleton-quiet':'')} role="status" aria-label={w.loading} aria-busy="true">{Array.from({length:skeletonCount},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&(changingPage||!products.length)?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div key={motion.id} className={'grid catalog-motion motion-'+motion.kind+(loading?' catalog-retain':'')} aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i<3} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
+          {!error&&<Pagination page={page} totalPages={pages} totalItems={total} loading={loading||changingPage} lang={lang} onChange={next=>{setPage(next);scrollToListTop(catalogTopRef.current,74)}}/>}
         </>}
       </main>
     </div>

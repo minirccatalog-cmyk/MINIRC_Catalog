@@ -30,7 +30,7 @@ try{
  await p.waitForTimeout(1000);
  assert.deepEqual(requested,[1],'no speculative initial page');
  const next=()=>p.getByRole('button',{name:'Next page',exact:true}).first().click();
- await next();await p.locator('.catalog-retain').waitFor();assert.equal(await p.locator('.card .sku').first().textContent(),'SKU-0');
+ await next();await p.locator('.catalog-page-skeleton').waitFor();assert.equal(await p.locator('.card').count(),0);assert.equal(await p.locator('.catalog-page-skeleton .skeleton-card').count(),12);
  await p.waitForFunction(()=>document.querySelector('.card .sku')?.textContent==='SKU-12');
  assert.equal(await p.locator('.motion-next').count(),1);
  // Wait for idle prefetch, which should fetch only page 3.
@@ -38,7 +38,7 @@ try{
  assert.deepEqual(requested,[1,2,3]);
  await next();await p.waitForFunction(()=>document.querySelector('.card .sku')?.textContent==='SKU-24');
  assert.equal(requested.filter(n=>n===3).length,1);
- await next();await p.waitForFunction(()=>document.querySelector('.card .sku')?.textContent==='SKU-36');
+ await next();await p.locator('.catalog-page-skeleton').waitFor();assert.equal(await p.locator('.card').count(),0);await p.waitForFunction(()=>document.querySelector('.card .sku')?.textContent==='SKU-36');
  assert.equal(await p.locator('.fallback-banner,.catalog-progress').count(),0);
  assert.ok(fallback.includes(4));await p.waitForTimeout(1000);
  assert.ok(!requested.includes(5),'no prefetch while sheet fallback is active');
@@ -46,5 +46,9 @@ try{
  await p.locator('.catalog-skeleton-grid:not(.skeleton-quiet)').waitFor();
  await p.locator('.motion-filter .card').first().waitFor();
  assert.equal(await p.locator('.catalog-progress').count(),0);
- console.log('PASS: production pagination, next-page-only idle prefetch, cached navigation, mocked Sheet fallback without speculative reads.');
+ await p.setViewportSize({width:390,height:844});
+ await p.locator('.hp-mobile button[aria-label="Next page"]').click();
+ await p.locator('.catalog-page-skeleton').waitFor();assert.equal(await p.locator('.card').count(),0);
+ await p.waitForFunction(()=>document.querySelector('.card .sku')?.textContent==='SKU-12');
+ console.log('PASS: desktop and mobile page skeletons, production pagination, next-page-only idle prefetch, cached navigation, mocked Sheet fallback without speculative reads.');
 }finally{await browser.close()}
