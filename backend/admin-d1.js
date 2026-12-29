@@ -227,5 +227,9 @@ export async function routeD1(req,env,mirror){
    return json({ok:true,revision:nextRev,added:res.added||0,updated:res.updated||0,removed:res.removed||0});
   }
   return json(await mirror(path,b,env));
- }catch(e){return json({error:String(e.message||'Operation failed').slice(0,250)},400)}
+ }catch(e){
+  const msg=String(e.message||'Operation failed').slice(0,250);
+  const isD1Infra=/exceeded d1|daily row read|daily row write|D1_ERROR|quota|7500/i.test(msg);
+  return json({error:msg},isD1Infra?503:400);
+ }
 }

@@ -52,8 +52,10 @@ export async function handle(request,env=process.env,verify=async token=>{const 
     if(r.status===428){const setup=await bridge(c,'adminProvision',[],fetcher);if(!setup.ok)return setup;r=await send()}
     const d=await r.json();
     if(r.ok&&d.ok)return response({result:d.result});
-    if(r.status===400)return response({error:d.error||'Invalid request'},400);
-    throw Error(d.error||'D1 unavailable');
+    const errMsg=String(d.error||'');
+    const isD1Infra=/exceeded d1|daily row read|daily row write|D1_ERROR|quota|7500/i.test(errMsg);
+    if(r.status===400&&!isD1Infra)return response({error:errMsg||'Invalid request'},400);
+    throw Error(errMsg||'D1 unavailable');
   }catch(d1Err){
     if(SHEET_FALLBACK_OPS.has(body.method))return await bridge(c,body.method,body.args,fetcher);
     return response({error:String(d1Err?.message||'D1 unavailable').slice(0,250)},502);
