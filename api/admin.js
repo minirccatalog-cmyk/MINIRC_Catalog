@@ -1,8 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 
-const SHEET_READ_OPS = new Set(['adminStatus','adminList','adminGetProduct']);
-const SHEET_WRITE_OPS = new Set(['adminSaveProduct','adminRemoveProduct','adminCreateCategory','adminCreateBrand','adminSetCover','adminRemoveImage']);
+const SHEET_FALLBACK_OPS = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminCreateCategory','adminCreateBrand','adminSetCover','adminRemoveImage']);
 const operations = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync','adminPreview','adminImport','adminSiteGet','adminSiteSave','adminSiteUploadHero','adminSiteResetHero','adminPostList','adminPostSave','adminPostUploadImage','adminPostRemoveImage','adminPostRemove','adminExternalImagesList','adminFetchExternalImage','adminReplaceExternalImage','adminImageKitUsage']);
 const client = new OAuth2Client();
 const SESSION='__Host-minirc-admin', NONCE='__Host-minirc-nonce';
@@ -41,18 +40,7 @@ export async function handle(request,env=process.env,verify=async token=>{const 
   const token=createHmac('sha256',c.bridgeSecret).update('MINIRC-D1-v1').digest('hex');
   const send=()=>fetcher('https://minirc-api.minirc-catalog.workers.dev/api/admin-d1/rpc',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({method:body.method,args:body.args}),redirect:'error',signal:AbortSignal.timeout(45000)});
 
-  // Sheet-first writes: ALWAYS save to Google Sheet first, then best-effort sync to D1 if available.
-  if(SHEET_WRITE_OPS.has(body.method)){
-    const sheetRes=await bridge(c,body.method,body.args,fetcher);
-    if(sheetRes.status===200){
-      try{
-        const r=await send();
-        if(r.ok)await r.json();
-      }catch{}
-    }
-    return sheetRes;
-  }
-
+  // D1-first: always use D1 when healthy for speed; fall back to Google Sheets only when D1 is unavailable.
   let r;
   try{
     r=await send();
@@ -62,8 +50,7 @@ export async function handle(request,env=process.env,verify=async token=>{const 
     if(r.status===400)return response({error:d.error||'Invalid request'},400);
     throw Error(d.error||'D1 unavailable');
   }catch(d1Err){
-    // Automatic fallback to Google Sheets when D1 is unavailable or daily quota is exceeded.
-    if(SHEET_READ_OPS.has(body.method))return await bridge(c,body.method,body.args,fetcher);
+    if(SHEET_FALLBACK_OPS.has(body.method))return await bridge(c,body.method,body.args,fetcher);
     return response({error:String(d1Err?.message||'D1 unavailable').slice(0,250)},502);
   }
  }catch{return response({error:'Backend connection failed'},502)}
