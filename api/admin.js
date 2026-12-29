@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 
 const SHEET_FALLBACK_OPS = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminCreateCategory','adminCreateBrand','adminUploadImage','adminSetCover','adminRemoveImage']);
-const operations = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync','adminPreview','adminImport','adminSiteGet','adminSiteSave','adminSiteUploadHero','adminSiteResetHero','adminPostList','adminPostSave','adminPostUploadImage','adminPostRemoveImage','adminPostRemove','adminExternalImagesList','adminFetchExternalImage','adminReplaceExternalImage','adminImageKitUsage']);
+const operations = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync','adminPreview','adminImport','adminSiteGet','adminSiteSave','adminSiteUploadHero','adminSiteResetHero','adminPostList','adminPostSave','adminPostUploadImage','adminPostRemoveImage','adminPostRemove','adminExternalImagesList','adminFetchExternalImage','adminReplaceExternalImage','adminImageKitUsage','adminD1Quota']);
 const client = new OAuth2Client();
 const SESSION='__Host-minirc-admin', NONCE='__Host-minirc-nonce';
 const MAX=620000;
@@ -36,6 +36,11 @@ export async function handle(request,env=process.env,verify=async token=>{const 
  if(!authorized)return response({error:'Authentication required'},401);
  if(action!=='rpc'||!operations.has(body.method)||!Array.isArray(body.args)||body.args.length>4)return response({error:'Invalid operation'},400);
  try{
+  if(body.method==='adminD1Quota'){
+    const hr=await fetcher('https://minirc-api.minirc-catalog.workers.dev/api/d1-health',{method:'GET',signal:AbortSignal.timeout(15000)});
+    const hd=await hr.json();
+    return response({result:hd},hr.ok?200:502);
+  }
   if(['adminSync','adminPreview','adminImport'].includes(body.method))return await bridge(c,body.method,body.args,fetcher);
   const token=createHmac('sha256',c.bridgeSecret).update('MINIRC-D1-v1').digest('hex');
   const send=()=>fetcher('https://minirc-api.minirc-catalog.workers.dev/api/admin-d1/rpc',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({method:body.method,args:body.args}),redirect:'error',signal:AbortSignal.timeout(45000)});

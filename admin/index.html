@@ -435,7 +435,56 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
             <button class="primary" id="syncBtn">D1 → Sheet</button>
             <button id="importBtn">นำเข้าจาก Sheet</button>
           </div>
-          <p class="subtle">D1 เป็นฐานข้อมูลหลักของ Admin และการแสดงผลหน้าร้าน ใช้ปุ่มด้านบนเพื่อส่งออกหรือตรวจรับการแก้ไขจาก Google Sheets</p>
+          <p class="subtle">D1 เป็นฐานข้อมูลหลักของ Admin และการแสดงผลหน้าร้าน เมื่อ D1 มีปัญหาจะสลับไปใช้ Google Sheets อัตโนมัติ</p>
+        </div>
+        <div class="card-box ik-dash-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div>
+              <strong>สถานะและโควตา Cloudflare D1 (Free Tier)</strong>
+              <p class="subtle" id="d1QuotaSub">กำลังตรวจสอบสถานะ D1...</p>
+            </div>
+            <div class="tool-row" style="margin:0">
+              <button type="button" id="d1RefreshBtn">รีเฟรช</button>
+              <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener" style="align-self:center;font-size:12px">Cloudflare ↗</a>
+            </div>
+          </div>
+          <div class="ik-donuts">
+            <div class="ik-donut-panel">
+              <div class="ik-donut-head">
+                <strong>การอ่านรายวัน (Rows Read)</strong>
+                <span class="subtle">โควตาฟรี 5M / วัน</span>
+              </div>
+              <div class="ik-donut-wrap">
+                <svg viewBox="0 0 120 120" class="ik-donut-svg" aria-label="กราฟการอ่านรายวัน D1">
+                  <circle cx="60" cy="60" r="46" class="ik-ring-bg"/>
+                  <circle cx="60" cy="60" r="46" id="d1ReadRing" class="ik-ring-fg" style="stroke:#22c55e;stroke-dasharray:0 289.03"/>
+                </svg>
+                <div class="ik-donut-center">
+                  <strong id="d1ReadPct">—</strong>
+                  <span id="d1ReadStatus" class="subtle">กำลังโหลด</span>
+                </div>
+              </div>
+              <div class="subtle" id="d1ReadDetail" style="text-align:center;font-size:12px">—</div>
+            </div>
+            <div class="ik-donut-panel">
+              <div class="ik-donut-head">
+                <strong>การเขียน / ขนาดฐานข้อมูล</strong>
+                <span class="subtle">100K เขียน/วัน · 5 GB</span>
+              </div>
+              <div class="ik-donut-wrap">
+                <svg viewBox="0 0 120 120" class="ik-donut-svg" aria-label="กราฟการเขียนรายวัน D1">
+                  <circle cx="60" cy="60" r="46" class="ik-ring-bg"/>
+                  <circle cx="60" cy="60" r="46" id="d1WriteRing" class="ik-ring-fg" style="stroke:#38bdf8;stroke-dasharray:0 289.03"/>
+                </svg>
+                <div class="ik-donut-center">
+                  <strong id="d1WritePct">—</strong>
+                  <span id="d1SizeText" class="subtle">—</span>
+                </div>
+              </div>
+              <div class="subtle" id="d1ResetDetail" style="text-align:center;font-size:12px">รีเซ็ตทุกวัน 07:00 น. (เวลาไทย)</div>
+            </div>
+          </div>
+          <p class="subtle" id="d1QuotaNote" style="margin:0;font-size:11.5px">หากต้องการดูตัวเลขแถวอ่าน/เขียนจริงแบบเรียลไทม์ ให้ตั้งค่า Worker Secret <code>CF_API_TOKEN</code> และ <code>CF_ACCOUNT_ID</code></p>
         </div>
         <div class="card-box ik-dash-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
@@ -902,6 +951,7 @@ function switchView(view){
   $('viewCategories').classList.toggle('hidden',view!=='categories');
   $('viewBrands').classList.toggle('hidden',view!=='brands');
   $('viewSync').classList.toggle('hidden',view!=='sync');
+  if(view==='sync'&&typeof window.loadD1Quota==='function')window.loadD1Quota();
   $('viewBoard').classList.toggle('hidden',view!=='board');
   shell.classList.remove('nav-open');$('menuToggle').setAttribute('aria-expanded','false');
 }
@@ -1512,6 +1562,56 @@ async function submitBrand(){
   try{await rpc('adminCreateBrand',name);$('brandNewName').value='';await refresh();savedD1();toast('เพิ่มแบรนด์ '+name+' แล้ว')}
   catch(err){toast(err.message,true)}finally{busy(false)}
 }
+async function loadD1Quota(){
+  const sub=$('d1QuotaSub'),readRing=$('d1ReadRing'),writeRing=$('d1WriteRing');
+  const readPct=$('d1ReadPct'),readStatus=$('d1ReadStatus'),readDetail=$('d1ReadDetail');
+  const writePct=$('d1WritePct'),sizeText=$('d1SizeText'),resetDetail=$('d1ResetDetail'),note=$('d1QuotaNote');
+  if(!sub||demoMode)return;
+  sub.textContent='กำลังตรวจสอบสถานะ D1...';
+  const C=289.03;
+  try{
+    const d=await rpc('adminD1Quota');
+    const hrs=Math.floor((d.minutesToReset||0)/60),mins=(d.minutesToReset||0)%60;
+    const resetStr=d.resetAt?new Date(d.resetAt).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}):'07:00';
+    resetDetail.textContent='รีเซ็ต '+resetStr+' น. (อีก '+hrs+' ชม. '+mins+' นาที)';
+    if(d.sizeBytes!=null)sizeText.textContent=(d.sizeBytes/1024/1024).toFixed(2)+' MB';
+    else sizeText.textContent='โควตาฟรี 5 GB';
+    if(d.analyticsAvailable){
+      const rp=Math.min(100,((d.rowsRead||0)/(d.limits?.rowsReadDaily||5000000))*100);
+      const wp=Math.min(100,((d.rowsWritten||0)/(d.limits?.rowsWrittenDaily||100000))*100);
+      readRing.style.stroke=rp>=95?'#ef4444':rp>=75?'#f59e0b':'#22c55e';
+      readRing.style.strokeDasharray=((rp/100)*C).toFixed(1)+' '+C;
+      readPct.textContent=rp.toFixed(1)+'%';
+      readStatus.textContent=d.status==='quota_exceeded'?'เต็มโควตา':'ปกติ';
+      readDetail.textContent=(d.rowsRead||0).toLocaleString()+' / 5,000,000 แถว';
+      writeRing.style.stroke=wp>=95?'#ef4444':wp>=75?'#f59e0b':'#38bdf8';
+      writeRing.style.strokeDasharray=((wp/100)*C).toFixed(1)+' '+C;
+      writePct.textContent=wp.toFixed(1)+'%';
+      note.textContent='ดึงตัวเลขจริงจาก Cloudflare GraphQL Analytics · เขียนวันนี้ '+(d.rowsWritten||0).toLocaleString()+' / 100,000 แถว';
+    }else if(d.status==='quota_exceeded'){
+      readRing.style.stroke='#ef4444';readRing.style.strokeDasharray=C+' '+C;
+      readPct.textContent='100%';readStatus.textContent='เต็มโควตา';
+      readDetail.textContent='กำลังใช้ Google Sheet สำรองอัตโนมัติ';
+      writePct.textContent='พัก';
+    }else if(d.status==='healthy'){
+      readRing.style.stroke='#22c55e';readRing.style.strokeDasharray='28 '+C;
+      readPct.textContent='OK';readStatus.textContent='พร้อมใช้งาน';
+      readDetail.textContent='เชื่อมต่อ D1 ปกติ (ยังไม่ตั้งค่า CF_API_TOKEN)';
+      writePct.textContent='OK';
+    }else{
+      readRing.style.stroke='#ef4444';readRing.style.strokeDasharray='0 '+C;
+      readPct.textContent='ERR';readStatus.textContent='ขัดข้อง';
+      readDetail.textContent=d.error||'เชื่อมต่อ D1 ไม่สำเร็จ';
+      writePct.textContent='—';
+    }
+    sub.textContent=d.status==='healthy'?'🟢 D1 ปกติ พร้อมใช้งาน':d.status==='quota_exceeded'?'🟠 โควตา D1 รายวันเต็ม (กำลังใช้ Sheet สำรอง)':'🔴 D1 เชื่อมต่อไม่ได้';
+  }catch(err){
+    sub.textContent='ตรวจสอบไม่สำเร็จ: '+(err.message||err);
+  }
+}
+window.loadD1Quota=loadD1Quota;
+if($('d1RefreshBtn'))$('d1RefreshBtn').onclick=loadD1Quota;
+
 $('addBrandForm').onsubmit=e=>{e.preventDefault();submitBrand()};
 $('addBrandBtn').onclick=submitBrand;
 

@@ -84,8 +84,58 @@ export async function searchIndex(env){
  });
  return new Response(JSON.stringify({revision:state.revision,items}),{status:200,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=60, s-maxage=300','X-Content-Type-Options':'nosniff'}});
 }
+export async function d1Health(env){
+ const now=new Date();
+ const nextReset=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1,0,0,0));
+ const dayStart=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),0,0,0)).toISOString().slice(0,10);
+ const out={
+  checkedAt:now.toISOString(),
+  resetAt:nextReset.toISOString(),
+  minutesToReset:Math.max(0,Math.ceil((nextReset.getTime()-now.getTime())/60000)),
+  status:'healthy',
+  error:'',
+  sizeBytes:null,
+  analyticsAvailable:false,
+  rowsRead:null,
+  rowsWritten:null,
+  limits:{rowsReadDaily:5000000,rowsWrittenDaily:100000,storageBytes:5*1024*1024*1024}
+ };
+ try{
+  const ping=await env.DB.prepare('SELECT 1 AS ok').first();
+  // D1 .all() exposes meta.size_after in Cloudflare Workers
+  const metaRes=await env.DB.prepare('SELECT 1 AS ok').all();
+  if(metaRes?.meta?.size_after!=null)out.sizeBytes=Number(metaRes.meta.size_after);
+  if(!ping)out.status='error';
+ }catch(e){
+  const msg=String(e?.message||e||'D1 error');
+  if(/exceeded d1|daily row read|daily row write|7500|quota/i.test(msg)){
+   out.status='quota_exceeded';
+   out.error='โควตาการอ่าน D1 ฟรีรายวันเต็มแล้ว (ระบบสลับไปใช้ Google Sheet สำรองอัตโนมัติ)';
+  }else{
+   out.status='error';
+   out.error=msg.slice(0,180);
+  }
+ }
+ if(env.CF_API_TOKEN&&env.CF_ACCOUNT_ID){
+  try{
+   const q=`query($acc:String!,$date:Date!){viewer{accounts(filter:{accountTag:$acc}){d1AnalyticsAdaptiveGroups(filter:{date_geq:$date,databaseId:"0078f94c-659c-4cd9-af60-88b9312d4c91"},limit:10){sum{rowsRead rowsWritten}}}}}`;
+   const r=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+env.CF_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({query:q,variables:{acc:env.CF_ACCOUNT_ID,date:dayStart}})});
+   const g=await r.json();
+   const groups=g?.data?.viewer?.accounts?.[0]?.d1AnalyticsAdaptiveGroups||[];
+   if(r.ok&&!g?.errors?.length){
+    out.analyticsAvailable=true;
+    out.rowsRead=groups.reduce((s,x)=>s+Number(x?.sum?.rowsRead||0),0);
+    out.rowsWritten=groups.reduce((s,x)=>s+Number(x?.sum?.rowsWritten||0),0);
+   }
+  }catch{}
+ }
+ return new Response(JSON.stringify(out),{status:200,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=30, s-maxage=30','X-Content-Type-Options':'nosniff'}});
+}
 export default {async fetch(request,env,ctx){
  const url=new URL(request.url);
+ if(url.pathname==='/api/d1-health'&&request.method==='GET'){
+  try{return await d1Health(env)}catch{return json({status:'error',error:'Health check unavailable'},503)}
+ }
  if(url.pathname==='/api/search-index'&&request.method==='GET'){
   try{
    if(typeof caches!=='undefined'){
