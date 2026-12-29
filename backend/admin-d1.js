@@ -210,7 +210,11 @@ export async function routeD1(req,env,mirror){
   if(path==='/api/internal/mirror/lww-import'){
    const cur=await snapshot(env);
    await normalizeSnapshot({schema:1,tables:b.tables});
-   const res=await syncCatalog({schema:1,tables:b.tables,expectedRevision:cur.revision,allowEmpty:true,allowBulkDelete:true},env);
+   const incomingCount=(b.tables?.Products||[]).length;
+   const currentCount=(cur.tables?.Products||[]).length;
+   if(currentCount>0&&incomingCount===0&&!b.allowShrink)throw Error('Safety guard: refusing empty Products overwrite from Sheet');
+   if(currentCount>=20&&incomingCount<Math.floor(currentCount*0.5)&&!b.allowShrink)throw Error('Safety guard: Sheet has <50% of current D1 products ('+incomingCount+' vs '+currentCount+')');
+   const res=await syncCatalog({schema:1,tables:b.tables,expectedRevision:cur.revision,allowEmpty:!!b.allowShrink,allowBulkDelete:!!b.allowShrink},env);
    const nextRev=res.revision;
    await env.DB.batch([
     query(env,'UPDATE catalog_mirror_state SET sheet_revision=?,synced_at=? WHERE id=1',nextRev,new Date().toISOString()),

@@ -224,12 +224,15 @@ function sheetAdminSaveProduct(o) {
   });
 }
 
-function sheetAdminRemoveProduct(productId) {
+function sheetAdminRemoveProduct(productId, expectedHash, confirmId) {
   assertOwner_();
   return lock_(() => {
     const pid = sheetCheckId_(productId);
+    if (confirmId !== undefined && pid !== String(confirmId)) throw Error('ยังไม่ได้ยืนยันการลบสินค้า');
+    const existing = sheetFindRow_('Products', r => String(r.Product_ID) === pid);
+    if (!existing) throw Error('ไม่พบสินค้าใน Sheet');
+    if (expectedHash && fingerprint_(existing.data) !== String(expectedHash)) throw Error('ข้อมูลเปลี่ยนแล้ว กรุณาโหลดใหม่ก่อนลบ');
     const removed = sheetDeleteRows_('Products', r => String(r.Product_ID) === pid);
-    if (!removed) throw Error('ไม่พบสินค้าใน Sheet');
     sheetDeleteRows_('Specifications', r => String(r.Product_ID) === pid);
     sheetDeleteRows_('Product_Images', r => String(r.Product_ID) === pid);
     SpreadsheetApp.flush();

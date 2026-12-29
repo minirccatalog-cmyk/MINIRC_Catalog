@@ -101,11 +101,9 @@ export async function d1Health(env){
   limits:{rowsReadDaily:5000000,rowsWrittenDaily:100000,storageBytes:5*1024*1024*1024}
  };
  try{
-  const ping=await env.DB.prepare('SELECT 1 AS ok').first();
-  // D1 .all() exposes meta.size_after in Cloudflare Workers
-  const metaRes=await env.DB.prepare('SELECT 1 AS ok').all();
-  if(metaRes?.meta?.size_after!=null)out.sizeBytes=Number(metaRes.meta.size_after);
-  if(!ping)out.status='error';
+  const ping=await env.DB.prepare('SELECT 1 AS ok').all();
+  if(ping?.meta?.size_after!=null)out.sizeBytes=Number(ping.meta.size_after);
+  if(!ping?.results?.length)out.status='error';
  }catch(e){
   const msg=String(e?.message||e||'D1 error');
   if(/exceeded d1|daily row read|daily row write|7500|quota/i.test(msg)){
@@ -129,7 +127,7 @@ export async function d1Health(env){
    }
   }catch{}
  }
- return new Response(JSON.stringify(out),{status:200,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=30, s-maxage=30','X-Content-Type-Options':'nosniff'}});
+ return new Response(JSON.stringify(out),{status:200,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=60, s-maxage=60','X-Content-Type-Options':'nosniff'}});
 }
 export default {async fetch(request,env,ctx){
  const url=new URL(request.url);
