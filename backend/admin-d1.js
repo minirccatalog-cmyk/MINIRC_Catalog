@@ -118,7 +118,17 @@ export async function rpc(method,args,env){
   for(const img of imgs){if(img.storage_provider==='imagekit'&&img.provider_file_id){const res=await deleteImageKitFile(img.provider_file_id,env);if(res.deleted)deletedFiles++}}
   return {ok:true,revision,deletedFiles};
  }
- if(method==='adminCreateCategory'){const nameTh=text(a,200,true).normalize('NFKC'),nameEn=text(b,200,true).normalize('NFKC');if(await first(env,'SELECT id FROM categories WHERE version=? AND (lower(name_th)=lower(?) OR lower(name_en)=lower(?))',v,nameTh,nameEn))throw Error('หมวดหมู่ซ้ำ');const r={id:crypto.randomUUID(),parent_id:null,name_th:nameTh,name_en:nameEn,sort_order:(await first(env,'SELECT coalesce(max(sort_order),0) n FROM categories WHERE version=?',v)).n+10,status:'published'};await write(env,s,[insert(env,'categories',v,r)]);return toSheet('Categories',r)}
+ if(method==='adminCreateCategory'){
+  const nameTh=text(a,200,true).normalize('NFKC'),nameEn=text(b,200,true).normalize('NFKC');
+  const rawParent=c==null||c===''?'':id(c);
+  if(rawParent&&rawParent!=='accessories')throw Error('อนุญาตให้เพิ่มหมวดย่อยได้เฉพาะภายใต้หมวดอะไหล่และอุปกรณ์เสริมเท่านั้น');
+  if(rawParent){const parentRow=await first(env,'SELECT id FROM categories WHERE version=? AND id=?',v,rawParent);if(!parentRow)throw Error('ไม่พบหมวดหมู่หลักอะไหล่และอุปกรณ์เสริม')}
+  if(await first(env,'SELECT id FROM categories WHERE version=? AND (lower(name_th)=lower(?) OR lower(name_en)=lower(?))',v,nameTh,nameEn))throw Error('หมวดหมู่ซ้ำ');
+  const nextSort=rawParent?((await first(env,"SELECT coalesce(max(sort_order),130) n FROM categories WHERE version=? AND (id='accessories' OR parent_id='accessories')",v)).n+1):((await first(env,'SELECT coalesce(max(sort_order),0) n FROM categories WHERE version=?',v)).n+10);
+  const r={id:crypto.randomUUID(),parent_id:rawParent||null,name_th:nameTh,name_en:nameEn,sort_order:nextSort,status:'published'};
+  await write(env,s,[insert(env,'categories',v,r)]);
+  return toSheet('Categories',r);
+ }
  if(method==='adminCreateBrand'){const name=text(a,200,true).normalize('NFKC');if(await first(env,'SELECT id FROM brands WHERE version=? AND lower(name)=lower(?)',v,name))throw Error('แบรนด์ซ้ำ');const r={id:crypto.randomUUID(),name,status:'published'};await write(env,s,[insert(env,'brands',v,r)]);return toSheet('Brands',r)}
  if(method==='adminExternalImagesList'){
   const limit=Math.max(1,Math.min(100,Math.floor(Number(a)||50)));

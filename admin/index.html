@@ -386,8 +386,14 @@ a{color:#ffb582}
     <section id="viewCategories" class="hidden">
       <div class="view-head"><h2>หมวดหมู่สินค้า</h2></div>
       <form class="inline-form" id="addCategoryForm">
-        <label><span>ชื่อหมวดหมู่ภาษาไทย <span class="req">*</span></span><input id="catTh" required maxlength="200" placeholder="เช่น มอเตอร์บัสเลส"></label>
-        <label><span>ชื่อภาษาอังกฤษ <span class="req">*</span></span><input id="catEn" required maxlength="200" placeholder="e.g. Brushless Motors"></label>
+        <label><span>ประเภทหมวดหมู่</span>
+          <select id="catParent">
+            <option value="">หมวดหมู่หลัก</option>
+            <option value="accessories">หมวดย่อย: อะไหล่และอุปกรณ์เสริม</option>
+          </select>
+        </label>
+        <label><span>ชื่อหมวดหมู่ภาษาไทย <span class="req">*</span></span><input id="catTh" required maxlength="200" placeholder="เช่น สายไฟซิลิโคน หรือ มอเตอร์บัสเลส"></label>
+        <label><span>ชื่อภาษาอังกฤษ <span class="req">*</span></span><input id="catEn" required maxlength="200" placeholder="e.g. Silicone Cables or Brushless Motors"></label>
         <button type="button" id="addCategoryBtn" class="primary">+ เพิ่มหมวดหมู่</button>
       </form>
       <div class="panel" id="categoryList"></div>
@@ -801,8 +807,10 @@ function mock(name,...a){
   if(name==='adminSetCover'){fake.images.forEach(i=>{if(i.Product_ID===a[0])i.Is_Cover=i.Image_ID===a[1]});return {ok:true}}
   if(name==='adminRemoveProduct'){fake.products=fake.products.filter(p=>p.Product_ID!==a[0]);fake.images=fake.images.filter(i=>i.Product_ID!==a[0]);return {ok:true}}
   if(name==='adminCreateCategory'){
+    const pid=a[2]||'';
+    if(pid&&pid!=='accessories')throw Error('อนุญาตให้เพิ่มหมวดย่อยได้เฉพาะภายใต้หมวดอะไหล่และอุปกรณ์เสริมเท่านั้น');
     if(fake.categories.some(c=>normName(c.Name_TH)===normName(a[0])||normName(c.Name_EN)===normName(a[1])))throw Error('หมวดหมู่ซ้ำ');
-    const c={Category_ID:crypto.randomUUID(),Name_TH:a[0],Name_EN:a[1],Status:'published'};fake.categories.push(c);return c;
+    const c={Category_ID:crypto.randomUUID(),Parent_ID:pid,Name_TH:a[0],Name_EN:a[1],Status:'published'};fake.categories.push(c);return c;
   }
   if(name==='adminCreateBrand'){
     if(fake.brands.some(b=>normName(b.Name)===normName(a[0])))throw Error('แบรนด์ซ้ำ');
@@ -952,11 +960,28 @@ function updateStatusUI(){
 }
 form.elements.Status.addEventListener('change',updateStatusUI);
 
+function orderedCategories(){
+  const roots=state.categories.filter(c=>!c.Parent_ID);
+  const childrenByParent={};
+  for(const c of state.categories){
+    if(c.Parent_ID){(childrenByParent[c.Parent_ID]||(childrenByParent[c.Parent_ID]=[])).push(c)}
+  }
+  const out=[];
+  for(const r of roots){
+    out.push({...r,_isChild:false});
+    for(const ch of (childrenByParent[r.Category_ID]||[])){out.push({...ch,_isChild:true})}
+  }
+  for(const c of state.categories){
+    if(c.Parent_ID&&!roots.some(r=>r.Category_ID===c.Parent_ID)){out.push({...c,_isChild:true})}
+  }
+  return out;
+}
+
 function options(){
   const cat=form.elements.Category_ID,brand=form.elements.Brand_ID,bf=$('brandFilter');
   const cv=cat.value,bv=brand.value,bfv=bf.value;
   cat.replaceChildren(new Option('เลือกหมวดหมู่',''));
-  for(const c of state.categories)cat.add(new Option(c.Name_TH,c.Category_ID));
+  for(const c of orderedCategories())cat.add(new Option((c._isChild?'↳ ':'')+c.Name_TH,c.Category_ID));
   brand.replaceChildren(new Option('ไม่ระบุแบรนด์',''));
   bf.replaceChildren(new Option('ทุกแบรนด์',''));
   for(const b of state.brands){brand.add(new Option(b.Name,b.Brand_ID));bf.add(new Option(b.Name,b.Brand_ID))}
@@ -968,11 +993,30 @@ function renderSecondaryLists(){
   $('navCatCount').textContent=state.categories.length;
   $('navBrandCount').textContent=state.brands.length;
   const cl=$('categoryList');cl.replaceChildren();
-  if(!state.categories.length)cl.append(el('div','placeholder','ยังไม่มีหมวดหมู่'));
-  for(const c of state.categories){
+  const ordered=orderedCategories();
+  if(!ordered.length)cl.append(el('div','placeholder','ยังไม่มีหมวดหมู่'));
+  for(const c of ordered){
     const row=el('div','meta-row');
-    const left=el('div');left.append(el('strong','',c.Name_TH),el('div','subtle',c.Name_EN));
-    const right=el('span','pill',(state.categoryCounts[c.Category_ID]||0)+' สินค้า');
+    if(c._isChild)row.style.paddingLeft='34px';
+    const left=el('div');
+    const title=el('strong','',(c._isChild?'↳ ':'')+c.Name_TH);
+    left.append(title);
+    if(c._isChild){
+      const tag=el('span','pill','หมวดย่อย');
+      tag.style.marginLeft='8px';tag.style.fontSize='11px';tag.style.padding='2px 8px';
+      left.append(tag);
+    }
+    left.append(el('div','subtle',c.Name_EN));
+    let count=state.categoryCounts[c.Category_ID]||0;
+    let label=count+' สินค้า';
+    if(!c._isChild){
+      const childIds=state.categories.filter(x=>x.Parent_ID===c.Category_ID).map(x=>x.Category_ID);
+      if(childIds.length){
+        const total=count+childIds.reduce((s,id)=>s+(state.categoryCounts[id]||0),0);
+        label=total+' สินค้า ('+childIds.length+' หมวดย่อย)';
+      }
+    }
+    const right=el('span','pill',label);
     row.append(left,right);cl.append(row);
   }
   const bl=$('brandList');bl.replaceChildren();
@@ -1425,11 +1469,21 @@ for(const tab of document.querySelectorAll('.tab[data-status]')){
 async function submitCategory(){
   if(state.busy)return;
   if(!$('addCategoryForm').reportValidity())return;
+  const parentId=$('catParent').value;
   const th=$('catTh').value.trim(),en=$('catEn').value.trim();if(!th||!en)return;
   busy(true);
-  try{await rpc('adminCreateCategory',th,en);$('catTh').value='';$('catEn').value='';await refresh();savedD1();toast('เพิ่มหมวดหมู่ '+th+' แล้ว')}
+  try{
+    await rpc('adminCreateCategory',th,en,parentId||'');
+    $('catTh').value='';$('catEn').value='';
+    await refresh();savedD1();
+    toast(parentId==='accessories'?'เพิ่มหมวดย่อย '+th+' ภายใต้ อะไหล่และอุปกรณ์เสริม แล้ว':'เพิ่มหมวดหมู่ '+th+' แล้ว');
+  }
   catch(err){toast(err.message,true)}finally{busy(false)}
 }
+$('catParent').onchange=()=>{
+  const sub=$('catParent').value==='accessories';
+  $('addCategoryBtn').textContent=sub?'+ เพิ่มหมวดย่อย':'+ เพิ่มหมวดหมู่';
+};
 $('addCategoryForm').onsubmit=e=>{e.preventDefault();submitCategory()};
 $('addCategoryBtn').onclick=submitCategory;
 async function submitBrand(){
