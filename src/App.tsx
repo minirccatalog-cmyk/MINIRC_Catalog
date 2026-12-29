@@ -18,6 +18,7 @@ type Data=Catalog&{total?:number;brands?:string[];categoryBrands?:Record<string,
 const PAGE=12;
 const CACHE_TTL=120000;
 const CACHE_MAX=40;
+const SHEET_FALLBACK_URL=(import.meta.env.VITE_SHEET_FALLBACK_URL as string|undefined)||'https://script.google.com/macros/s/AKfycbwUud5FstMpJzBdB3E1cixY4MaY4t7wQtXe-6F75y5Hcr16vsuXA_cvvI5E4nOyToDP/exec';
 function useIdlePrefetch(run:()=>void,deps:unknown[]){
   useEffect(()=>{
     const w=window as Window&{requestIdleCallback?:(cb:()=>void,opts?:{timeout:number})=>number;cancelIdleCallback?:(h:number)=>void};
@@ -73,7 +74,7 @@ function App(){
   const [data,setData]=useState<Data>(import.meta.env.DEV?demo:{revision:0,products:[],categories:[]});
   const [board,setBoard]=useState<BoardData>(import.meta.env.DEV?demoBoard:{site:defaultSite,posts:[]});
   const [boardLoading,setBoardLoading]=useState(!import.meta.env.DEV);
-  const [loading,setLoading]=useState(!import.meta.env.DEV),[error,setError]=useState(false),[retry,setRetry]=useState(0),[drawer,setDrawer]=useState(false),[active,setActive]=useState<Product|null>(null),[hasLoaded,setHasLoaded]=useState(import.meta.env.DEV);
+  const [loading,setLoading]=useState(!import.meta.env.DEV),[error,setError]=useState(false),[usingFallback,setUsingFallback]=useState(false),[retry,setRetry]=useState(0),[drawer,setDrawer]=useState(false),[active,setActive]=useState<Product|null>(null),[hasLoaded,setHasLoaded]=useState(import.meta.env.DEV);
   const [search,setSearch]=useState({q,max});
   const cache=useRef(new Map<string,{time:number;data:Data}>());
   const retrySeen=useRef(0);
@@ -195,29 +196,43 @@ function App(){
     setError(false);
     if(hit&&Date.now()-hit.time<CACHE_TTL&&!force){
       cache.current.delete(key);cache.current.set(key,hit);
-      setData(hit.data);setHasLoaded(true);setLoading(false);return
+      setData(hit.data);setUsingFallback((hit.data as Data&{source?:string}).source==='sheet');setHasLoaded(true);setLoading(false);return
     }
     setLoading(true);
     (async()=>{
+      let result: (Data&{source?:string})|null=null;
       try{
         const response=await fetch('/api/catalog?'+key,{signal:c.signal});
-        if(!response.ok)throw Error('API');
-        const result=await response.json();
-        if(!Array.isArray(result.products)||!Array.isArray(result.categories))throw Error('shape');
+        if(!response.ok)throw Error('API '+response.status);
+        const json=await response.json();
+        if(!Array.isArray(json.products)||!Array.isArray(json.categories))throw Error('shape');
+        result=json;
+      }catch{
         if(c.signal.aborted)return;
-        cache.current.set(key,{time:Date.now(),data:result});
-        if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
-        setData(result);
-        setHasLoaded(true);
-      }catch{if(!c.signal.aborted)setError(true)}
-      finally{if(!c.signal.aborted)setLoading(false)}
-    })();
+        try{
+          const fbRes=await fetch(SHEET_FALLBACK_URL+'?action=catalog&'+key,{signal:c.signal});
+          if(!fbRes.ok)throw Error('fallback '+fbRes.status);
+          const fbJson=await fbRes.json();
+          if(!Array.isArray(fbJson.products)||!Array.isArray(fbJson.categories))throw Error('fallback shape');
+          result={...fbJson,source:'sheet'};
+        }catch{
+          if(!c.signal.aborted)setError(true);
+          return;
+        }
+      }
+      if(!result||c.signal.aborted)return;
+      cache.current.set(key,{time:Date.now(),data:result});
+      if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
+      setUsingFallback(result.source==='sheet');
+      setData(result);
+      setHasLoaded(true);
+    })().finally(()=>{if(!c.signal.aborted)setLoading(false)});
     return()=>c.abort();
   },[search,q,max,category,brand,stock,sort,spec,page,retry,lang]);
 
   // Silently prefetch next & previous pages during idle time for instant paging
   useIdlePrefetch(()=>{
-    if(import.meta.env.DEV||view!=='catalog'||loading||error||!hasLoaded)return;
+    if(import.meta.env.DEV||view!=='catalog'||loading||error||usingFallback||!hasLoaded)return;
     const totalPages=Math.max(1,Math.ceil((data.total??data.products.length)/PAGE));
     const targets=[page+1,page-1].filter(p=>p>=1&&p<=totalPages);
     for(const tp of targets){
@@ -395,6 +410,7 @@ function App(){
           <div className="toolbar" ref={catalogTopRef}><div className="total"><strong>{loading&&!hasLoaded?'…':total}</strong> {w.count}</div><button className="mobile-filter" onClick={()=>openDrawer('filters')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='filters'}><SlidersHorizontal size={17}/>{w.filters}</button>{any&&<button className="toolbar-clear" onClick={clear}>{w.clear}</button>}<label className="sort"><span>{w.sort}</span><select value={sort} onChange={e=>{setPage(1);setSort(e.target.value as Sort)}}><option value="featured">{w.featured}</option><option value="price-asc">{w.priceAsc}</option><option value="price-desc">{w.priceDesc}</option><option value="name">{w.name}</option></select></label></div>
           {chips.length>0&&<div className="filter-chips">{chips.map(([label,remove],i)=><button key={i} onClick={()=>{setPage(1);remove()}} aria-label={w.clear+' '+label}>{label}<X size={14}/></button>)}</div>}
           {loading&&hasLoaded&&<div className="catalog-progress" role="status" aria-label={w.loading}><i/></div>}
+          {usingFallback&&!error&&<div className="fallback-banner" role="status">{lang==='th'?'กำลังแสดงข้อมูลสำรองจาก Google Sheet (ระบบหลักกำลังพักโควตาประจำวัน)':'Showing backup data from Google Sheets (primary database quota cooling down)'}</div>}
           {error&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}
           {loading&&!hasLoaded?<div className="grid" role="status" aria-label={w.loading}>{Array.from({length:6},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&!products.length?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div className={'grid'+(loading?' is-updating':'')} aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i<3} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
           {!error&&<Pagination page={page} totalPages={pages} totalItems={total} loading={loading} lang={lang} onChange={next=>{setPage(next);scrollToListTop(catalogTopRef.current,74)}}/>}

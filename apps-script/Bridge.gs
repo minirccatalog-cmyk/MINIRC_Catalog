@@ -1,6 +1,11 @@
 /** Headless server-to-server bridge. Never returns Admin HTML. */
 let bridgeAuthorized_=false;
-function doGet(){return ContentService.createTextOutput('MINI RC backend').setMimeType(ContentService.MimeType.TEXT)}
+function doGet(e){
+ try{
+  if(e&&e.parameter&&e.parameter.action==='catalog')return publicCatalogResponse_(e);
+ }catch(err){return bridgeResponse_({error:String(err.message||'Sheet fallback failed').slice(0,200)})}
+ return ContentService.createTextOutput('MINI RC backend').setMimeType(ContentService.MimeType.TEXT)
+}
 function bridgeResponse_(value){return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON)}
 function bridgeEqual_(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0}
 function doPost(e){
