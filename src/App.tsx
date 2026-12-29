@@ -236,6 +236,16 @@ function App(){
 
   useEffect(()=>{if(active){setShareStatus('');dialog.current?.showModal()}else dialog.current?.close()},[active]);
 
+  const topCategories=useMemo(()=>data.categories.filter(c=>!c.parent),[data.categories]);
+  const childCategories=useMemo(()=>{
+    const map:Record<string,typeof data.categories>={};
+    for(const c of data.categories){
+      if(!c.parent)continue;
+      if(!map[c.parent])map[c.parent]=[];
+      map[c.parent].push(c);
+    }
+    return map;
+  },[data.categories]);
   const categoryName=(id:string)=>data.categories.find(c=>c.id===id)?.name[lang]||id;
   const allowed=(x:Product)=>{const term=q.trim().toLocaleLowerCase();return (!category||x.category===category)&&(!brand||x.brand===brand)&&(!stock||x.availability==='in_stock')&&(!max||(x.price!==null&&x.price<=Number(max)))&&(!spec||x.specs.some(s=>s.label.en+'|||'+s.value.en===spec))&&(!term||[x.name.th,x.name.en,x.sku,x.brand,...x.specs.flatMap(s=>[s.value.th,s.value.en])].join(' ').toLocaleLowerCase().includes(term))};
   const demoFiltered=useMemo(()=>{const list=data.products.filter(allowed);if(sort==='price-asc')list.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));if(sort==='price-desc')list.sort((a,b)=>(b.price??-1)-(a.price??-1));if(sort==='name')list.sort((a,b)=>a.name[lang].localeCompare(b.name[lang],lang));return list},[data,q,category,brand,stock,max,sort,spec,lang]);
@@ -357,7 +367,7 @@ function App(){
         <nav className="categories">
           <button className={'category '+(view==='home'?'selected':'')} onClick={goHome}><Home size={19}/><span>{w.home}</span><ChevronRight size={16}/></button>
           <button className={'category '+(view==='catalog'&&!category?'selected':'')} onClick={()=>choose('')}><Grid3X3 size={19}/><span>{w.all}</span><ChevronRight size={16}/></button>
-          {data.categories.map(c=>{const Icon=icons[c.id]||Package;const subBrands=categoryBrands[c.id]||[];const isOpen=subBrands.length>0&&expandedCat===c.id;return <div key={c.id} className={'category-group'+(isOpen?' is-open':'')}><button type="button" className={'category '+(view==='catalog'&&category===c.id?'selected':'')} aria-expanded={subBrands.length>0?isOpen:undefined} onClick={()=>toggleCategory(c.id,subBrands.length>0)}><Icon size={19}/><span>{c.name[lang]}</span>{subBrands.length>0?<ChevronDown size={16} className="cat-chevron"/>:<ChevronRight size={15}/>}</button>{isOpen&&<div className="category-sub" role="group" aria-label={c.name[lang]}><button type="button" className={category===c.id&&!brand?'selected':''} onClick={()=>choose(c.id,'')}>{lang==='th'?'ทั้งหมดในหมวดนี้':'All in category'}</button>{subBrands.map(b=><button key={b} type="button" className={category===c.id&&brand===b?'selected':''} onClick={()=>choose(c.id,b)}>{b}</button>)}</div>}</div>})}
+          {topCategories.map(c=>{const Icon=icons[c.id]||Package;const subCats=childCategories[c.id]||[];const subBrands=categoryBrands[c.id]||[];const hasSub=subCats.length>0||subBrands.length>0;const isChildActive=subCats.some(sc=>sc.id===category);const isOpen=hasSub&&(expandedCat===c.id||isChildActive);return <div key={c.id} className={'category-group'+(isOpen?' is-open':'')}><button type="button" className={'category '+(view==='catalog'&&(category===c.id||isChildActive)?'selected':'')} aria-expanded={hasSub?isOpen:undefined} onClick={()=>toggleCategory(c.id,hasSub)}><Icon size={19}/><span>{c.name[lang]}</span>{hasSub?<ChevronDown size={16} className="cat-chevron"/>:<ChevronRight size={15}/>}</button>{isOpen&&<div className="category-sub" role="group" aria-label={c.name[lang]}><button type="button" className={category===c.id&&!brand?'selected':''} onClick={()=>choose(c.id,'')}>{lang==='th'?'ทั้งหมดในหมวดนี้':'All in category'}</button>{subCats.map(sc=><button key={sc.id} type="button" className={category===sc.id?'selected':''} onClick={()=>choose(sc.id,'')}>{sc.name[lang]}</button>)}{subBrands.map(b=><button key={b} type="button" className={category===c.id&&brand===b?'selected':''} onClick={()=>choose(c.id,b)}>{b}</button>)}</div>}</div>})}
         </nav>
         {view==='catalog'&&<>
           <div className="filter-head"><SlidersHorizontal size={19}/><strong>{w.filters}</strong>{any&&<button className="clear-link" onClick={clear}>{w.clear}</button>}</div>

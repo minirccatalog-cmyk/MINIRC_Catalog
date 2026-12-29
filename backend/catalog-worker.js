@@ -29,7 +29,7 @@ export async function catalog(url,env){
  const v=state.active_version;
  const from=" FROM products p JOIN categories c ON c.version=p.version AND c.id=p.category_id LEFT JOIN brands b ON b.version=p.version AND b.id=p.brand_id ";
  const conditions=["p.version=?","p.status='published'","c.status='published'"], args=[v];
- if(category){conditions.push("p.category_id=?");args.push(category)}
+ if(category){conditions.push("(p.category_id=? OR c.parent_id=?)");args.push(category,category)}
  if(brand){conditions.push("b.name=?");args.push(brand)}
  if(stock)conditions.push("p.availability='in_stock'");
  if(max!==null){conditions.push("p.price_minor IS NOT NULL AND p.price_minor<=?");args.push(Math.floor(max*100))}
