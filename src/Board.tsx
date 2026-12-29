@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowRight,ChevronRight,Megaphone,Pin,Sparkles,Tag,Calendar,Play,ExternalLink,Maximize2,X} from 'lucide-react';
+import {ArrowRight,ChevronRight,Megaphone,Pin,Sparkles,Tag,Calendar,Play,ExternalLink,Maximize2,X,ZoomIn,ZoomOut} from 'lucide-react';
 import type {BoardPost,Lang,Product} from './types';
 import {Pic} from './Gallery';
 
@@ -132,6 +132,8 @@ function formatDate(iso:string|undefined,lang:Lang){
 
 function BoardPostModal({post,lang,onClose,onOpenSku}:{post:BoardPost;lang:Lang;onClose:()=>void;onOpenSku:(sku:string)=>void}){
   const ref=useRef<HTMLDialogElement|null>(null);
+  const [fullView,setFullView]=useState(false);
+  const [zoomed,setZoomed]=useState(false);
   const meta=kindMeta[post.kind]||kindMeta.announcement;
   const Icon=meta.Icon;
   const dateStr=formatDate(post.updatedAt||post.createdAt,lang);
@@ -144,16 +146,20 @@ function BoardPostModal({post,lang,onClose,onOpenSku}:{post:BoardPost;lang:Lang;
     if(!d.open)d.showModal();
     const prevOverflow=document.body.style.overflow;
     document.body.style.overflow='hidden';
-    const onCancel=(e:Event)=>{e.preventDefault();onClose()};
+    const onCancel=(e:Event)=>{
+      e.preventDefault();
+      if(fullView){setFullView(false);setZoomed(false)}
+      else onClose();
+    };
     d.addEventListener('cancel',onCancel);
     return ()=>{
       document.body.style.overflow=prevOverflow;
       d.removeEventListener('cancel',onCancel);
       if(d.open)d.close();
     };
-  },[onClose]);
+  },[onClose,fullView]);
 
-  return <dialog ref={ref} className="board-modal" aria-label={post.title[lang]} onClick={e=>{if(e.target===ref.current)onClose()}}>
+  return <dialog ref={ref} className="board-modal" aria-label={post.title[lang]} onClick={e=>{if(e.target===ref.current&&!fullView)onClose()}}>
     <div className="board-modal-shell">
       <button type="button" className="board-modal-close" onClick={onClose} aria-label={lang==='th'?'ปิดหน้าต่าง':'Close'}>
         <X size={20}/>
@@ -163,12 +169,12 @@ function BoardPostModal({post,lang,onClose,onOpenSku}:{post:BoardPost;lang:Lang;
         ?<div className="board-modal-media">
           <MediaEmbed url={post.mediaUrl} title={post.title[lang]} lang={lang} expanded/>
         </div>
-        :fullImg&&<div className="board-modal-media is-image">
+        :fullImg&&<div className="board-modal-media is-image" onClick={()=>setFullView(true)} role="button" tabIndex={0} aria-label={lang==='th'?'เปิดรูปเต็มจอ':'View image fullscreen'} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setFullView(true)}}}>
           <img src={fullImg} alt={post.title[lang]}/>
-          <a className="board-modal-raw" href={fullImg} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'เปิดรูปขนาดเต็ม':'Open full image'}>
-            <ExternalLink size={14}/>
-            <span>{lang==='th'?'เปิดรูปเต็ม':'Full image'}</span>
-          </a>
+          <button type="button" className="board-modal-raw" onClick={e=>{e.stopPropagation();setFullView(true)}} aria-label={lang==='th'?'ดูรูปเต็มจอ':'View image fullscreen'}>
+            <ZoomIn size={14}/>
+            <span>{lang==='th'?'ดูรูปเต็มจอ':'Fullscreen'}</span>
+          </button>
         </div>}
 
       <div className="board-modal-body">
@@ -191,6 +197,21 @@ function BoardPostModal({post,lang,onClose,onOpenSku}:{post:BoardPost;lang:Lang;
         </div>}
       </div>
     </div>
+
+    {fullView&&fullImg&&<div className={'board-lightbox'+(zoomed?' is-zoomed':'')} role="dialog" aria-modal="true" aria-label={lang==='th'?'รูปประกาศขนาดเต็ม':'Full announcement image'} onClick={()=>{setFullView(false);setZoomed(false)}}>
+      <div className="board-lightbox-bar" onClick={e=>e.stopPropagation()}>
+        <button type="button" className="board-lightbox-btn" onClick={()=>setZoomed(z=>!z)} aria-label={zoomed?(lang==='th'?'ย่อรูป':'Zoom out'):(lang==='th'?'ซูมรูป':'Zoom in')}>
+          {zoomed?<ZoomOut size={18}/>:<ZoomIn size={18}/>}
+          <span>{zoomed?(lang==='th'?'ย่อ':'Fit'):(lang==='th'?'ซูม':'Zoom')}</span>
+        </button>
+        <button type="button" className="board-lightbox-btn is-close" onClick={()=>{setFullView(false);setZoomed(false)}} aria-label={lang==='th'?'ปิดรูปเต็มจอ':'Close fullscreen'}>
+          <X size={20}/>
+        </button>
+      </div>
+      <div className="board-lightbox-stage">
+        <img src={fullImg} alt={post.title[lang]} onClick={e=>{e.stopPropagation();setZoomed(z=>!z)}}/>
+      </div>
+    </div>}
   </dialog>;
 }
 
