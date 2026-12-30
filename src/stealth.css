@@ -1,6 +1,6 @@
 /* STEALTH MINIMAL — storefront dark theme only. Keep the persisted "performance" key for compatibility. */
 :root[data-theme=performance]{
-  --font-body:system-ui,"Noto Sans Thai","Segoe UI",Tahoma,Arial,sans-serif;
+  --font-body:"Mali","Noto Sans Thai","Segoe UI",Tahoma,Arial,sans-serif;
   --accent:#fb8a3c;--accent-ink:#151515;--surface:#202020;--body:#121212;--text:#f4f4f4;--muted:#b2b2b2;
   --line:#393939;--header:#111111;--side:#191919;--side-text:#f2f2f2;--side-line:#383838;--header-muted:#b9b9b9;
   --shadow:none;--shimmer-base:#252525;--shimmer-hi:#383838;
