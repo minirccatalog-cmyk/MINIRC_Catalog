@@ -385,11 +385,11 @@ function App(){
   if(max)chips.push(['≤ ฿'+max,()=>setMax('')]);
   if(spec)chips.push([spec.split('|||')[1],()=>setSpec('')]);
   const status=(p:Product)=>w[p.availability as 'in_stock'|'out_of_stock'|'preorder']||w.unknown;
-  // A separate default hero is used for Stealth; an administrator's banner always wins.
+  // Keep the shop's logo hero banner in both themes; an administrator's banner always wins.
   const stealth=theme==='performance';
   const stealthDefault=stealth&&!board.site.heroImageKey&&(!board.site.heroImageUrl||board.site.heroImageUrl==='/hero-banner.jpg');
-  const heroSrc=stealthDefault?'/hero-stealth.webp':(board.site.heroImageUrl||'/hero-banner.jpg');
-  const heroMobileSrc=stealthDefault?heroSrc:(board.site.heroImageKey&&board.site.heroImageUrl?board.site.heroImageUrl:'/hero-banner-mobile.jpg');
+  const heroSrc=board.site.heroImageUrl||'/hero-banner.jpg';
+  const heroMobileSrc=board.site.heroImageKey&&board.site.heroImageUrl?board.site.heroImageUrl:'/hero-banner-mobile.jpg';
   const stealthTitle=board.site.heroTitle[lang]===defaultSite.heroTitle[lang]?(lang==='th'?'พร้อมบินในแบบของคุณ':'Ready to fly your way'):board.site.heroTitle[lang];
   const preferredCategoryPatterns=[/aircraft|airplane|เครื่องบิน/i,/motor|มอเตอร์/i,/radio|transmitter|วิทยุ|รีโมท/i,/servo|เซอร์โว/i,/propeller|ใบพัด/i];
   const categoryRank=(c:typeof topCategories[number])=>{
