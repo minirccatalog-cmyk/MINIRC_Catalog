@@ -385,18 +385,9 @@ function App(){
   if(max)chips.push(['≤ ฿'+max,()=>setMax('')]);
   if(spec)chips.push([spec.split('|||')[1],()=>setSpec('')]);
   const status=(p:Product)=>w[p.availability as 'in_stock'|'out_of_stock'|'preorder']||w.unknown;
-  // Keep the shop's logo hero banner in both themes; an administrator's banner always wins.
-  const stealth=theme==='performance';
-  const stealthDefault=stealth&&!board.site.heroImageKey&&(!board.site.heroImageUrl||board.site.heroImageUrl==='/hero-banner.jpg');
+  // Keep identical layout and content across Light & Dark; toggling changes only theme styling.
   const heroSrc=board.site.heroImageUrl||'/hero-banner.jpg';
   const heroMobileSrc=board.site.heroImageKey&&board.site.heroImageUrl?board.site.heroImageUrl:'/hero-banner-mobile.jpg';
-  const stealthTitle=board.site.heroTitle[lang]===defaultSite.heroTitle[lang]?(lang==='th'?'พร้อมบินในแบบของคุณ':'Ready to fly your way'):board.site.heroTitle[lang];
-  const preferredCategoryPatterns=[/aircraft|airplane|เครื่องบิน/i,/motor|มอเตอร์/i,/radio|transmitter|วิทยุ|รีโมท/i,/servo|เซอร์โว/i,/propeller|ใบพัด/i];
-  const categoryRank=(c:typeof topCategories[number])=>{
-    const rank=preferredCategoryPatterns.findIndex(pattern=>pattern.test(c.id+' '+c.name.th+' '+c.name.en));
-    return rank<0?99:rank;
-  };
-  const stealthCategories=stealth&&view==='home'?[...topCategories].sort((a,b)=>categoryRank(a)-categoryRank(b)).slice(0,5):[];
   const heroStyle={
     '--hero-img':`url("${board.site.heroImageUrl||'/hero-banner.jpg'}")`,
     '--hero-shift':`${Math.round(heroProgress*26)}px`,
@@ -442,7 +433,7 @@ function App(){
         </div>
       </div>
     </header>
-    {view==='home'&&<section className={'hero-banner'+(stealthDefault?' hero-stealth':'')} style={heroStyle} aria-label={board.site.heroTitle[lang]}>
+    {view==='home'&&<section className="hero-banner" style={heroStyle} aria-label={board.site.heroTitle[lang]}>
       <HeroArtwork
         key={heroSrc+'|'+heroMobileSrc+'|'+(board.site.heroImageKey||'')+'|'+(boardInitial?'pending':'ready')}
         pending={boardInitial}
@@ -453,7 +444,6 @@ function App(){
       <div className="hero-bar">
         <div className="hero-bar-inner">
           <div className="hero-bar-copy">
-            {stealthDefault&&<h1 className="stealth-hero-title">{stealthTitle}</h1>}
             <p className="hero-bar-sub">{board.site.heroSubtitle[lang]}</p>
             <p className="hero-bar-hours"><Clock size={13} aria-hidden="true"/><span>{lang==='th'?'เปิดทำการ: ':'Hours: '}{SHOP_HOURS[lang]}</span></p>
           </div>
@@ -486,17 +476,6 @@ function App(){
 
       <main className="main">
         {view==='home'?<>
-          {stealthCategories.length>0&&<section className="stealth-categories" aria-label={w.categories}>
-            <div className="stealth-categories-head"><h2>{w.categories}</h2><button type="button" className="board-cta-link" onClick={()=>choose('')}>{w.all}<ArrowRight size={16}/></button></div>
-            <div className="stealth-categories-grid">{stealthCategories.map(c=>{
-              const Icon=icons[c.id]||Package;
-              const example=data.products.find(p=>(p.category===c.id||childCategories[c.id]?.some(child=>child.id===p.category))&&(p.images.length>0||p.demoTile!==undefined));
-              return <button key={c.id} type="button" className="stealth-category" onClick={()=>choose(c.id)}>
-                <div className="stealth-category-art" aria-hidden="true">{example?<Pic p={example} lang={lang}/>:<Icon size={42} strokeWidth={1.25}/>}</div>
-                <span className="stealth-category-label">{c.name[lang]}<ChevronRight size={17}/></span>
-              </button>;
-            })}</div>
-          </section>}
           <ResourceNav lang={lang} onOpen={goResources}/><Board
           posts={board.posts}
           products={data.products}
