@@ -53,10 +53,10 @@ const SHOP_FB_ICON=<svg width="18" height="18" viewBox="0 0 24 24" fill="current
 function ContactLinks({lang,compact=false,info}:{lang:Lang;compact?:boolean;info?:ShopInfo['contact']}){
   const lineId=info?.lineId||SHOP_LINE_ID,lineUrl=info?.lineUrl||SHOP_LINE_URL;
   const fbName=info?.facebookName||'MINI RC',fbUrl=info?.facebookUrl||SHOP_FB_URL;
-  const tel=info?.phonePrimary||SHOP_TEL,telAlt=info?.phoneBackup||SHOP_TEL_ALT;
+  const tel=info?.phonePrimary??SHOP_TEL,telAlt=info?.phoneBackup??SHOP_TEL_ALT;
   const toTelHref=(n:string)=>{const d=n.replace(/[^0-9+]/g,'');return 'tel:'+(d.startsWith('0')?'+66'+d.slice(1):d)};
   const telHref=toTelHref(tel),telAltHref=toTelHref(telAlt);
-  return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={lineUrl} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+lineId}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{lineId}</small></span></a><a className="shop-fb" href={fbUrl} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'ติดตาม Facebook '+fbName:'Follow Facebook '+fbName}>{SHOP_FB_ICON}<span><strong>Facebook</strong><small>{fbName}</small></span></a><a className="shop-phone" href={telHref} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+tel}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{tel}</small></span></a><a className="shop-phone shop-phone-alt" href={telAltHref} aria-label={(lang==='th'?'เบอร์สำรอง ':'Alternate phone ')+telAlt}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'เบอร์สำรอง':'Alternate phone'}</strong><small>{telAlt}</small></span></a></div>;
+  return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={lineUrl} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+lineId}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{lineId}</small></span></a><a className="shop-fb" href={fbUrl} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'ติดตาม Facebook '+fbName:'Follow Facebook '+fbName}>{SHOP_FB_ICON}<span><strong>Facebook</strong><small>{fbName}</small></span></a>{tel&&<a className="shop-phone" href={telHref} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+tel}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{tel}</small></span></a>}{telAlt&&<a className="shop-phone shop-phone-alt" href={telAltHref} aria-label={(lang==='th'?'เบอร์สำรอง ':'Alternate phone ')+telAlt}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'เบอร์สำรอง':'Alternate phone'}</strong><small>{telAlt}</small></span></a>}</div>;
 }
 function ContactMenu({lang,info}:{lang:Lang;info?:ShopInfo['contact']}){const label=lang==='th'?'ติดต่อร้าน':'Contact shop';return <details className="contact-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}><summary aria-label={label} title={label}><MessageCircle size={21} aria-hidden="true"/><span>{label}</span></summary><div className="contact-popover"><ContactLinks lang={lang} info={info}/></div></details>}
 
@@ -386,6 +386,18 @@ function App(){
   if(spec)chips.push([spec.split('|||')[1],()=>setSpec('')]);
   const status=(p:Product)=>w[p.availability as 'in_stock'|'out_of_stock'|'preorder']||w.unknown;
   // Keep identical layout and content across Light & Dark; toggling changes only theme styling.
+  // All storefront contact surfaces share the same settings payload.
+  const shopContact=board.shopInfo?.contact;
+  const shopLineId=shopContact?.lineId||SHOP_LINE_ID;
+  const shopLineUrl=shopContact?.lineUrl||SHOP_LINE_URL;
+  const shopFacebookName=shopContact?.facebookName||'MINI RC';
+  const shopFacebookUrl=shopContact?.facebookUrl||SHOP_FB_URL;
+  const shopPhone=shopContact?.phonePrimary??SHOP_TEL;
+  const shopHours=board.shopInfo?.hours;
+  const weekdayHours=shopHours?.weekdays?.[lang]||'09:00–17:00';
+  const saturdayHours=shopHours?.saturday?.[lang]||'09:00–15:00';
+  const sundayHours=shopHours?.sunday?.[lang]||(lang==='th'?'หยุดทำการ':'Closed');
+  const hoursSummary=shopHours?(lang==='th'?`จ.–ศ. ${weekdayHours} · ส. ${saturdayHours} · อา. ${sundayHours}`:`Mon–Fri ${weekdayHours} · Sat ${saturdayHours} · Sun ${sundayHours}`):SHOP_HOURS[lang];
   const heroSrc=board.site.heroImageUrl||'/hero-banner.jpg';
   const heroMobileSrc=board.site.heroImageKey&&board.site.heroImageUrl?board.site.heroImageUrl:'/hero-banner-mobile.jpg';
   const heroStyle={
@@ -418,7 +430,7 @@ function App(){
           </div>}
         </div>
         <div className="header-actions">
-          {view!=='home'&&<ContactMenu lang={lang}/>}
+          {view!=='home'&&<ContactMenu lang={lang} info={shopContact}/>}
           <details className="utility-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
             <summary aria-label={lang==='th'?'การตั้งค่า':'Settings'} title={lang==='th'?'การตั้งค่า':'Settings'}><MoreVertical size={22}/></summary>
             <div className="utility-popover">
@@ -445,12 +457,12 @@ function App(){
         <div className="hero-bar-inner">
           <div className="hero-bar-copy">
             <p className="hero-bar-sub">{board.site.heroSubtitle[lang]}</p>
-            <p className="hero-bar-hours"><Clock size={13} aria-hidden="true"/><span>{lang==='th'?'เปิดทำการ: ':'Hours: '}{SHOP_HOURS[lang]}</span></p>
+            <p className="hero-bar-hours"><Clock size={13} aria-hidden="true"/><span>{lang==='th'?'เปิดทำการ: ':'Hours: '}{hoursSummary}</span></p>
           </div>
           <div className="hero-ctas">
             <button type="button" className="primary hero-btn-primary" onClick={goCatalog}><span>{lang==='th'?'ดูแคตตาล็อกสินค้า':'Browse catalogue'}</span><ArrowRight size={17}/></button>
-            <a className="hero-btn-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/><span>{lang==='th'?'แชท LINE':'LINE'} {SHOP_LINE_ID}</span></a>
-            <a className="hero-btn-fb" href={SHOP_FB_URL} target="_blank" rel="noopener noreferrer" aria-label="Facebook MINI RC">{SHOP_FB_ICON}<span>Facebook</span></a>
+            <a className="hero-btn-line" href={shopLineUrl} target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/><span>{lang==='th'?'แชท LINE':'LINE'} {shopLineId}</span></a>
+            <a className="hero-btn-fb" href={shopFacebookUrl} target="_blank" rel="noopener noreferrer" aria-label={'Facebook '+shopFacebookName}>{SHOP_FB_ICON}<span>Facebook</span></a>
           </div>
         </div>
       </div>
@@ -493,7 +505,7 @@ function App(){
           onOpenSku={openSku}
           money={p=>money(p,lang,w.contact)}
           statusLabel={status}
-        /></>:view!=='catalog'?<ShopResources key={view} view={view} lang={lang} lineUrl={board.shopInfo?.contact?.lineUrl||SHOP_LINE_URL} shopInfo={board.shopInfo} onOpen={goResources} onSearch={searchResourceProduct}/>:<>
+        /></>:view!=='catalog'?<ShopResources key={view} view={view} lang={lang} lineUrl={shopLineUrl} shopInfo={board.shopInfo} onOpen={goResources} onSearch={searchResourceProduct}/>:<>
           <div className="breadcrumbs"><button onClick={goHome}>{w.home}</button><ChevronRight size={13}/><button onClick={clear}>{w.products}</button>{category&&<><ChevronRight size={13}/><span>{categoryName(category)}</span></>}</div>
           <div className="title-row"><h1>{category?categoryName(category):w.all}<i/></h1>{data.demo&&<span className="demo-label"><Info size={15}/>{w.demo}</span>}</div>
           <div className="toolbar" ref={catalogTopRef}><div className="total"><strong>{loading&&!hasLoaded?'…':total}</strong> {w.count}</div><button className="mobile-filter" onClick={()=>openDrawer('filters')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='filters'}><SlidersHorizontal size={17}/>{w.filters}</button>{any&&<button className="toolbar-clear" onClick={clear}>{w.clear}</button>}<label className="sort"><span>{w.sort}</span><select value={sort} onChange={e=>{setPage(1);setSort(e.target.value as Sort)}}><option value="featured">{w.featured}</option><option value="price-asc">{w.priceAsc}</option><option value="price-desc">{w.priceDesc}</option><option value="name">{w.name}</option></select></label></div>
@@ -517,19 +529,19 @@ function App(){
           <div className="footer-schedule">
             <div className="footer-section-title"><Clock size={16} aria-hidden="true"/>{lang==='th'?'เวลาให้บริการ':'Business hours'}</div>
             <dl className="footer-hours-list">
-              <div><dt>{lang==='th'?'จันทร์–ศุกร์':'Monday–Friday'}</dt><dd>{board.shopInfo?.hours?.weekdays?.[lang]||'09:00–17:00'}</dd></div>
-              <div><dt>{lang==='th'?'เสาร์':'Saturday'}</dt><dd>{board.shopInfo?.hours?.saturday?.[lang]||'09:00–15:00'}</dd></div>
-              <div><dt>{lang==='th'?'อาทิตย์':'Sunday'}</dt><dd className="footer-closed">{board.shopInfo?.hours?.sunday?.[lang]||(lang==='th'?'หยุดทำการ':'Closed')}</dd></div>
+              <div><dt>{lang==='th'?'จันทร์–ศุกร์':'Monday–Friday'}</dt><dd>{weekdayHours}</dd></div>
+              <div><dt>{lang==='th'?'เสาร์':'Saturday'}</dt><dd>{saturdayHours}</dd></div>
+              <div><dt>{lang==='th'?'อาทิตย์':'Sunday'}</dt><dd className="footer-closed">{sundayHours}</dd></div>
             </dl>
             <small className="footer-hours-note">{board.shopInfo?.hours?.note?.[lang]||SHOP_HOURS_NOTE[lang]}</small>
           </div>
         </div>
-        <div className="footer-contact"><div className="footer-section-title">{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</div><ContactLinks lang={lang} compact info={board.shopInfo?.contact}/></div>
+        <div className="footer-contact"><div className="footer-section-title">{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</div><ContactLinks lang={lang} compact info={shopContact}/></div>
         <div className="footer-credit"><span>© {new Date().getFullYear()} MINI RC. All rights reserved.</span><span>Designed &amp; Developed by <strong>PHANToM</strong></span></div>
       </div>
     </footer>
 
-    <dialog className="detail-dialog" ref={dialog} onCancel={e=>{e.preventDefault();setActive(null)}} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang} full={nav.galleryFull} onFullChange={nav.setGalleryFull}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
+    <dialog className="detail-dialog" ref={dialog} onCancel={e=>{e.preventDefault();setActive(null)}} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang} full={nav.galleryFull} onFullChange={nav.setGalleryFull}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact info={shopContact}/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
 
     {captureProduct&&<ShareCard
       product={captureProduct}
@@ -537,8 +549,8 @@ function App(){
       statusText={status(captureProduct)}
       priceText={money(captureProduct,lang,w.contact)}
       lang={lang}
-      lineId={SHOP_LINE_ID}
-      tel={SHOP_TEL}
+      lineId={shopLineId}
+      tel={shopPhone}
       onClose={()=>setCaptureProduct(null)}
     />}
   </div>;

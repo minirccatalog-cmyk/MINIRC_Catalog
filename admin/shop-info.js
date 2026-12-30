@@ -34,6 +34,37 @@ const DEFAULT_INFO = {
 
 let info = structuredClone(DEFAULT_INFO);
 let loaded = false;
+let busy = false;
+
+function updateControls() {
+  for (const id of ['siSaveBtn','siAddDownloadBtn','siAddComboBtn']) {
+    const el = $(id);
+    if (el) el.disabled = busy || !loaded;
+  }
+  if ($('siReloadBtn')) $('siReloadBtn').disabled = busy;
+}
+function nextComboId() {
+  const used = new Set(info.combos.map(c => c.id));
+  let i = 1;
+  while (used.has('combo-' + i)) i++;
+  return 'combo-' + i;
+}
+function validatePayload(payload) {
+  const isHttp = value => {
+    try { const u = new URL(value); return u.protocol === 'https:' || u.protocol === 'http:'; } catch { return false; }
+  };
+  if (payload.downloads.length > 50 || payload.combos.length > 50) throw Error('จำกัดดาวน์โหลดและ Combo Set อย่างละ 50 รายการ');
+  payload.downloads.forEach((d, i) => {
+    if (!d.name?.trim() || !isHttp(d.url)) throw Error('รายการดาวน์โหลด #' + (i + 1) + ': กรุณาระบุชื่อและลิงก์ที่ถูกต้อง');
+  });
+  const ids = new Set();
+  payload.combos.forEach((c, i) => {
+    if (!c.name?.trim() || !/^[a-zA-Z0-9_-]{1,80}$/.test(c.id)) throw Error('Combo Set #' + (i + 1) + ': กรุณาระบุชื่อและรหัสชุดที่ถูกต้อง');
+    if (ids.has(c.id)) throw Error('รหัส Combo Set ซ้ำ: ' + c.id);
+    ids.add(c.id);
+    if (c.parts?.length > 20) throw Error('Combo Set #' + (i + 1) + ': จำกัด 20 ชิ้นส่วน');
+  });
+}
 
 function mk(tag, cls, text) {
   const el = document.createElement(tag);
@@ -232,11 +263,16 @@ function collectPayload() {
 }
 
 async function loadShopInfo() {
+  if (busy) return;
+  busy = true;
+  loaded = false;
+  updateControls();
   const status = $('shopInfoStatus');
   if (status) status.textContent = 'กำลังโหลดข้อมูลร้านค้า...';
   try {
     const res = await rpc('adminShopInfoGet');
-    if (res && typeof res === 'object') {
+    if (!res || typeof res !== 'object' || !res.contact || !res.hours || !res.location || !Array.isArray(res.downloads) || !Array.isArray(res.combos)) throw Error('ข้อมูลร้านค้าไม่ครบ กรุณาลองโหลดใหม่');
+    {
       info = {
         contact: { ...DEFAULT_INFO.contact, ...(res.contact || {}) },
         hours: { ...DEFAULT_INFO.hours, ...(res.hours || {}) },
@@ -251,28 +287,39 @@ async function loadShopInfo() {
   } catch (e) {
     if (status) status.textContent = 'โหลดไม่สำเร็จ: ' + e.message;
     notice('โหลดข้อมูลร้านค้าไม่สำเร็จ: ' + e.message, true);
+  } finally {
+    busy = false;
+    updateControls();
   }
 }
 
 async function saveShopInfo() {
+  if (!loaded || busy) return;
+  busy = true;
+  updateControls();
   const btn = $('siSaveBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'กำลังบันทึก...'; }
   try {
     const payload = collectPayload();
+    validatePayload(payload);
     const res = await rpc('adminShopInfoSave', payload);
-    if (res?.shopInfo) info = res.shopInfo;
+    if (!res?.ok || !res.shopInfo) throw Error('ระบบไม่ได้ยืนยันการบันทึก');
+    info = res.shopInfo;
     populateFields();
     notice(res?.source === 'sheet'
-      ? 'บันทึกข้อมูลร้านค้าลง Google Sheet สำเร็จ (จะซิงก์เข้า D1 เมื่อพร้อม)'
+      ? 'บันทึกข้อมูลร้านค้าลง Google Sheet สำเร็จ (ตรวจสอบการซิงก์เมื่อ D1 กลับมา)'
       : 'บันทึกข้อมูลร้านค้าสำเร็จ');
   } catch (e) {
     notice('บันทึกไม่สำเร็จ: ' + e.message, true);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'บันทึกข้อมูลร้านค้า'; }
+    busy = false;
+    if (btn) btn.textContent = 'บันทึกข้อมูลร้านค้า';
+    updateControls();
   }
 }
 
 function wire() {
+  updateControls();
   const nav = document.querySelector('.nav-item[data-view="shopInfo"]');
   if (nav) nav.addEventListener('click', () => { if (!loaded) loadShopInfo(); });
   if ($('siReloadBtn')) $('siReloadBtn').onclick = loadShopInfo;
@@ -282,7 +329,7 @@ function wire() {
     renderDownloads();
   };
   if ($('siAddComboBtn')) $('siAddComboBtn').onclick = () => {
-    info.combos.push({ id: 'combo-' + (info.combos.length + 1), name: '', parts: [{ th: '', en: '' }], searchTerms: [''] });
+    info.combos.push({ id: nextComboId(), name: '', parts: [{ th: '', en: '' }], searchTerms: [''] });
     renderCombos();
   };
 }

@@ -16,8 +16,8 @@ export function ResourceNav({lang,onOpen,current}:{lang:Lang;onOpen:(v:ResourceV
 }
 export default function ShopResources({view,lang,lineUrl,shopInfo,onOpen,onSearch}:{view:ResourceView;lang:Lang;lineUrl:string;shopInfo?:ShopInfo;onOpen:(v:ResourceView)=>void;onSearch:(v:string)=>void}){
  const w=labels[lang], [filter,setFilter]=useState<'all'|'simulator'|'manual'>('all'),[query,setQuery]=useState(''),[copied,setCopied]=useState(''),[mapVisible,setMapVisible]=useState(false);
- const activeDownloads=shopInfo?.downloads?.length?shopInfo.downloads:defaultDownloads;
- const activeCombos=shopInfo?.combos?.length?shopInfo.combos:defaultCombos;
+ const activeDownloads=Array.isArray(shopInfo?.downloads)?shopInfo.downloads:defaultDownloads;
+ const activeCombos=Array.isArray(shopInfo?.combos)?shopInfo.combos:defaultCombos;
  const loc=shopInfo?.location;
  const mapName=loc?.shopName||'MINI RC Shop';
  const mapAddr=loc?.address?.[lang]||SHOP_ADDRESS[lang];
@@ -37,7 +37,7 @@ export default function ShopResources({view,lang,lineUrl,shopInfo,onOpen,onSearc
  {resources.length===0&&<p role="status">{w.empty}</p>}</>}
  {view==='combos'&&<>
  <p className="resource-note">{w.comboNote}</p>
- <div className="resource-grid">{activeCombos.map(c=>{const text=[c.name,...c.parts.map(p=>p[lang]),w.inquire].join('\n');return <article key={c.id} className="resource-card combo-card"><div className="resource-symbol"><Package/></div><div><small>COMBO SET</small><h2>{c.name}</h2><ul>{c.parts.map((part,i)=><li key={i}><span>{part[lang]}</span><button type="button" onClick={()=>onSearch(c.searchTerms[i]||part[lang])} aria-label={w.browse+' '+part[lang]}><Search size={16}/></button></li>)}</ul></div><div className="resource-actions"><button className="resource-action secondary" type="button" onClick={()=>copy(c.id,text)}>{copied===c.id?<Check size={17}/>:<Copy size={17}/>} {copied===c.id?w.copied:w.copy}</button><a className="resource-action" href={lineUrl} target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/>{w.inquire}</a></div></article>})}</div></>}
+ <div className="resource-grid">{activeCombos.map(c=>{const text=[c.name,...c.parts.map(p=>p[lang]),w.inquire].join('\n');return <article key={c.id} className="resource-card combo-card"><div className="resource-symbol"><Package/></div><div><small>COMBO SET</small><h2>{c.name}</h2><ul>{c.parts.map((part,i)=><li key={i}><span>{part[lang]}</span><button type="button" onClick={()=>onSearch(c.searchTerms[i]||part[lang])} aria-label={w.browse+' '+part[lang]}><Search size={16}/></button></li>)}</ul></div><div className="resource-actions"><button className="resource-action secondary" type="button" onClick={()=>copy(c.id,text)}>{copied===c.id?<Check size={17}/>:<Copy size={17}/>} {copied===c.id?w.copied:w.copy}</button><a className="resource-action" href={lineUrl} target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/>{w.inquire}</a></div></article>})}</div>{activeCombos.length===0&&<p role="status">{w.empty}</p>}</>}
  {view==='location'&&<article className="resource-card location-card"><div className="location-copy"><div className="resource-symbol"><MapPin/></div><div><h2>{mapName}</h2><p>{mapAddr}</p><p className="resource-note">{mapNote}</p></div></div>
  {mapVisible?<iframe className="shop-map-frame" title={w.location} src={mapEmbed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen/>:<button type="button" className="shop-map-placeholder" onClick={()=>setMapVisible(true)}><MapPin size={34}/><strong>{w.showMap}</strong></button>}
  <div className="resource-actions"><a className="resource-action secondary" href={mapUrl} target="_blank" rel="noopener noreferrer"><MapPin size={17}/>{w.openMap}</a><a className="resource-action" href={dirUrl} target="_blank" rel="noopener noreferrer"><Navigation size={17}/>{w.directions}</a></div></article>}
