@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
-import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame,Clock} from 'lucide-react';
+import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame,Clock,PlayCircle} from 'lucide-react';
 import type {BoardData,Catalog,Lang,Localized,Product} from './types';
 import {defaultSite,demo,demoBoard} from './demo';
 import Gallery,{Pic} from './Gallery';
@@ -99,11 +99,11 @@ function App(){
   const [theme,setTheme]=useState<Theme>(()=>local('minirc-theme')==='performance'?'performance':'industrial');
   const [gridCols,setGridCols]=useState<GridCols>(()=>{const s=local('minirc-mobile-cols');return s==='2'?2:s==='4'?4:3});
   const deepLink=useRef(new URLSearchParams(location.search).get('product'));
-  const [q,setQ]=useState(deepLink.current||''),[category,setCategory]=useState(''),[brand,setBrand]=useState(''),[stock,setStock]=useState(false),[max,setMax]=useState(''),[sort,setSort]=useState<Sort>('featured'),[spec,setSpec]=useState('');
-  const nav=useShopHistory(deepLink.current?'catalog':'home',(()=>{try{const n=Number(sessionStorage.getItem('minirc-catalog-page'));return Number.isInteger(n)&&n>=1?n:1}catch{return 1}})(),{q,category,brand,stock,max,spec,sort},f=>{deepLink.current=null;setFuzzyOpen(false);setQ(f.q);setCategory(f.category);setBrand(f.brand);setStock(f.stock);setMax(f.max);setSpec(f.spec);setSort(f.sort)});
+  const [q,setQ]=useState(deepLink.current||''),[category,setCategory]=useState(''),[brand,setBrand]=useState(''),[stock,setStock]=useState(false),[hasVideo,setHasVideo]=useState(false),[max,setMax]=useState(''),[sort,setSort]=useState<Sort>('featured'),[spec,setSpec]=useState('');
+  const nav=useShopHistory(deepLink.current?'catalog':'home',(()=>{try{const n=Number(sessionStorage.getItem('minirc-catalog-page'));return Number.isInteger(n)&&n>=1?n:1}catch{return 1}})(),{q,category,brand,stock,hasVideo,max,spec,sort},f=>{deepLink.current=null;setFuzzyOpen(false);setQ(f.q);setCategory(f.category);setBrand(f.brand);setStock(f.stock);setHasVideo(!!f.hasVideo);setMax(f.max);setSpec(f.spec);setSort(f.sort)});
   const {view,setView,captureProduct,setCaptureProduct,page,setPage,goPage,drawer,drawerMode,active,setActive,openDrawer,closeDrawer}=nav;
   const [shareStatus,setShareStatus]=useState('');
-  useEffect(()=>nav.syncFilters({q,category,brand,stock,max,spec,sort}),[q,category,brand,stock,max,spec,sort]);
+  useEffect(()=>nav.syncFilters({q,category,brand,stock,hasVideo,max,spec,sort}),[q,category,brand,stock,hasVideo,max,spec,sort]);
 
   const catalogTopRef=useRef<HTMLDivElement>(null);
   const [loadedPage,setLoadedPage]=useState(page);
@@ -244,10 +244,10 @@ function App(){
   useEffect(()=>{
     if(import.meta.env.DEV||search.q!==q||search.max!==max)return;
     const c=new AbortController();
-    const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',max:search.max,sort,spec,page:String(page),lang});
+    const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',video:hasVideo?'1':'0',max:search.max,sort,spec,page:String(page),lang});
     const key=params.toString();
     const hit=cache.current.get(key);
-    const filters=JSON.stringify([category,brand,stock,search.max,sort,spec,lang]);
+    const filters=JSON.stringify([category,brand,stock,hasVideo,search.max,sort,spec,lang]);
     const previous=presented.current;
     const kind:LoadMotion=!previous?'initial':previous.q!==search.q?'search':previous.filters!==filters?'filter':previous.page!==page?(page>previous.page?'next':'prev'):'refresh';
     setPendingMotion(kind);
@@ -293,7 +293,7 @@ function App(){
       present(result);
     })().finally(()=>{if(!c.signal.aborted)setLoading(false)});
     return()=>c.abort();
-  },[search,q,max,category,brand,stock,sort,spec,page,retry,lang]);
+  },[search,q,max,category,brand,stock,hasVideo,sort,spec,page,retry,lang]);
 
   // Only prefetch the next page after the visitor actually starts paging.
   useIdlePrefetch(()=>{
@@ -302,7 +302,7 @@ function App(){
     if(connection?.saveData||connection?.effectiveType?.includes('2g'))return;
     const totalPages=Math.max(1,Math.ceil((data.total??data.products.length)/PAGE));
     if(page>=totalPages)return;
-    const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',max:search.max,sort,spec,page:String(page+1),lang});
+    const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',video:hasVideo?'1':'0',max:search.max,sort,spec,page:String(page+1),lang});
     const k=params.toString(),hit=cache.current.get(k);
     if(hit&&Date.now()-hit.time<CACHE_TTL)return;
     const controller=new AbortController(),identity=cacheRevision.current;
@@ -313,7 +313,7 @@ function App(){
       }
     }).catch(()=>{});
     return()=>controller.abort();
-  },[view,page,loading,error,hasLoaded,usingFallback,data.total,data.revision,search.q,search.max,category,brand,stock,sort,spec,lang]);
+  },[view,page,loading,error,hasLoaded,usingFallback,data.total,data.revision,search.q,search.max,category,brand,stock,hasVideo,sort,spec,lang]);
 
   useEffect(()=>{if(active){setShareStatus('');dialog.current?.showModal()}else dialog.current?.close()},[active]);
 
@@ -328,8 +328,8 @@ function App(){
     return map;
   },[data.categories]);
   const categoryName=(id:string)=>data.categories.find(c=>c.id===id)?.name[lang]||id;
-  const allowed=(x:Product)=>{const term=q.trim().toLocaleLowerCase();return (!category||x.category===category)&&(!brand||x.brand===brand)&&(!stock||x.availability==='in_stock')&&(!max||(x.price!==null&&x.price<=Number(max)))&&(!spec||x.specs.some(s=>s.label.en+'|||'+s.value.en===spec))&&(!term||[x.name.th,x.name.en,x.sku,x.brand,...x.specs.flatMap(s=>[s.value.th,s.value.en])].join(' ').toLocaleLowerCase().includes(term))};
-  const demoFiltered=useMemo(()=>{const list=data.products.filter(allowed);if(sort==='price-asc')list.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));if(sort==='price-desc')list.sort((a,b)=>(b.price??-1)-(a.price??-1));if(sort==='name')list.sort((a,b)=>a.name[lang].localeCompare(b.name[lang],lang));return list},[data,q,category,brand,stock,max,sort,spec,lang]);
+  const allowed=(x:Product)=>{const term=q.trim().toLocaleLowerCase();return (!category||x.category===category)&&(!brand||x.brand===brand)&&(!stock||x.availability==='in_stock')&&(!hasVideo||!!x.videoUrl?.trim())&&(!max||(x.price!==null&&x.price<=Number(max)))&&(!spec||x.specs.some(s=>s.label.en+'|||'+s.value.en===spec))&&(!term||[x.name.th,x.name.en,x.sku,x.brand,...x.specs.flatMap(s=>[s.value.th,s.value.en])].join(' ').toLocaleLowerCase().includes(term))};
+  const demoFiltered=useMemo(()=>{const list=data.products.filter(allowed);if(sort==='price-asc')list.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));if(sort==='price-desc')list.sort((a,b)=>(b.price??-1)-(a.price??-1));if(sort==='name')list.sort((a,b)=>a.name[lang].localeCompare(b.name[lang],lang));return list},[data,q,category,brand,stock,hasVideo,max,sort,spec,lang]);
   const total=import.meta.env.DEV?demoFiltered.length:(data.total??data.products.length);
   const products=import.meta.env.DEV?demoFiltered.slice((page-1)*PAGE,page*PAGE):data.products;
   const pages=Math.max(1,Math.ceil(total/PAGE));
@@ -352,11 +352,11 @@ function App(){
   function goHome(){setView('home');window.scrollTo({top:0,behavior:'smooth'})}
   function goCatalog(){setView('catalog');window.scrollTo({top:0,behavior:'smooth'})}
   function goResources(v:ResourceView){setView(v);setFuzzyOpen(false);window.scrollTo({top:0,behavior:'smooth'})}
-  function searchResourceProduct(term:string){setQ(term);setCategory('');setBrand('');setStock(false);setMax('');setSpec('');setPage(1);setFuzzyOpen(false);goCatalog()}
+  function searchResourceProduct(term:string){setQ(term);setCategory('');setBrand('');setStock(false);setHasVideo(false);setMax('');setSpec('');setPage(1);setFuzzyOpen(false);goCatalog()}
   function openSku(sku:string){
     const hit=data.products.find(p=>p.sku.toLowerCase()===sku.toLowerCase());
     if(hit){setActive(hit);return}
-    setQ(sku);setCategory('');setBrand('');setStock(false);setMax('');setSpec('');setPage(1);
+    setQ(sku);setCategory('');setBrand('');setStock(false);setHasVideo(false);setMax('');setSpec('');setPage(1);
     deepLink.current=sku;
     setView('catalog');
     window.scrollTo({top:0,behavior:'smooth'});
@@ -369,12 +369,13 @@ function App(){
     setPage(1);setCategory(id);setBrand('');setSpec('');setView('catalog',true);
     setExpandedCat(prev=>isSame&&prev===id?null:id);
   }
-  function clear(){deepLink.current=null;const u=new URL(location.href);if(u.searchParams.has('product')){u.searchParams.delete('product');history.replaceState(history.state,'',u)}setQ('');setCategory('');setBrand('');setStock(false);setMax('');setSpec('');setSort('featured');setPage(1)}
-  const any=Boolean(q||category||brand||stock||max||spec);
+  function clear(){deepLink.current=null;const u=new URL(location.href);if(u.searchParams.has('product')){u.searchParams.delete('product');history.replaceState(history.state,'',u)}setQ('');setCategory('');setBrand('');setStock(false);setHasVideo(false);setMax('');setSpec('');setSort('featured');setPage(1)}
+  const any=Boolean(q||category||brand||stock||hasVideo||max||spec);
   const chips:[string,()=>void][]=[];
   if(category)chips.push([categoryName(category),()=>choose('')]);
   if(brand)chips.push([brand,()=>setBrand('')]);
   if(stock)chips.push([w.stock,()=>setStock(false)]);
+  if(hasVideo)chips.push([lang==='th'?'มีวิดีโอ':'Has video',()=>setHasVideo(false)]);
   if(max)chips.push(['≤ ฿'+max,()=>setMax('')]);
   if(spec)chips.push([spec.split('|||')[1],()=>setSpec('')]);
   const status=(p:Product)=>w[p.availability as 'in_stock'|'out_of_stock'|'preorder']||w.unknown;
@@ -456,7 +457,7 @@ function App(){
         </nav>
         {view==='catalog'&&<>
           <div className="filter-head"><SlidersHorizontal size={19}/><strong>{w.filters}</strong>{any&&<button className="clear-link" onClick={clear}>{w.clear}</button>}</div>
-          <div className="filter-group"><label>{w.brand}<select value={brand} onChange={e=>{setPage(1);setBrand(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{brands.map(b=><option key={b}>{b}</option>)}</select></label><label>{w.max}<input type="number" min="0" step="100" value={max} onChange={e=>{setPage(1);setMax(e.target.value)}} placeholder="฿ —"/></label><label className="check"><input type="checkbox" checked={stock} onChange={e=>{setPage(1);setStock(e.target.checked)}}/>{w.stock}</label></div>
+          <div className="filter-group"><label>{w.brand}<select value={brand} onChange={e=>{setPage(1);setBrand(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{brands.map(b=><option key={b}>{b}</option>)}</select></label><label>{w.max}<input type="number" min="0" step="100" value={max} onChange={e=>{setPage(1);setMax(e.target.value)}} placeholder="฿ —"/></label><label className="check"><input type="checkbox" checked={stock} onChange={e=>{setPage(1);setStock(e.target.checked)}}/>{w.stock}</label><label className="check"><input type="checkbox" checked={hasVideo} onChange={e=>{setPage(1);setHasVideo(e.target.checked)}}/>{lang==='th'?'เฉพาะสินค้าที่มีวิดีโอ':'Products with video only'}</label></div>
           {facets.map(f=><div className="filter-group" key={f.label.en}><label>{f.label[lang]}<select value={spec.startsWith(f.label.en+'|||')?spec:''} onChange={e=>{setPage(1);setSpec(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{f.values.map(v=><option key={v.en} value={f.label.en+'|||'+v.en}>{v[lang]}</option>)}</select></label></div>)}
           <button className="apply" onClick={()=>closeDrawer()}>{w.apply}</button>
         </>}
@@ -488,7 +489,7 @@ function App(){
           {chips.length>0&&<div className="filter-chips">{chips.map(([label,remove],i)=><button key={i} onClick={()=>{setPage(1);remove()}} aria-label={w.clear+' '+label}>{label}<X size={14}/></button>)}</div>}
           {(loading||changingPage)&&!error&&<span className="motion-sr" role="status">{w.loading}</span>}
           {error&&!changingPage&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}
-          {(!error&&changingPage||loading&&(!hasLoaded||(pendingMotion==='filter'&&showSkeleton)))?<div className={'grid catalog-skeleton-grid'+(changingPage?' catalog-page-skeleton':!showSkeleton?' skeleton-quiet':'')} role="status" aria-label={w.loading} aria-busy="true">{Array.from({length:skeletonCount},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&(changingPage||!products.length)?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div key={motion.id} className={'grid catalog-motion motion-'+motion.kind+(loading?' catalog-retain':'')} aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i<3} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
+          {(!error&&changingPage||loading&&(!hasLoaded||(pendingMotion==='filter'&&showSkeleton)))?<div className={'grid catalog-skeleton-grid'+(changingPage?' catalog-page-skeleton':!showSkeleton?' skeleton-quiet':'')} role="status" aria-label={w.loading} aria-busy="true">{Array.from({length:skeletonCount},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&(changingPage||!products.length)?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div key={motion.id} className={'grid catalog-motion motion-'+motion.kind+(loading?' catalog-retain':'')} aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i<3} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span></div><div className="card-body"><div className="sku">{p.sku}{p.videoUrl?.trim()&&<span className="product-video-tag"><PlayCircle size={14}/>{lang==='th'?'วิดีโอ':'Video'}</span>}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
           {!error&&<Pagination page={page} totalPages={pages} totalItems={total} loading={loading||changingPage} lang={lang} onChange={next=>{goPage(next);scrollToListTop(catalogTopRef.current,74)}}/>}
         </>}
       </main>

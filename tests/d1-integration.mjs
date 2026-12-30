@@ -12,9 +12,11 @@ const payload={schema:1,tables:{Categories:[{Category_ID:'motor',Name_TH:'มอ
 import {rpc,snapshot,routeD1} from '../backend/admin-d1.js';
 import {mirror} from '../backend/mirror.js';
 import {valueHash} from '../backend/rust-merge/field-merge.js';
+sqlite.exec(readFileSync('backend/migration_008_product_video.sql','utf8'));
 await syncCatalog(payload,env);
 sqlite.exec(readFileSync('backend/migration_003_d1_first.sql','utf8'));
-sqlite.exec(readFileSync('backend/migration_008_product_video.sql','utf8'));
+
+sqlite.exec(readFileSync('backend/migration_009_video_mirror.sql','utf8'));
 env.CATALOG_AUTHORITY='d1';
 const token='z'.repeat(64);
 const internalCall=async(path,body,secret=env.SYNC_TOKEN)=>routeD1(new Request('https://x/api/'+path,{method:'POST',headers:{Authorization:'Bearer '+secret},body:JSON.stringify(body)}),env,mirror);

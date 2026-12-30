@@ -4,7 +4,7 @@ import type {ResourceView} from './ShopResources';
 
 export type View='home'|'catalog'|ResourceView;
 type DrawerMode='categories'|'filters';
-export type ShopFilters={q:string;category:string;brand:string;stock:boolean;max:string;spec:string;sort:'featured'|'price-asc'|'price-desc'|'name'};
+export type ShopFilters={q:string;category:string;brand:string;stock:boolean;hasVideo:boolean;max:string;spec:string;sort:'featured'|'price-asc'|'price-desc'|'name'};
 type Nav={filters:ShopFilters;view:View;page:number;drawer:boolean;drawerMode:DrawerMode;active:Product|null;captureProduct:Product|null;boardPost:BoardPost|null;galleryFull:boolean;boardFull:boolean};
 const KEY='minircNavigation';
 const empty={drawer:false,active:null,captureProduct:null,boardPost:null,galleryFull:false,boardFull:false} as const;

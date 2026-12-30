@@ -195,7 +195,8 @@ function sheetAdminSaveProduct(o) {
       Currency: 'THB',
       Availability: availability,
       Status: status,
-      Updated_At: now
+      Updated_At: now,
+      Video_URL: sheetText_(o.Video_URL === undefined ? (existing && existing.data.Video_URL || '') : o.Video_URL, 500, false)
     };
     writeRow_('Products', row, existing ? existing.row : undefined);
 

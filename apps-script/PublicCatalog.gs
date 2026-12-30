@@ -18,6 +18,7 @@ function publicCatalogResponse_(e) {
   const category = String(p.category || '').trim().slice(0, 100);
   const brand = String(p.brand || '').trim().slice(0, 100);
   const stock = p.stock === '1' || p.stock === 'true';
+  const video = p.video === '1' || p.video === 'true';
   const maxRaw = String(p.max || '').trim();
   const max = maxRaw !== '' && Number.isFinite(Number(maxRaw)) ? Number(maxRaw) : null;
   const sort = ['featured', 'price-asc', 'price-desc', 'name'].indexOf(p.sort) >= 0 ? p.sort : 'featured';
@@ -27,7 +28,7 @@ function publicCatalogResponse_(e) {
   const specParts = specRaw ? specRaw.split('|||') : [];
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'pubcat:' + fingerprint_({ q, category, brand, stock, max, sort, lang, page, specRaw }).slice(0, 32);
+  const cacheKey = 'pubcat:' + fingerprint_({ q, category, brand, stock, video, max, sort, lang, page, specRaw }).slice(0, 32);
   try {
     const cached = cache.get(cacheKey);
     if (cached) return bridgeResponse_(JSON.parse(cached));
@@ -85,6 +86,7 @@ function publicCatalogResponse_(e) {
     if (category && cid !== category && childToParent[cid] !== category) return false;
     if (brand && bn !== brand) return false;
     if (stock && r.Availability !== 'in_stock') return false;
+    if (video && !String(r.Video_URL || '').trim()) return false;
     const price = r.Price === '' || r.Price === null || r.Price === undefined ? null : Number(r.Price);
     if (max !== null && (price === null || !Number.isFinite(price) || price > max)) return false;
     const ps = specsByPid[pid] || [];
@@ -145,6 +147,7 @@ function publicCatalogResponse_(e) {
       price: price !== null && Number.isFinite(price) ? price : null,
       currency: String(r.Currency || 'THB'),
       availability: String(r.Availability || 'unknown'),
+      videoUrl: String(r.Video_URL || '').trim(),
       specs: ps.map(s => ({ label: sheetLoc_(s.Label_TH, s.Label_EN), value: sheetLoc_(s.Value_TH, s.Value_EN) })),
       images
     };

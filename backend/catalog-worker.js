@@ -19,7 +19,7 @@ export async function catalog(url,env,stateOverride){
  const q=(qp.get('q')||'').trim().slice(0,80);
  const category=(qp.get('category')||'').slice(0,100);
  const brand=(qp.get('brand')||'').slice(0,100);
- const stock=qp.get('stock')==='1';
+ const stock=qp.get('stock')==='1', video=qp.get('video')==='1';
  const rawMax=qp.get('max')||'';const max=rawMax===''?null:Number(rawMax);
  if(max!==null&&(!Number.isFinite(max)||max<0||max>100000000))return json({error:'Invalid maximum price'},400);
  const sort=qp.get('sort')||'featured', lang=qp.get('lang')==='en'?'en':'th';
@@ -33,6 +33,7 @@ export async function catalog(url,env,stateOverride){
  if(category){conditions.push("(p.category_id=? OR c.parent_id=?)");args.push(category,category)}
  if(brand){conditions.push("b.name=?");args.push(brand)}
  if(stock)conditions.push("p.availability='in_stock'");
+ if(video)conditions.push("TRIM(COALESCE(p.video_url,''))<>''");
  if(max!==null){conditions.push("p.price_minor IS NOT NULL AND p.price_minor<=?");args.push(Math.floor(max*100))}
  if(q){const s='%'+escapeLike(q)+'%';conditions.push("(p.name_th LIKE ? ESCAPE '\\' OR p.name_en LIKE ? ESCAPE '\\' OR p.sku LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM specifications s WHERE s.version=p.version AND s.product_id=p.id AND (s.value_th LIKE ? ESCAPE '\\' OR s.value_en LIKE ? ESCAPE '\\')))");args.push(s,s,s,s,s)}
  if(spec.length===2&&spec[0]&&spec[1]){conditions.push("EXISTS(SELECT 1 FROM specifications s WHERE s.version=p.version AND s.product_id=p.id AND s.label_en=? AND s.value_en=?)");args.push(spec[0],spec[1])}
@@ -41,7 +42,7 @@ export async function catalog(url,env,stateOverride){
  const common=!q&&!qp.get('spec')&&max===null&&url.search.length<220;
  const edge={origin:url.origin};
  const [total,pageRows,metadata,facets]=await Promise.all([
-  revisionMemo(env,state,'public-count',[category,brand,stock,max,q,spec],async()=>{
+  revisionMemo(env,state,'public-count',[category,brand,stock,video,max,q,spec],async()=>{
    const r=await env.DB.prepare('SELECT COUNT(*) count'+from+where).bind(...args).first();
    return r?.count||0;
   },common?edge:{}),
@@ -183,7 +184,7 @@ export default {async fetch(request,env,ctx){
    // Cache only common browse requests, not arbitrary search terms or unbounded query keys.
    const common=!url.searchParams.get('q')&&!url.searchParams.get('spec')&&!url.searchParams.get('max')&&url.search.length<220;
    if(common&&typeof caches!=='undefined'){
-    const u=new URL(url.origin+'/api/catalog');for(const k of ['category','brand','stock','sort','page','lang']){const value=url.searchParams.get(k);if(value)u.searchParams.set(k,value)}u.searchParams.set('_rev',String(state?.revision??0));u.searchParams.set('_version',String(state?.active_version??''));const key=new Request(u,{method:'GET'});const hit=await caches.default.match(key);if(hit)return hit;const res=await catalog(url,env,state);if(res.ok)ctx.waitUntil(caches.default.put(key,res.clone()));return res;
+    const u=new URL(url.origin+'/api/catalog');for(const k of ['category','brand','stock','video','sort','page','lang']){const value=url.searchParams.get(k);if(value)u.searchParams.set(k,value)}u.searchParams.set('_rev',String(state?.revision??0));u.searchParams.set('_version',String(state?.active_version??''));const key=new Request(u,{method:'GET'});const hit=await caches.default.match(key);if(hit)return hit;const res=await catalog(url,env,state);if(res.ok)ctx.waitUntil(caches.default.put(key,res.clone()));return res;
    }
    return await catalog(url,env,state);
   }catch(e){console.warn('Catalog query failed:',String(e?.message||e).slice(0,200));return json({error:'Catalog temporarily unavailable'},503)}
