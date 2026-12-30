@@ -6,13 +6,15 @@ import Gallery,{Pic} from './Gallery';
 import Board,{MediaEmbed} from './Board';
 import ShareCard from './ShareCard';
 import Pagination from './Pagination';
+import ShopResources,{ResourceNav,type ResourceView} from './ShopResources';
+import {SHOP_MAP_URL} from './shopResourceData';
 import {scrollToListTop} from './shared/pagination.js';
 import {loadFuzzyWasm,loadSearchIndex,runFuzzySearch,type SearchHit,type SearchItem} from './fuzzySearch';
 
 type Theme='industrial'|'performance';
 type GridCols=2|3|4;
 type Sort='featured'|'price-asc'|'price-desc'|'name';
-type View='home'|'catalog';
+type View='home'|'catalog'|ResourceView;
 type Data=Catalog&{total?:number;brands?:string[];categoryBrands?:Record<string,string[]>;facets?:{label:Localized;values:Localized[]}[]};
 
 const PAGE=12;
@@ -36,6 +38,8 @@ const SHOP_LINE_URL='https://line.me/R/ti/p/@kcv3426r';
 const SHOP_LINE_ID='@MINIRC1';
 const SHOP_TEL='085-9001129';
 const SHOP_TEL_URL='tel:+66859001129';
+const SHOP_TEL_ALT='081-4452649';
+const SHOP_TEL_ALT_URL='tel:+66814452649';
 const SHOP_FB_URL='https://www.facebook.com/minirc.kai.sonthaya.thongdee/';
 const SHOP_HOURS={
   th:'จ.–ศ. 09:00–17:00 · ส. 09:00–15:00 · หยุดวันอาทิตย์',
@@ -47,7 +51,7 @@ const SHOP_HOURS_NOTE={
 };
 const SHOP_FB_ICON=<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.89h2.78l-.44 2.91h-2.34V22c4.78-.76 8.43-4.92 8.43-9.94z"/></svg>;
 
-function ContactLinks({lang,compact=false}:{lang:Lang;compact?:boolean}){return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+SHOP_LINE_ID}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{SHOP_LINE_ID}</small></span></a><a className="shop-fb" href={SHOP_FB_URL} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'ติดตาม Facebook MINI RC':'Follow Facebook MINI RC'}>{SHOP_FB_ICON}<span><strong>Facebook</strong><small>MINI RC</small></span></a><a className="shop-phone" href={SHOP_TEL_URL} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+SHOP_TEL}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{SHOP_TEL}</small></span></a></div>}
+function ContactLinks({lang,compact=false}:{lang:Lang;compact?:boolean}){return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+SHOP_LINE_ID}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{SHOP_LINE_ID}</small></span></a><a className="shop-fb" href={SHOP_FB_URL} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'ติดตาม Facebook MINI RC':'Follow Facebook MINI RC'}>{SHOP_FB_ICON}<span><strong>Facebook</strong><small>MINI RC</small></span></a><a className="shop-phone" href={SHOP_TEL_URL} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+SHOP_TEL}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{SHOP_TEL}</small></span></a><a className="shop-phone shop-phone-alt" href={SHOP_TEL_ALT_URL} aria-label={(lang==='th'?'เบอร์สำรอง ':'Alternate phone ')+SHOP_TEL_ALT}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'เบอร์สำรอง':'Alternate phone'}</strong><small>{SHOP_TEL_ALT}</small></span></a></div>}
 function ContactMenu({lang}:{lang:Lang}){const label=lang==='th'?'ติดต่อร้าน':'Contact shop';return <details className="contact-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}><summary aria-label={label} title={label}><MessageCircle size={21} aria-hidden="true"/><span>{label}</span></summary><div className="contact-popover"><ContactLinks lang={lang}/></div></details>}
 
 const words={
@@ -349,6 +353,8 @@ function App(){
   function openDrawer(mode:'categories'|'filters'){setDrawerMode(mode);setDrawer(true)}
   function goHome(){setView('home');setDrawer(false);window.scrollTo({top:0,behavior:'smooth'})}
   function goCatalog(){setView('catalog');setDrawer(false);window.scrollTo({top:0,behavior:'smooth'})}
+  function goResources(v:ResourceView){setView(v);setDrawer(false);setFuzzyOpen(false);window.scrollTo({top:0,behavior:'smooth'})}
+  function searchResourceProduct(term:string){setQ(term);setCategory('');setBrand('');setStock(false);setMax('');setSpec('');setPage(1);setFuzzyOpen(false);goCatalog()}
   function openSku(sku:string){
     const hit=data.products.find(p=>p.sku.toLowerCase()===sku.toLowerCase());
     if(hit){setActive(hit);return}
@@ -390,7 +396,7 @@ function App(){
           <button type="button" className={view==='catalog'?'is-active':''} onClick={goCatalog}><LayoutGrid size={15}/><span>{w.products}</span></button>
         </nav>
         <div className="search-wrap" ref={searchWrapRef}>
-          <label className="search"><Search size={19}/><input value={q} onFocus={()=>{primeSearch();setFuzzyOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setFuzzyOpen(false);if(e.key==='Enter'){setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);setFuzzyOpen(true);if(e.target.value.trim()&&view==='home')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('');setFuzzyHits([]);setFuzzyOpen(false)}} aria-label={w.clear}><X size={17}/></button>}</label>
+          <label className="search"><Search size={19}/><input value={q} onFocus={()=>{primeSearch();setFuzzyOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setFuzzyOpen(false);if(e.key==='Enter'){setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);setFuzzyOpen(true);if(e.target.value.trim()&&view!=='catalog')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('');setFuzzyHits([]);setFuzzyOpen(false)}} aria-label={w.clear}><X size={17}/></button>}</label>
           {fuzzyOpen&&q.trim()&&fuzzyHits.length>0&&<div className="fuzzy-dropdown" role="listbox" aria-label={lang==='th'?'ผลลัพธ์แนะนำ':'Suggested products'}>
             <div className="fuzzy-head"><span>{lang==='th'?'ค้นหาด่วน (พิมพ์ผิดได้)':'Instant fuzzy search'}</span><small>{fuzzyMeta.engine==='wasm'?'Rust/WASM':'JS'} · {fuzzyMeta.ms} ms</small></div>
             {fuzzyHits.map(hit=><button key={hit.id} type="button" role="option" className="fuzzy-item" onClick={()=>{setFuzzyOpen(false);openSku(hit.sku)}}>
@@ -404,7 +410,7 @@ function App(){
           </div>}
         </div>
         <div className="header-actions">
-          {view==='catalog'&&<ContactMenu lang={lang}/>}
+          {view!=='home'&&<ContactMenu lang={lang}/>}
           <details className="utility-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
             <summary aria-label={lang==='th'?'การตั้งค่า':'Settings'} title={lang==='th'?'การตั้งค่า':'Settings'}><MoreVertical size={22}/></summary>
             <div className="utility-popover">
@@ -442,7 +448,7 @@ function App(){
       </div>
     </section>}
 
-    <div className={'shell'+(view==='home'?' is-home':'')}>
+    <div className={'shell'+(view!=='catalog'?' is-home':'')}>
       <aside ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters}>
         <div className="sidebar-head"><Menu className="drawer-category-icon" size={19}/><SlidersHorizontal className="drawer-filter-icon" size={19}/><strong className="drawer-category-label">{w.categories}</strong><strong className="drawer-filter-label">{w.filters}</strong><button className="icon-button drawer-close" onClick={()=>setDrawer(false)} aria-label={w.close}><X size={19}/></button></div>
         <nav className="categories">
@@ -460,7 +466,7 @@ function App(){
       {drawer&&<button className="overlay" aria-label={w.close} onClick={()=>setDrawer(false)}/>}
 
       <main className="main">
-        {view==='home'?<Board
+        {view==='home'?<><ResourceNav lang={lang} onOpen={goResources}/><Board
           posts={board.posts}
           products={data.products}
           lang={lang}
@@ -473,7 +479,7 @@ function App(){
           onOpenSku={openSku}
           money={p=>money(p,lang,w.contact)}
           statusLabel={status}
-        />:<>
+        /></>:view!=='catalog'?<ShopResources key={view} view={view} lang={lang} lineUrl={SHOP_LINE_URL} onOpen={goResources} onSearch={searchResourceProduct}/>:<>
           <div className="breadcrumbs"><button onClick={goHome}>{w.home}</button><ChevronRight size={13}/><button onClick={clear}>{w.products}</button>{category&&<><ChevronRight size={13}/><span>{categoryName(category)}</span></>}</div>
           <div className="title-row"><h1>{category?categoryName(category):w.all}<i/></h1>{data.demo&&<span className="demo-label"><Info size={15}/>{w.demo}</span>}</div>
           <div className="toolbar" ref={catalogTopRef}><div className="total"><strong>{loading&&!hasLoaded?'…':total}</strong> {w.count}</div><button className="mobile-filter" onClick={()=>openDrawer('filters')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='filters'}><SlidersHorizontal size={17}/>{w.filters}</button>{any&&<button className="toolbar-clear" onClick={clear}>{w.clear}</button>}<label className="sort"><span>{w.sort}</span><select value={sort} onChange={e=>{setPage(1);setSort(e.target.value as Sort)}}><option value="featured">{w.featured}</option><option value="price-asc">{w.priceAsc}</option><option value="price-desc">{w.priceDesc}</option><option value="name">{w.name}</option></select></label></div>
@@ -486,7 +492,7 @@ function App(){
       </main>
     </div>
 
-    <footer className="catalog-footer"><div className="footer-brand"><strong>MINI <span>RC</span></strong><span>{w.catalog}</span><small className="footer-hours"><Clock size={13} aria-hidden="true"/><span>{SHOP_HOURS[lang]}</span></small><small className="footer-hours-note">{SHOP_HOURS_NOTE[lang]}</small></div><div className="footer-contact"><span>{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</span><ContactLinks lang={lang} compact/></div></footer>
+    <footer className="catalog-footer"><div className="footer-brand"><strong>MINI <span>RC</span></strong><span>{w.catalog}</span><small className="footer-hours"><Clock size={13} aria-hidden="true"/><span>{SHOP_HOURS[lang]}</span></small><small className="footer-hours-note">{SHOP_HOURS_NOTE[lang]}</small></div><div className="footer-contact"><span>{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</span><ContactLinks lang={lang} compact/><div className="footer-resources"><button type="button" onClick={()=>goResources('downloads')}>{lang==='th'?'ศูนย์ดาวน์โหลด':'Download center'}</button><button type="button" onClick={()=>goResources('combos')}>{lang==='th'?'ชุดสินค้า Combo Set':'Combo sets'}</button><button type="button" onClick={()=>goResources('location')}>{lang==='th'?'แผนที่ร้าน':'Shop location'}</button><a href={SHOP_MAP_URL} target="_blank" rel="noopener noreferrer">Google Maps</a></div></div></footer>
 
     <dialog className="detail-dialog" ref={dialog} onCancel={()=>setActive(null)} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p>{active.videoUrl&&<div className="detail-video"><h3>{lang==='th'?'วิดีโอสินค้า':'Product video'}</h3><MediaEmbed url={active.videoUrl} title={active.name[lang]} lang={lang}/></div>}<h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
 
