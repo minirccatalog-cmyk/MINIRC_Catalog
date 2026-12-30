@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
-import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame,Clock} from 'lucide-react';
+import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame,Clock,Download,MapPin} from 'lucide-react';
 import type {BoardData,Catalog,Lang,Localized,Product} from './types';
 import {defaultSite,demo,demoBoard} from './demo';
 import Gallery,{Pic,ProductVideoBadge} from './Gallery';
@@ -7,7 +7,6 @@ import Board from './Board';
 import ShareCard from './ShareCard';
 import Pagination from './Pagination';
 import ShopResources,{ResourceNav,type ResourceView} from './ShopResources';
-import {SHOP_MAP_URL} from './shopResourceData';
 import {useShopHistory} from './useShopHistory';
 import {scrollToListTop} from './shared/pagination.js';
 import {loadFuzzyWasm,loadSearchIndex,runFuzzySearch,type SearchHit,type SearchItem} from './fuzzySearch';
@@ -392,7 +391,7 @@ function App(){
         <a className="brandmark" href="#" onClick={e=>{e.preventDefault();goHome()}} aria-label="MINI RC home">MINI <span>RC</span></a>
         <nav className="top-nav" aria-label={lang==='th'?'เมนูหลัก':'Main navigation'}>
           <button type="button" className={view==='home'?'is-active':''} onClick={goHome}><Home size={15}/><span>{w.home}</span></button>
-          <button type="button" className={view==='catalog'?'is-active':''} onClick={goCatalog}><LayoutGrid size={15}/><span>{w.products}</span></button>
+          <button type="button" className={view==='catalog'||view==='combos'?'is-active':''} onClick={goCatalog}><LayoutGrid size={15}/><span>{w.products}</span></button>
         </nav>
         <div className="search-wrap" ref={searchWrapRef}>
           <label className="search"><Search size={19}/><input value={q} onFocus={()=>{primeSearch();setFuzzyOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setFuzzyOpen(false);if(e.key==='Enter'){setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);setFuzzyOpen(true);if(e.target.value.trim()&&view!=='catalog')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('');setFuzzyHits([]);setFuzzyOpen(false)}} aria-label={w.clear}><X size={17}/></button>}</label>
@@ -447,12 +446,13 @@ function App(){
       </div>
     </section>}
 
-    <div className={'shell'+(view!=='catalog'?' is-home':'')}>
+    <div className={'shell'+(view!=='catalog'&&view!=='combos'?' is-home':'')}>
       <aside ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters}>
         <div className="sidebar-head"><Menu className="drawer-category-icon" size={19}/><SlidersHorizontal className="drawer-filter-icon" size={19}/><strong className="drawer-category-label">{w.categories}</strong><strong className="drawer-filter-label">{w.filters}</strong><button className="icon-button drawer-close" onClick={()=>closeDrawer()} aria-label={w.close}><X size={19}/></button></div>
         <nav className="categories">
           <button className={'category '+(view==='home'?'selected':'')} onClick={goHome}><Home size={19}/><span>{w.home}</span><ChevronRight size={16}/></button>
           <button className={'category '+(view==='catalog'&&!category?'selected':'')} onClick={()=>choose('')}><Grid3X3 size={19}/><span>{w.all}</span><ChevronRight size={16}/></button>
+          <button type="button" className={'category category-combos '+(view==='combos'?'selected':'')} aria-current={view==='combos'?'page':undefined} onClick={()=>goResources('combos')}><Package size={19}/><span>{lang==='th'?'ชุดสินค้า Combo Set':'Combo sets'}</span><ChevronRight size={16}/></button>
           {topCategories.map(c=>{const Icon=icons[c.id]||Package;const subCats=childCategories[c.id]||[];const subBrands=categoryBrands[c.id]||[];const hasSub=subCats.length>0||subBrands.length>0;const isChildActive=subCats.some(sc=>sc.id===category);const isOpen=hasSub&&(expandedCat===c.id||isChildActive);return <div key={c.id} className={'category-group'+(isOpen?' is-open':'')}><button type="button" className={'category '+(view==='catalog'&&(category===c.id||isChildActive)?'selected':'')} aria-expanded={hasSub?isOpen:undefined} onClick={()=>toggleCategory(c.id,hasSub)}><Icon size={19}/><span>{c.name[lang]}</span>{hasSub?<ChevronDown size={16} className="cat-chevron"/>:<ChevronRight size={15}/>}</button>{isOpen&&<div className="category-sub" role="group" aria-label={c.name[lang]}><button type="button" className={category===c.id&&!brand?'selected':''} onClick={()=>choose(c.id,'')}>{lang==='th'?'ทั้งหมดในหมวดนี้':'All in category'}</button>{subCats.map(sc=><button key={sc.id} type="button" className={category===sc.id?'selected':''} onClick={()=>choose(sc.id,'')}>{sc.name[lang]}</button>)}{subBrands.map(b=><button key={b} type="button" className={category===c.id&&brand===b?'selected':''} onClick={()=>choose(c.id,b)}>{b}</button>)}</div>}</div>})}
         </nav>
         {view==='catalog'&&<>
@@ -495,7 +495,28 @@ function App(){
       </main>
     </div>
 
-    <footer className="catalog-footer"><div className="footer-brand"><strong>MINI <span>RC</span></strong><span>{w.catalog}</span><small className="footer-hours"><Clock size={13} aria-hidden="true"/><span>{SHOP_HOURS[lang]}</span></small><small className="footer-hours-note">{SHOP_HOURS_NOTE[lang]}</small></div><div className="footer-contact"><span>{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</span><ContactLinks lang={lang} compact/><div className="footer-resources"><button type="button" onClick={()=>goResources('downloads')}>{lang==='th'?'ศูนย์ดาวน์โหลด':'Download center'}</button><button type="button" onClick={()=>goResources('combos')}>{lang==='th'?'ชุดสินค้า Combo Set':'Combo sets'}</button><button type="button" onClick={()=>goResources('location')}>{lang==='th'?'แผนที่ร้าน':'Shop location'}</button><a href={SHOP_MAP_URL} target="_blank" rel="noopener noreferrer">Google Maps</a></div></div></footer>
+    <footer className="catalog-footer">
+      <div className="footer-inner">
+        <div className="footer-overview">
+          <div className="footer-brand"><strong>MINI <span>RC</span></strong><span>{w.catalog}</span></div>
+          <nav className="footer-resources" aria-label={lang==='th'?'ข้อมูลร้าน':'Shop information'}>
+            <button type="button" onClick={()=>goResources('downloads')}><Download size={18} aria-hidden="true"/><span>{lang==='th'?'ศูนย์ดาวน์โหลด':'Download center'}</span></button>
+            <button type="button" onClick={()=>goResources('location')}><MapPin size={18} aria-hidden="true"/><span>{lang==='th'?'แผนที่ร้าน':'Shop location'}</span></button>
+          </nav>
+          <div className="footer-schedule">
+            <div className="footer-section-title"><Clock size={16} aria-hidden="true"/>{lang==='th'?'เวลาให้บริการ':'Business hours'}</div>
+            <dl className="footer-hours-list">
+              <div><dt>{lang==='th'?'จันทร์–ศุกร์':'Monday–Friday'}</dt><dd>09:00–17:00</dd></div>
+              <div><dt>{lang==='th'?'เสาร์':'Saturday'}</dt><dd>09:00–15:00</dd></div>
+              <div><dt>{lang==='th'?'อาทิตย์':'Sunday'}</dt><dd className="footer-closed">{lang==='th'?'หยุดทำการ':'Closed'}</dd></div>
+            </dl>
+            <small className="footer-hours-note">{SHOP_HOURS_NOTE[lang]}</small>
+          </div>
+        </div>
+        <div className="footer-contact"><div className="footer-section-title">{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</div><ContactLinks lang={lang} compact/></div>
+        <div className="footer-credit"><span>© {new Date().getFullYear()} MINI RC. All rights reserved.</span><span>Designed &amp; Developed by <strong>PHANToM</strong></span></div>
+      </div>
+    </footer>
 
     <dialog className="detail-dialog" ref={dialog} onCancel={e=>{e.preventDefault();setActive(null)}} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang} full={nav.galleryFull} onFullChange={nav.setGalleryFull}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
 

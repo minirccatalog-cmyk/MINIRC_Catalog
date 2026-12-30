@@ -17,7 +17,9 @@ try{
   await back();await hidden('.board-lightbox');assert.equal(await p.locator('.board-modal[open]').count(),1);
   await back();await hidden('.board-modal');
   await p.locator('.resource-nav button').first().click();await p.locator('.download-card').first().waitFor();
-  await p.locator('.resource-nav button').nth(1).click();await p.locator('.combo-card').first().waitFor();
+  if(width<720) await p.locator('.mobile-menu').click(); else await p.locator('.top-nav button').nth(1).click();
+  await p.locator('.category-combos').click();await p.locator('.combo-card').first().waitFor();
+  if(width>=720){await back();await p.locator('.card').first().waitFor();}
   await back();await p.locator('.download-card').first().waitFor();
   await back();await p.locator('.hero-btn-primary').waitFor();
   await p.locator('.hero-btn-primary').click();await p.locator('.card').first().waitFor();

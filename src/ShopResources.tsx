@@ -8,7 +8,7 @@ const labels={
  th:{downloads:'ศูนย์ดาวน์โหลด',combos:'ชุดสินค้า Combo Set',location:'แผนที่ร้าน',simulator:'โปรแกรมจำลองการบิน',manual:'คู่มือและไฟล์ผู้ผลิต',all:'ทั้งหมด',official:'เปิดเว็บไซต์ทางการ',search:'ค้นหาไฟล์และโปรแกรม',empty:'ไม่พบรายการ',inquire:'สอบถามราคาชุด / สต็อก',copy:'คัดลอกรายการ',copied:'คัดลอกแล้ว',browse:'ค้นหาสินค้า',openMap:'เปิด Google Maps',directions:'นำทางไปยังร้าน',showMap:'แสดงแผนที่',mapNote:'แนะนำโทรหรือแชทกับร้านก่อนเดินทาง',comboNote:'ชุดอ้างอิงจากรายการเดิมของร้าน กรุณายืนยันราคา สต็อก และความเหมาะสมก่อนสั่งซื้อ',downloadNote:'ดาวน์โหลดจากผู้ผลิตโดยตรง บางโปรแกรมต้องมีสิทธิ์ใช้งาน'},
  en:{downloads:'Download center',combos:'Combo sets',location:'Shop location',simulator:'Flight simulators',manual:'Manuals & manufacturer files',all:'All',official:'Official website',search:'Search downloads',empty:'No resources found',inquire:'Ask for current price / stock',copy:'Copy set',copied:'Copied',browse:'Browse products',openMap:'Open Google Maps',directions:'Get directions',showMap:'Show map',mapNote:'Please contact the shop before visiting',comboNote:'Sets from the previous catalogue. Confirm price, availability and suitability with the shop before ordering.',downloadNote:'Manufacturer sources. Some software requires a license.'}
 };
-const menu=[{id:'downloads',icon:Download},{id:'combos',icon:Package},{id:'location',icon:MapPin}] as const;
+const menu=[{id:'downloads',icon:Download},{id:'location',icon:MapPin}] as const;
 
 export function ResourceNav({lang,onOpen,current}:{lang:Lang;onOpen:(v:ResourceView)=>void;current?:ResourceView}){
  const w=labels[lang];
