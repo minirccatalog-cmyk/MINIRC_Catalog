@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 import { createHmac,randomBytes } from 'node:crypto';
 const secret='s'.repeat(64),cache=new Map();
-const operations=['adminPreview','adminImport','mirrorAuth_','adminSync','sheetAdminStatus','sheetAdminList','sheetAdminGetProduct','sheetAdminSaveProduct','sheetAdminRemoveProduct','sheetAdminCreateCategory','sheetAdminCreateBrand','sheetAdminSetCover','sheetAdminRemoveImage','sheetAdminUploadImage','sheetSiteGet','sheetSiteSave','sheetPostList','sheetPostSave','sheetPostRemove'];
+const operations=['adminPreview','adminImport','mirrorAuth_','adminSync','sheetAdminStatus','sheetAdminList','sheetAdminGetProduct','sheetAdminSaveProduct','sheetAdminRemoveProduct','sheetAdminCreateCategory','sheetAdminCreateBrand','sheetAdminSetCover','sheetAdminRemoveImage','sheetAdminUploadImage','sheetSiteGet','sheetSiteSave','sheetPostList','sheetPostSave','sheetPostRemove','sheetShopInfoGet','sheetShopInfoSave'];
 const context={PROPS:()=>({getProperty:()=>secret}),ContentService:{MimeType:{JSON:'json',TEXT:'text'},createTextOutput:text=>({text,setMimeType(){return this}})},Utilities:{computeHmacSha256Signature:(p,s)=>createHmac('sha256',s).update(p).digest(),base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url')},CacheService:{getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v)})},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})}};
 for(const op of operations)context[op]=(...args)=>({op,args});
 vm.createContext(context);vm.runInContext(fs.readFileSync(new URL('../apps-script/Bridge.gs',import.meta.url),'utf8'),context);

@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame,Clock,Download,MapPin} from 'lucide-react';
-import type {BoardData,Catalog,Lang,Localized,Product} from './types';
+import type {BoardData,Catalog,Lang,Localized,Product,ShopInfo} from './types';
 import {defaultSite,demo,demoBoard} from './demo';
 import Gallery,{Pic,ProductVideoBadge} from './Gallery';
 import Board from './Board';
@@ -50,8 +50,15 @@ const SHOP_HOURS_NOTE={
 };
 const SHOP_FB_ICON=<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.89h2.78l-.44 2.91h-2.34V22c4.78-.76 8.43-4.92 8.43-9.94z"/></svg>;
 
-function ContactLinks({lang,compact=false}:{lang:Lang;compact?:boolean}){return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={SHOP_LINE_URL} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+SHOP_LINE_ID}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{SHOP_LINE_ID}</small></span></a><a className="shop-fb" href={SHOP_FB_URL} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'ติดตาม Facebook MINI RC':'Follow Facebook MINI RC'}>{SHOP_FB_ICON}<span><strong>Facebook</strong><small>MINI RC</small></span></a><a className="shop-phone" href={SHOP_TEL_URL} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+SHOP_TEL}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{SHOP_TEL}</small></span></a><a className="shop-phone shop-phone-alt" href={SHOP_TEL_ALT_URL} aria-label={(lang==='th'?'เบอร์สำรอง ':'Alternate phone ')+SHOP_TEL_ALT}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'เบอร์สำรอง':'Alternate phone'}</strong><small>{SHOP_TEL_ALT}</small></span></a></div>}
-function ContactMenu({lang}:{lang:Lang}){const label=lang==='th'?'ติดต่อร้าน':'Contact shop';return <details className="contact-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}><summary aria-label={label} title={label}><MessageCircle size={21} aria-hidden="true"/><span>{label}</span></summary><div className="contact-popover"><ContactLinks lang={lang}/></div></details>}
+function ContactLinks({lang,compact=false,info}:{lang:Lang;compact?:boolean;info?:ShopInfo['contact']}){
+  const lineId=info?.lineId||SHOP_LINE_ID,lineUrl=info?.lineUrl||SHOP_LINE_URL;
+  const fbName=info?.facebookName||'MINI RC',fbUrl=info?.facebookUrl||SHOP_FB_URL;
+  const tel=info?.phonePrimary||SHOP_TEL,telAlt=info?.phoneBackup||SHOP_TEL_ALT;
+  const toTelHref=(n:string)=>{const d=n.replace(/[^0-9+]/g,'');return 'tel:'+(d.startsWith('0')?'+66'+d.slice(1):d)};
+  const telHref=toTelHref(tel),telAltHref=toTelHref(telAlt);
+  return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={lineUrl} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+lineId}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{lineId}</small></span></a><a className="shop-fb" href={fbUrl} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'ติดตาม Facebook '+fbName:'Follow Facebook '+fbName}>{SHOP_FB_ICON}<span><strong>Facebook</strong><small>{fbName}</small></span></a><a className="shop-phone" href={telHref} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+tel}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{tel}</small></span></a><a className="shop-phone shop-phone-alt" href={telAltHref} aria-label={(lang==='th'?'เบอร์สำรอง ':'Alternate phone ')+telAlt}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'เบอร์สำรอง':'Alternate phone'}</strong><small>{telAlt}</small></span></a></div>;
+}
+function ContactMenu({lang,info}:{lang:Lang;info?:ShopInfo['contact']}){const label=lang==='th'?'ติดต่อร้าน':'Contact shop';return <details className="contact-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}><summary aria-label={label} title={label}><MessageCircle size={21} aria-hidden="true"/><span>{label}</span></summary><div className="contact-popover"><ContactLinks lang={lang} info={info}/></div></details>}
 
 const words={
   th:{catalog:'แคตตาล็อกสินค้า',products:'สินค้า',all:'สินค้าทั้งหมด',categories:'หมวดหมู่',filters:'ตัวกรอง',search:'ค้นหาชื่อสินค้า รุ่น หรือรหัส...',clear:'ล้างตัวกรอง',brand:'แบรนด์',stock:'เฉพาะสินค้าพร้อมจำหน่าย',max:'ราคาสูงสุด (บาท)',sort:'จัดเรียง',featured:'แนะนำ',priceAsc:'ราคาต่ำ – สูง',priceDesc:'ราคาสูง – ต่ำ',name:'ชื่อสินค้า',count:'รายการ',in_stock:'พร้อมจำหน่าย',out_of_stock:'สินค้าหมด',preorder:'สั่งจอง',unknown:'สอบถามสถานะ',contact:'สอบถามราคา',details:'รายละเอียด',specs:'ข้อมูลทางเทคนิค',close:'ปิด',empty:'ไม่พบสินค้า',emptySub:'ลองเปลี่ยนคำค้นหาหรือตัวกรอง',noInventory:'ยังไม่มีสินค้าเผยแพร่',noInventorySub:'รายการสินค้าจะปรากฏเมื่อได้รับการเผยแพร่',error:'โหลดข้อมูลไม่สำเร็จ',retry:'ลองอีกครั้ง',demo:'ข้อมูลและราคาสาธิต',page:'หน้า',next:'ถัดไป',prev:'ก่อนหน้า',apply:'แสดงสินค้า',theme:'เปลี่ยนธีม',language:'ภาษา',view:'ดูรายละเอียด',loading:'กำลังโหลดสินค้า',home:'หน้าแรก',capture:'แคปภาพส่ง LINE / บันทึกภาพ',share:'แชร์ลิงก์สินค้า'},
@@ -219,7 +226,7 @@ function App(){
         if(!r.ok)throw Error('board '+r.status);
         const json=await r.json();
         if(!c.signal.aborted&&json?.site&&Array.isArray(json.posts)){
-          setBoard({site:json.site,posts:json.posts});setBoardReady(true);
+          setBoard({site:json.site,shopInfo:json.shopInfo,posts:json.posts});setBoardReady(true);
           return;
         }
         throw Error('board shape');
@@ -230,7 +237,7 @@ function App(){
           if(!fb.ok)throw Error('board fallback');
           const fbJson=await fb.json();
           if(!c.signal.aborted&&fbJson?.site&&Array.isArray(fbJson.posts)){
-            setBoard({site:fbJson.site,posts:fbJson.posts});setBoardReady(true);
+            setBoard({site:fbJson.site,shopInfo:fbJson.shopInfo,posts:fbJson.posts});setBoardReady(true);
           }
         }catch{}
       }
@@ -507,7 +514,7 @@ function App(){
           onOpenSku={openSku}
           money={p=>money(p,lang,w.contact)}
           statusLabel={status}
-        /></>:view!=='catalog'?<ShopResources key={view} view={view} lang={lang} lineUrl={SHOP_LINE_URL} onOpen={goResources} onSearch={searchResourceProduct}/>:<>
+        /></>:view!=='catalog'?<ShopResources key={view} view={view} lang={lang} lineUrl={board.shopInfo?.contact?.lineUrl||SHOP_LINE_URL} shopInfo={board.shopInfo} onOpen={goResources} onSearch={searchResourceProduct}/>:<>
           <div className="breadcrumbs"><button onClick={goHome}>{w.home}</button><ChevronRight size={13}/><button onClick={clear}>{w.products}</button>{category&&<><ChevronRight size={13}/><span>{categoryName(category)}</span></>}</div>
           <div className="title-row"><h1>{category?categoryName(category):w.all}<i/></h1>{data.demo&&<span className="demo-label"><Info size={15}/>{w.demo}</span>}</div>
           <div className="toolbar" ref={catalogTopRef}><div className="total"><strong>{loading&&!hasLoaded?'…':total}</strong> {w.count}</div><button className="mobile-filter" onClick={()=>openDrawer('filters')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='filters'}><SlidersHorizontal size={17}/>{w.filters}</button>{any&&<button className="toolbar-clear" onClick={clear}>{w.clear}</button>}<label className="sort"><span>{w.sort}</span><select value={sort} onChange={e=>{setPage(1);setSort(e.target.value as Sort)}}><option value="featured">{w.featured}</option><option value="price-asc">{w.priceAsc}</option><option value="price-desc">{w.priceDesc}</option><option value="name">{w.name}</option></select></label></div>
@@ -531,14 +538,14 @@ function App(){
           <div className="footer-schedule">
             <div className="footer-section-title"><Clock size={16} aria-hidden="true"/>{lang==='th'?'เวลาให้บริการ':'Business hours'}</div>
             <dl className="footer-hours-list">
-              <div><dt>{lang==='th'?'จันทร์–ศุกร์':'Monday–Friday'}</dt><dd>09:00–17:00</dd></div>
-              <div><dt>{lang==='th'?'เสาร์':'Saturday'}</dt><dd>09:00–15:00</dd></div>
-              <div><dt>{lang==='th'?'อาทิตย์':'Sunday'}</dt><dd className="footer-closed">{lang==='th'?'หยุดทำการ':'Closed'}</dd></div>
+              <div><dt>{lang==='th'?'จันทร์–ศุกร์':'Monday–Friday'}</dt><dd>{board.shopInfo?.hours?.weekdays?.[lang]||'09:00–17:00'}</dd></div>
+              <div><dt>{lang==='th'?'เสาร์':'Saturday'}</dt><dd>{board.shopInfo?.hours?.saturday?.[lang]||'09:00–15:00'}</dd></div>
+              <div><dt>{lang==='th'?'อาทิตย์':'Sunday'}</dt><dd className="footer-closed">{board.shopInfo?.hours?.sunday?.[lang]||(lang==='th'?'หยุดทำการ':'Closed')}</dd></div>
             </dl>
-            <small className="footer-hours-note">{SHOP_HOURS_NOTE[lang]}</small>
+            <small className="footer-hours-note">{board.shopInfo?.hours?.note?.[lang]||SHOP_HOURS_NOTE[lang]}</small>
           </div>
         </div>
-        <div className="footer-contact"><div className="footer-section-title">{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</div><ContactLinks lang={lang} compact/></div>
+        <div className="footer-contact"><div className="footer-section-title">{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</div><ContactLinks lang={lang} compact info={board.shopInfo?.contact}/></div>
         <div className="footer-credit"><span>© {new Date().getFullYear()} MINI RC. All rights reserved.</span><span>Designed &amp; Developed by <strong>PHANToM</strong></span></div>
       </div>
     </footer>

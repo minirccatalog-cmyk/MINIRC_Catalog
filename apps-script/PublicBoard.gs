@@ -103,12 +103,97 @@ function publicBoardResponse_() {
     })
     .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
 
-  const out = { source: 'sheet', site: readSiteSettings_(), posts };
+  const out = { source: 'sheet', site: readSiteSettings_(), shopInfo: readShopInfo_(), posts };
   try {
     const str = JSON.stringify(out);
     if (str.length < 95000) cache.put('pubboard:v1', str, 180);
   } catch (err) {}
   return bridgeResponse_(out);
+}
+
+function defaultShopInfo_() {
+  return {
+    contact: {
+      lineId: '@MINIRC1',
+      lineUrl: 'https://line.me/R/ti/p/@MINIRC1',
+      facebookName: 'MINI RC',
+      facebookUrl: 'https://www.facebook.com/minirc.kai.sonthaya.thongdee/',
+      phonePrimary: '085-9001129',
+      phoneBackup: '081-4452649'
+    },
+    hours: {
+      weekdays: { th: '09:00–17:00', en: '09:00–17:00' },
+      saturday: { th: '09:00–15:00', en: '09:00–15:00' },
+      sunday: { th: 'หยุดทำการ', en: 'Closed' },
+      note: { th: 'แนะนำโทรหรือทักแชทก่อนเดินทาง', en: 'Please contact before visiting' }
+    },
+    location: {
+      shopName: 'MINI RC Shop',
+      address: {
+        th: 'หมู่บ้านศุภาลัย พรีม่า วิลล่า ถนนเทพรักษ์ แขวงท่าแร้ง เขตบางเขน กรุงเทพฯ',
+        en: 'Supalai Prima Villa, Thepharak Road, Tha Raeng, Bang Khen, Bangkok'
+      },
+      mapUrl: 'https://www.google.com/maps/search/?api=1&query=Mini%20RC%20Shop%20Supalai%20Prima%20Villa%20Phaholyothin%2050&query_place_id=ChIJyZbEQL6C4jARchg9jAin6a4',
+      directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=Mini%20RC%20Shop%20Supalai%20Prima%20Villa%20Phaholyothin%2050&destination_place_id=ChIJyZbEQL6C4jARchg9jAin6a4',
+      mapEmbed: 'https://maps.google.com/maps?q=Mini%20RC%20Shop%20Supalai%20Prima%20Villa%20Phaholyothin%2050%20Bangkok&t=&z=16&ie=UTF8&iwloc=&output=embed',
+      note: { th: 'แนะนำโทรหรือแชทกับร้านก่อนเดินทาง', en: 'Please contact the shop before visiting' }
+    },
+    downloads: [
+      { name: 'REFLEX XTR²', kind: 'simulator', provider: 'REFLEX', url: 'https://www.reflex-sim.net/download-en', description: { th: 'โปรแกรมจำลองการบิน RC และรุ่นทดลองจากผู้พัฒนา', en: 'RC flight simulator and official trial' } },
+      { name: 'RealFlight', kind: 'simulator', provider: 'Horizon Hobby', url: 'https://www.horizonhobby.com/realflight/simulators/', description: { th: 'โปรแกรมจำลองการบินและข้อมูลช่องทางรับซอฟต์แวร์จากผู้จัดจำหน่ายทางการ', en: 'Simulator and official software options from Horizon Hobby' } },
+      { name: 'aerofly RC', kind: 'simulator', provider: 'aerofly', url: 'https://www.aeroflyrc.com/', description: { th: 'ข้อมูลและช่องทางรับโปรแกรมจำลองการบินอย่างเป็นทางการ', en: 'Official simulator information and purchase options' } },
+      { name: 'Flysky FS-i6X', kind: 'manual', provider: 'Flysky', url: 'https://www.flysky-cn.com/i6x-xiazai-1', description: { th: 'คู่มือ คู่มือเริ่มต้น และไฟล์จากผู้ผลิตสำหรับ FS-i6X', en: 'User manual, quick start and resources for FS-i6X' } },
+      { name: 'Flysky FS-i6', kind: 'manual', provider: 'Flysky', url: 'https://www.flysky-cn.com/i6-xiazai', description: { th: 'คู่มือและไฟล์จากผู้ผลิตสำหรับ FS-i6', en: 'Official manuals and resources for FS-i6' } }
+    ],
+    combos: [
+      { id: 'sunny-1450', name: 'SunnySky X2203 KV1450', parts: [{ th: 'มอเตอร์ SunnySky X2203 KV1450', en: 'SunnySky X2203 KV1450 motor' }, { th: 'ESC 15A', en: '15A ESC' }], searchTerms: ['X2203', 'ESC'] },
+      { id: 'sunny-1620', name: 'SunnySky X2203 KV1620', parts: [{ th: 'มอเตอร์ SunnySky X2203 KV1620', en: 'SunnySky X2203 KV1620 motor' }, { th: 'ESC 15A', en: '15A ESC' }], searchTerms: ['X2203', 'ESC'] }
+    ]
+  };
+}
+
+function readShopInfo_() {
+  const ss = ss_();
+  const sh = ss.getSheetByName('Settings');
+  if (sh && sh.getLastRow() >= 2) {
+    const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
+    for (const r of rows) {
+      if (String(r[0] || '').trim() === 'shop_info_json' && r[1]) {
+        try { return JSON.parse(String(r[1])); } catch (err) {}
+      }
+    }
+  }
+  return defaultShopInfo_();
+}
+
+function sheetShopInfoGet() {
+  assertOwner_();
+  return readShopInfo_();
+}
+
+function sheetShopInfoSave(info) {
+  assertOwner_();
+  return lock_(() => {
+    if (!info || typeof info !== 'object') throw Error('Invalid shop info');
+    const jsonText = JSON.stringify(info);
+    if (jsonText.length > 48000) throw Error('ข้อมูลร้านค้ามีขนาดใหญ่เกินขีดจำกัด Google Sheet');
+    const ss = ss_();
+    let sh = ss.getSheetByName('Settings');
+    if (!sh) {
+      sh = ss.insertSheet('Settings');
+      sh.getRange(1, 1, 1, 2).setValues([['Key', 'Value']]);
+    }
+    const existing = sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues() : [];
+    let rowIdx = 0;
+    for (let i = 0; i < existing.length; i++) {
+      if (String(existing[i][0] || '').trim() === 'shop_info_json') { rowIdx = i + 2; break; }
+    }
+    if (rowIdx) sh.getRange(rowIdx, 1, 1, 2).setValues([['shop_info_json', jsonText]]);
+    else sh.appendRow(['shop_info_json', jsonText]);
+    SpreadsheetApp.flush();
+    CacheService.getScriptCache().remove('pubboard:v1');
+    return { ok: true, shopInfo: info, source: 'sheet' };
+  });
 }
 
 function sheetSiteGet() {

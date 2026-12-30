@@ -364,6 +364,7 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
 <div class="shell" id="shell">
   <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
     <button type="button" class="nav-item" id="openBoardDesk" data-view="board"><span>กระดานอัปเดต</span><span class="nav-badge" id="navBoardCount">0</span></button>
+    <button type="button" class="nav-item" data-view="shopInfo"><span>ข้อมูลร้านค้า</span></button>
     <button type="button" class="nav-item active" data-view="products"><span>สินค้า</span><span class="nav-badge" id="navProductCount">0</span></button>
     <button type="button" class="nav-item" data-view="categories"><span>หมวดหมู่</span><span class="nav-badge" id="navCatCount">0</span></button>
     <button type="button" class="nav-item" data-view="brands"><span>แบรนด์</span><span class="nav-badge" id="navBrandCount">0</span></button>
@@ -415,6 +416,72 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
     </section>
 
     <!-- View: Categories -->
+    <section id="viewShopInfo" class="hidden">
+      <div class="view-head">
+        <h2>จัดการข้อมูลร้านค้า</h2>
+        <div class="tool-row" style="margin:0">
+          <button type="button" id="siReloadBtn">โหลดข้อมูลล่าสุด</button>
+          <button type="button" class="primary" id="siSaveBtn">บันทึกข้อมูลร้านค้า</button>
+        </div>
+      </div>
+      <p class="subtle" id="shopInfoStatus">กดเปิดหน้านี้เพื่อโหลดข้อมูลร้านค้าล่าสุด</p>
+      <div id="shopInfoNotice" class="notice hidden"></div>
+      <div class="si-sections">
+        <div class="card-box">
+          <strong>1. ช่องทางติดต่อ</strong>
+          <div class="si-grid">
+            <label><span>LINE ID</span><input id="siLineId" placeholder="@MINIRC1"></label>
+            <label><span>ลิงก์ LINE</span><input id="siLineUrl" type="url" placeholder="https://line.me/R/ti/p/@MINIRC1"></label>
+            <label><span>ชื่อ Facebook</span><input id="siFbName" placeholder="MINI RC"></label>
+            <label><span>ลิงก์ Facebook</span><input id="siFbUrl" type="url" placeholder="https://www.facebook.com/..."></label>
+            <label><span>เบอร์โทรหลัก</span><input id="siPhonePrimary" placeholder="085-9001129"></label>
+            <label><span>เบอร์สำรอง</span><input id="siPhoneBackup" placeholder="081-4452649"></label>
+          </div>
+        </div>
+        <div class="card-box">
+          <strong>2. เวลาเปิด–ปิดร้าน / Footer</strong>
+          <div class="si-grid">
+            <label><span>จันทร์–ศุกร์ (ไทย)</span><input id="siHoursWeekdaysTh" placeholder="09:00–17:00"></label>
+            <label><span>Mon–Fri (EN)</span><input id="siHoursWeekdaysEn" placeholder="09:00–17:00"></label>
+            <label><span>เสาร์ (ไทย)</span><input id="siHoursSatTh" placeholder="09:00–15:00"></label>
+            <label><span>Saturday (EN)</span><input id="siHoursSatEn" placeholder="09:00–15:00"></label>
+            <label><span>อาทิตย์ / วันหยุด (ไทย)</span><input id="siHoursSunTh" placeholder="หยุดทำการ"></label>
+            <label><span>Sunday / Holiday (EN)</span><input id="siHoursSunEn" placeholder="Closed"></label>
+            <label><span>หมายเหตุ (ไทย)</span><input id="siHoursNoteTh" placeholder="แนะนำโทรหรือทักแชทก่อนเดินทาง"></label>
+            <label><span>Note (EN)</span><input id="siHoursNoteEn" placeholder="Please contact before visiting"></label>
+          </div>
+          <p class="subtle" style="margin:6px 0 0">หมายเหตุ: เครดิตผู้พัฒนา <strong>Designed &amp; Developed by PHANToM</strong> ถูกกำหนดตายตัวในโค้ด ไม่สามารถแก้ไขหรือลบผ่านหน้า Admin ได้</p>
+        </div>
+        <div class="card-box">
+          <strong>3. แผนที่ร้าน (Google Maps)</strong>
+          <div class="si-grid">
+            <label><span>ชื่อร้าน</span><input id="siShopName" placeholder="MINI RC Shop"></label>
+            <label><span>ที่อยู่ (ไทย)</span><input id="siAddressTh"></label>
+            <label><span>Address (EN)</span><input id="siAddressEn"></label>
+            <label><span>ลิงก์ Google Maps</span><input id="siMapUrl" type="url"></label>
+            <label><span>ลิงก์นำทาง (Directions)</span><input id="siDirectionsUrl" type="url"></label>
+            <label><span>ลิงก์แผนที่ฝัง (Embed URL)</span><input id="siMapEmbed" type="url"></label>
+            <label><span>หมายเหตุ (ไทย)</span><input id="siMapNoteTh"></label>
+            <label><span>Note (EN)</span><input id="siMapNoteEn"></label>
+          </div>
+        </div>
+        <div class="card-box">
+          <div class="si-item-head">
+            <strong>4. ศูนย์ดาวน์โหลด</strong>
+            <button type="button" id="siAddDownloadBtn">+ เพิ่มรายการดาวน์โหลด</button>
+          </div>
+          <div id="siDownloadsList" class="si-list"></div>
+        </div>
+        <div class="card-box">
+          <div class="si-item-head">
+            <strong>5. ชุดสินค้า Combo Set</strong>
+            <button type="button" id="siAddComboBtn">+ เพิ่มชุด Combo Set</button>
+          </div>
+          <div id="siCombosList" class="si-list"></div>
+        </div>
+      </div>
+    </section>
+
     <section id="viewCategories" class="hidden">
       <div class="view-head"><h2>หมวดหมู่สินค้า</h2></div>
       <form class="inline-form" id="addCategoryForm">
@@ -976,6 +1043,7 @@ function switchView(view){
   $('viewSync').classList.toggle('hidden',view!=='sync');
   if(view==='sync'&&typeof window.loadD1Quota==='function')window.loadD1Quota();
   $('viewBoard').classList.toggle('hidden',view!=='board');
+  if($('viewShopInfo'))$('viewShopInfo').classList.toggle('hidden',view!=='shopInfo');
   shell.classList.remove('nav-open');$('menuToggle').setAttribute('aria-expanded','false');
 }
 for(const btn of document.querySelectorAll('.nav-item[data-view]'))btn.onclick=()=>switchView(btn.dataset.view);
@@ -1989,7 +2057,15 @@ boot();
 .hp-mobile-pop-row input{height:38px;text-align:center;font-weight:700}
 .hp-go-primary{height:38px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--ink);font-weight:800}
 @media(max-width:720px){.hp-desktop{display:none}.hp-mobile{display:block}}
+.si-sections{display:grid;gap:14px;margin-top:12px}
+.si-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.si-list{display:grid;gap:10px;margin-top:10px}
+.si-item-card{border:1px solid var(--border);border-radius:10px;padding:12px;background:#1a1f23;display:grid;gap:8px}
+.si-item-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.si-parts{display:grid;gap:8px;padding-top:8px;border-top:1px solid var(--border)}
+.si-part-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end}
+@media(max-width:720px){.si-grid,.si-part-row{grid-template-columns:1fr}}
 @media(max-width:960px){.board-admin-grid,.board-two-col,.board-three-col{grid-template-columns:1fr}}
 </style>
-<script type="module" src="./pagination.js"></script><script type="module" src="./board.js"></script><script type="module" src="./migrate-images.js"></script></body>
+<script type="module" src="./pagination.js"></script><script type="module" src="./board.js"></script><script type="module" src="./migrate-images.js"></script><script type="module" src="./shop-info.js"></script></body>
 </html>

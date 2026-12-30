@@ -26,7 +26,7 @@ async function product(env,s,pid){const r=await first(env,'SELECT * FROM product
 async function getProduct(env,s,pid){const p=await product(env,s,pid);const rows=await env.DB.batch([query(env,'SELECT * FROM specifications WHERE version=? AND product_id=? ORDER BY sort_order,attribute_id',s.active_version,pid),query(env,'SELECT * FROM product_images WHERE version=? AND product_id=? ORDER BY sort_order,id',s.active_version,pid)]);return {product:{...toSheet('Products',p),Video_URL:p.video_url||''},expected:p.content_hash,specifications:rows[0].results.map(r=>toSheet('Specifications',r)),images:rows[1].results.map(r=>toSheet('Product_Images',r))}}
 function insert(env,table,version,row){const cols=Object.keys(row);return query(env,'INSERT INTO '+table+' (version,'+cols.join(',')+') VALUES ('+Array(cols.length+1).fill('?').join(',')+')',version,...cols.map(k=>row[k]))}
 import {boardRpc} from './board.js';
-const BOARD_OPS=new Set(['adminSiteGet','adminSiteSave','adminSiteUploadHero','adminSiteResetHero','adminPostList','adminPostSave','adminPostUploadImage','adminPostRemoveImage','adminPostRemove']);
+const BOARD_OPS=new Set(['adminSiteGet','adminSiteSave','adminSiteUploadHero','adminSiteResetHero','adminPostList','adminPostSave','adminPostUploadImage','adminPostRemoveImage','adminPostRemove','adminShopInfoGet','adminShopInfoSave']);
 export async function rpc(method,args,env){
  if(BOARD_OPS.has(method))return boardRpc(method,args,env);
  const s=await state(env),v=s.active_version,[a,b,c]=args;

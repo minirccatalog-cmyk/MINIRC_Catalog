@@ -103,6 +103,125 @@ async function ensureSiteRow(env) {
   return env.DB.prepare('SELECT * FROM site_settings WHERE id=1').first();
 }
 
+export const DEFAULT_SHOP_INFO = Object.freeze({
+  contact: {
+    lineId: '@MINIRC1',
+    lineUrl: 'https://line.me/R/ti/p/@MINIRC1',
+    facebookName: 'MINI RC',
+    facebookUrl: 'https://www.facebook.com/minirc.kai.sonthaya.thongdee/',
+    phonePrimary: '085-9001129',
+    phoneBackup: '081-4452649',
+  },
+  hours: {
+    weekdays: { th: '09:00–17:00', en: '09:00–17:00' },
+    saturday: { th: '09:00–15:00', en: '09:00–15:00' },
+    sunday: { th: 'หยุดทำการ', en: 'Closed' },
+    note: { th: 'แนะนำโทรหรือทักแชทก่อนเดินทาง', en: 'Please contact before visiting' },
+  },
+  location: {
+    shopName: 'MINI RC Shop',
+    address: {
+      th: 'หมู่บ้านศุภาลัย พรีม่า วิลล่า ถนนเทพรักษ์ แขวงท่าแร้ง เขตบางเขน กรุงเทพฯ',
+      en: 'Supalai Prima Villa, Thepharak Road, Tha Raeng, Bang Khen, Bangkok',
+    },
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Mini%20RC%20Shop%20Supalai%20Prima%20Villa%20Phaholyothin%2050&query_place_id=ChIJyZbEQL6C4jARchg9jAin6a4',
+    directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=Mini%20RC%20Shop%20Supalai%20Prima%20Villa%20Phaholyothin%2050&destination_place_id=ChIJyZbEQL6C4jARchg9jAin6a4',
+    mapEmbed: 'https://maps.google.com/maps?q=Mini%20RC%20Shop%20Supalai%20Prima%20Villa%20Phaholyothin%2050%20Bangkok&t=&z=16&ie=UTF8&iwloc=&output=embed',
+    note: { th: 'แนะนำโทรหรือแชทกับร้านก่อนเดินทาง', en: 'Please contact the shop before visiting' },
+  },
+  downloads: [
+    { name: 'REFLEX XTR²', kind: 'simulator', provider: 'REFLEX', url: 'https://www.reflex-sim.net/download-en', description: { th: 'โปรแกรมจำลองการบิน RC และรุ่นทดลองจากผู้พัฒนา', en: 'RC flight simulator and official trial' } },
+    { name: 'RealFlight', kind: 'simulator', provider: 'Horizon Hobby', url: 'https://www.horizonhobby.com/realflight/simulators/', description: { th: 'โปรแกรมจำลองการบินและข้อมูลช่องทางรับซอฟต์แวร์จากผู้จัดจำหน่ายทางการ', en: 'Simulator and official software options from Horizon Hobby' } },
+    { name: 'aerofly RC', kind: 'simulator', provider: 'aerofly', url: 'https://www.aeroflyrc.com/', description: { th: 'ข้อมูลและช่องทางรับโปรแกรมจำลองการบินอย่างเป็นทางการ', en: 'Official simulator information and purchase options' } },
+    { name: 'Flysky FS-i6X', kind: 'manual', provider: 'Flysky', url: 'https://www.flysky-cn.com/i6x-xiazai-1', description: { th: 'คู่มือ คู่มือเริ่มต้น และไฟล์จากผู้ผลิตสำหรับ FS-i6X', en: 'User manual, quick start and resources for FS-i6X' } },
+    { name: 'Flysky FS-i6', kind: 'manual', provider: 'Flysky', url: 'https://www.flysky-cn.com/i6-xiazai', description: { th: 'คู่มือและไฟล์จากผู้ผลิตสำหรับ FS-i6', en: 'Official manuals and resources for FS-i6' } },
+  ],
+  combos: [
+    { id: 'sunny-1450', name: 'SunnySky X2203 KV1450', parts: [{ th: 'มอเตอร์ SunnySky X2203 KV1450', en: 'SunnySky X2203 KV1450 motor' }, { th: 'ESC 15A', en: '15A ESC' }], searchTerms: ['X2203', 'ESC'] },
+    { id: 'sunny-1620', name: 'SunnySky X2203 KV1620', parts: [{ th: 'มอเตอร์ SunnySky X2203 KV1620', en: 'SunnySky X2203 KV1620 motor' }, { th: 'ESC 15A', en: '15A ESC' }], searchTerms: ['X2203', 'ESC'] },
+  ],
+});
+
+const cleanLoc = (v, max, fallback = { th: '', en: '' }) => {
+  if (!v || typeof v !== 'object') return { th: fallback.th, en: fallback.en };
+  const th = cleanText(v.th ?? fallback.th, max);
+  const en = cleanText(v.en ?? th ?? fallback.en, max);
+  return { th: th || fallback.th, en: en || th || fallback.en };
+};
+
+export function cleanShopInfo(raw) {
+  const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const c = o.contact && typeof o.contact === 'object' ? o.contact : {};
+  const h = o.hours && typeof o.hours === 'object' ? o.hours : {};
+  const l = o.location && typeof o.location === 'object' ? o.location : {};
+  const rawDownloads = Array.isArray(o.downloads) ? o.downloads : DEFAULT_SHOP_INFO.downloads;
+  const rawCombos = Array.isArray(o.combos) ? o.combos : DEFAULT_SHOP_INFO.combos;
+  if (rawDownloads.length > 50) throw Error('จำกัดรายการดาวน์โหลดสูงสุด 50 รายการ');
+  if (rawCombos.length > 50) throw Error('จำกัดชุด Combo Set สูงสุด 50 ชุด');
+
+  const downloads = rawDownloads.map((d) => ({
+    name: cleanText(d?.name, 120, true),
+    kind: d?.kind === 'manual' ? 'manual' : 'simulator',
+    provider: cleanText(d?.provider, 80),
+    url: cleanUrl(d?.url || ''),
+    description: cleanLoc(d?.description, 300),
+  })).filter((d) => d.url);
+
+  const combos = rawCombos.map((x, idx) => {
+    const rawParts = Array.isArray(x?.parts) ? x.parts : [];
+    const rawTerms = Array.isArray(x?.searchTerms) ? x.searchTerms : [];
+    const parts = rawParts.slice(0, 20).map((p) =>
+      typeof p === 'string'
+        ? { th: cleanText(p, 160, true), en: cleanText(p, 160, true) }
+        : cleanLoc(p, 160)
+    ).filter((p) => p.th || p.en);
+    const searchTerms = parts.map((_, i) => cleanText(rawTerms[i] ?? '', 80));
+    return {
+      id: /^[a-zA-Z0-9_-]{1,80}$/.test(String(x?.id || '')) ? String(x.id) : `combo-${idx + 1}`,
+      name: cleanText(x?.name, 140, true),
+      parts,
+      searchTerms,
+    };
+  });
+
+  return {
+    contact: {
+      lineId: cleanText(c.lineId ?? DEFAULT_SHOP_INFO.contact.lineId, 60),
+      lineUrl: cleanUrl(c.lineUrl ?? DEFAULT_SHOP_INFO.contact.lineUrl) || DEFAULT_SHOP_INFO.contact.lineUrl,
+      facebookName: cleanText(c.facebookName ?? DEFAULT_SHOP_INFO.contact.facebookName, 80),
+      facebookUrl: cleanUrl(c.facebookUrl ?? DEFAULT_SHOP_INFO.contact.facebookUrl) || DEFAULT_SHOP_INFO.contact.facebookUrl,
+      phonePrimary: cleanText(c.phonePrimary ?? DEFAULT_SHOP_INFO.contact.phonePrimary, 40),
+      phoneBackup: cleanText(c.phoneBackup ?? DEFAULT_SHOP_INFO.contact.phoneBackup, 40),
+    },
+    hours: {
+      weekdays: cleanLoc(h.weekdays, 80, DEFAULT_SHOP_INFO.hours.weekdays),
+      saturday: cleanLoc(h.saturday, 80, DEFAULT_SHOP_INFO.hours.saturday),
+      sunday: cleanLoc(h.sunday, 80, DEFAULT_SHOP_INFO.hours.sunday),
+      note: cleanLoc(h.note, 200, DEFAULT_SHOP_INFO.hours.note),
+    },
+    location: {
+      shopName: cleanText(l.shopName ?? DEFAULT_SHOP_INFO.location.shopName, 100),
+      address: cleanLoc(l.address, 300, DEFAULT_SHOP_INFO.location.address),
+      mapUrl: cleanUrl(l.mapUrl ?? DEFAULT_SHOP_INFO.location.mapUrl) || DEFAULT_SHOP_INFO.location.mapUrl,
+      directionsUrl: cleanUrl(l.directionsUrl ?? DEFAULT_SHOP_INFO.location.directionsUrl) || DEFAULT_SHOP_INFO.location.directionsUrl,
+      mapEmbed: cleanUrl(l.mapEmbed ?? DEFAULT_SHOP_INFO.location.mapEmbed) || DEFAULT_SHOP_INFO.location.mapEmbed,
+      note: cleanLoc(l.note, 200, DEFAULT_SHOP_INFO.location.note),
+    },
+    downloads,
+    combos,
+  };
+}
+
+function serializeShopInfo(row) {
+  const raw = row?.info_json;
+  if (!raw) return DEFAULT_SHOP_INFO;
+  try {
+    return cleanShopInfo(JSON.parse(raw));
+  } catch {
+    return DEFAULT_SHOP_INFO;
+  }
+}
+
 export async function getPublicBoard(env) {
   const endpoint = env.IMAGEKIT_URL_ENDPOINT || '';
   const [siteRow, postsRes] = await env.DB.batch([
@@ -111,14 +230,33 @@ export async function getPublicBoard(env) {
       "SELECT * FROM board_posts WHERE status='published' AND (expires_at='' OR datetime(expires_at) >= datetime('now')) ORDER BY pinned DESC, updated_at DESC, id LIMIT 30"
     ),
   ]);
-  const site = serializeSite(siteRow.results?.[0] || null, endpoint);
+  const row = siteRow.results?.[0] || null;
+  const site = serializeSite(row, endpoint);
+  const shopInfo = serializeShopInfo(row);
   const posts = (postsRes.results || []).map((r) => serializePost(r, endpoint));
-  return { site, posts };
+  return { site, shopInfo, posts };
 }
 
 export async function boardRpc(method, args, env) {
   const endpoint = env.IMAGEKIT_URL_ENDPOINT || '';
   const [a, b] = args;
+
+  if (method === 'adminShopInfoGet') {
+    const row = await ensureSiteRow(env);
+    return serializeShopInfo(row);
+  }
+
+  if (method === 'adminShopInfoSave') {
+    const info = cleanShopInfo(a);
+    const jsonText = JSON.stringify(info);
+    if (jsonText.length > 60000) throw Error('ข้อมูลร้านค้ามีขนาดใหญ่เกินกำหนด');
+    await ensureSiteRow(env);
+    const now = new Date().toISOString();
+    await env.DB.prepare('UPDATE site_settings SET info_json=?, updated_at=? WHERE id=1')
+      .bind(jsonText, now)
+      .run();
+    return { ok: true, shopInfo: info };
+  }
 
   if (method === 'adminSiteGet') {
     const row = await ensureSiteRow(env);
