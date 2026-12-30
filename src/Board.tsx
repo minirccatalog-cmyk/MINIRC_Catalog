@@ -13,6 +13,10 @@ type Props={
   productsSkeletonVisible:boolean;
   onBrowseAll:()=>void;
   onSelectProduct:(product:Product)=>void;
+  activePost:BoardPost|null;
+  onActivePost:(post:BoardPost|null)=>void;
+  fullView:boolean;
+  onFullView:(full:boolean)=>void;
   onOpenSku:(sku:string)=>void;
   money:(p:Product)=>string;
   statusLabel:(p:Product)=>string;
@@ -133,10 +137,10 @@ function formatDate(iso:string|undefined,lang:Lang){
   return new Intl.DateTimeFormat(lang==='th'?'th-TH':'en-GB',{dateStyle:'medium'}).format(d);
 }
 
-function BoardPostModal({post,lang,onClose,onOpenSku}:{post:BoardPost;lang:Lang;onClose:()=>void;onOpenSku:(sku:string)=>void}){
+function BoardPostModal({post,lang,onClose,onOpenSku,fullView,onFullView:setFullView}:{post:BoardPost;lang:Lang;onClose:()=>void;onOpenSku:(sku:string)=>void;fullView:boolean;onFullView:(full:boolean)=>void}){
   const ref=useRef<HTMLDialogElement|null>(null);
-  const [fullView,setFullView]=useState(false);
   const [zoomed,setZoomed]=useState(false);
+  useEffect(()=>{if(!fullView)setZoomed(false)},[fullView]);
   const meta=kindMeta[post.kind]||kindMeta.announcement;
   const Icon=meta.Icon;
   const dateStr=formatDate(post.updatedAt||post.createdAt,lang);
@@ -190,7 +194,7 @@ function BoardPostModal({post,lang,onClose,onOpenSku}:{post:BoardPost;lang:Lang;
         <h2>{post.title[lang]}</h2>
         {post.body[lang]&&<p className="board-modal-text">{post.body[lang]}</p>}
         {(post.linkSku||post.mediaUrl)&&<div className="board-modal-actions">
-          {post.linkSku&&<button type="button" className="primary board-modal-sku" onClick={()=>{onClose();onOpenSku(post.linkSku!)}}>
+          {post.linkSku&&<button type="button" className="primary board-modal-sku" onClick={()=>onOpenSku(post.linkSku!)}>
             <span>{lang==='th'?'ดูสินค้า':'View product'} ({post.linkSku})</span>
             <ChevronRight size={17}/>
           </button>}
@@ -218,9 +222,8 @@ function BoardPostModal({post,lang,onClose,onOpenSku}:{post:BoardPost;lang:Lang;
   </dialog>;
 }
 
-export default function Board({posts,products,lang,loading,skeletonVisible,productsLoading,productsSkeletonVisible,onBrowseAll,onSelectProduct,onOpenSku,money,statusLabel}:Props){
+export default function Board({posts,products,lang,loading,skeletonVisible,productsLoading,productsSkeletonVisible,onBrowseAll,onSelectProduct,onOpenSku,money,statusLabel,activePost,onActivePost:setActivePost,fullView,onFullView}:Props){
   const [filter,setFilter]=useState<'all'|BoardPost['kind']>('all');
-  const [activePost,setActivePost]=useState<BoardPost|null>(null);
   const filtered=useMemo(()=>filter==='all'?posts:posts.filter(p=>p.kind===filter),[posts,filter]);
   const featured=products.slice(0,6);
 
@@ -292,7 +295,7 @@ export default function Board({posts,products,lang,loading,skeletonVisible,produ
       })}
     </div>}
 
-    {activePost&&<BoardPostModal post={activePost} lang={lang} onClose={()=>setActivePost(null)} onOpenSku={onOpenSku}/>}
+    {activePost&&<BoardPostModal post={activePost} lang={lang} onClose={()=>setActivePost(null)} onOpenSku={onOpenSku} fullView={fullView} onFullView={onFullView}/>}
 
     {(featured.length>0||productsLoading)&&<div className="board-featured">
       <div className="board-featured-head">

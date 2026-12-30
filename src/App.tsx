@@ -8,13 +8,13 @@ import ShareCard from './ShareCard';
 import Pagination from './Pagination';
 import ShopResources,{ResourceNav,type ResourceView} from './ShopResources';
 import {SHOP_MAP_URL} from './shopResourceData';
+import {useShopHistory} from './useShopHistory';
 import {scrollToListTop} from './shared/pagination.js';
 import {loadFuzzyWasm,loadSearchIndex,runFuzzySearch,type SearchHit,type SearchItem} from './fuzzySearch';
 
 type Theme='industrial'|'performance';
 type GridCols=2|3|4;
 type Sort='featured'|'price-asc'|'price-desc'|'name';
-type View='home'|'catalog'|ResourceView;
 type Data=Catalog&{total?:number;brands?:string[];categoryBrands?:Record<string,string[]>;facets?:{label:Localized;values:Localized[]}[]};
 
 const PAGE=12;
@@ -99,12 +99,12 @@ function App(){
   const [theme,setTheme]=useState<Theme>(()=>local('minirc-theme')==='performance'?'performance':'industrial');
   const [gridCols,setGridCols]=useState<GridCols>(()=>{const s=local('minirc-mobile-cols');return s==='2'?2:s==='4'?4:3});
   const deepLink=useRef(new URLSearchParams(location.search).get('product'));
-  const [view,setView]=useState<View>(()=>deepLink.current?'catalog':'home');
-  const [shareStatus,setShareStatus]=useState('');
-  const [captureProduct,setCaptureProduct]=useState<Product|null>(null);
-
   const [q,setQ]=useState(deepLink.current||''),[category,setCategory]=useState(''),[brand,setBrand]=useState(''),[stock,setStock]=useState(false),[max,setMax]=useState(''),[sort,setSort]=useState<Sort>('featured'),[spec,setSpec]=useState('');
-  const [page,setPage]=useState<number>(()=>{try{const n=Number(sessionStorage.getItem('minirc-catalog-page'));return Number.isInteger(n)&&n>=1?n:1}catch{return 1}});
+  const nav=useShopHistory(deepLink.current?'catalog':'home',(()=>{try{const n=Number(sessionStorage.getItem('minirc-catalog-page'));return Number.isInteger(n)&&n>=1?n:1}catch{return 1}})(),{q,category,brand,stock,max,spec,sort},f=>{deepLink.current=null;setFuzzyOpen(false);setQ(f.q);setCategory(f.category);setBrand(f.brand);setStock(f.stock);setMax(f.max);setSpec(f.spec);setSort(f.sort)});
+  const {view,setView,captureProduct,setCaptureProduct,page,setPage,goPage,drawer,drawerMode,active,setActive,openDrawer,closeDrawer}=nav;
+  const [shareStatus,setShareStatus]=useState('');
+  useEffect(()=>nav.syncFilters({q,category,brand,stock,max,spec,sort}),[q,category,brand,stock,max,spec,sort]);
+
   const catalogTopRef=useRef<HTMLDivElement>(null);
   const [loadedPage,setLoadedPage]=useState(page);
   useEffect(()=>{try{sessionStorage.setItem('minirc-catalog-page',String(page))}catch{}},[page]);
@@ -112,7 +112,7 @@ function App(){
   const [board,setBoard]=useState<BoardData>(import.meta.env.DEV?demoBoard:{site:defaultSite,posts:[]});
   const [boardLoading,setBoardLoading]=useState(!import.meta.env.DEV);
   const [boardReady,setBoardReady]=useState(import.meta.env.DEV);
-  const [loading,setLoading]=useState(!import.meta.env.DEV),[error,setError]=useState(false),[usingFallback,setUsingFallback]=useState(false),[retry,setRetry]=useState(0),[drawer,setDrawer]=useState(false),[active,setActive]=useState<Product|null>(null),[hasLoaded,setHasLoaded]=useState(import.meta.env.DEV);
+  const [loading,setLoading]=useState(!import.meta.env.DEV),[error,setError]=useState(false),[usingFallback,setUsingFallback]=useState(false),[retry,setRetry]=useState(0),[hasLoaded,setHasLoaded]=useState(import.meta.env.DEV);
   const [search,setSearch]=useState({q,max});
   const [pendingMotion,setPendingMotion]=useState<LoadMotion>('initial');
   const [motion,setMotion]=useState<{id:number;kind:LoadMotion}>({id:0,kind:'initial'});
@@ -124,7 +124,6 @@ function App(){
   const cacheRevision=useRef<string|null>(null);
   const retrySeen=useRef(0);
   const [expandedCat,setExpandedCat]=useState<string|null>(null);
-  const [drawerMode,setDrawerMode]=useState<'categories'|'filters'>('categories');
   const [scrolled,setScrolled]=useState(false);
   const [heroProgress,setHeroProgress]=useState(0);
   const [fuzzyOpen,setFuzzyOpen]=useState(false);
@@ -194,7 +193,7 @@ function App(){
     const panel=sidebarRef.current;
     panel?.querySelector<HTMLElement>('.drawer-close')?.focus({preventScroll:true});
     function key(e:KeyboardEvent){
-      if(e.key==='Escape'){e.preventDefault();setDrawer(false)}
+      if(e.key==='Escape'){e.preventDefault();closeDrawer()}
       if(e.key==='Tab'&&panel){
         const items=[...panel.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]')].filter(n=>n.getClientRects().length);
         const first=items[0],last=items[items.length-1];
@@ -350,10 +349,9 @@ function App(){
   },[data]);
   const facets=data.facets||(()=>{const m=new Map<string,{label:Localized;values:Localized[]}>();if(!category)return [];for(const p of data.products.filter(p=>p.category===category))for(const s of p.specs){let g=m.get(s.label.en);if(!g){g={label:s.label,values:[]};m.set(s.label.en,g)}if(!g.values.some(v=>v.en===s.value.en))g.values.push(s.value)}return [...m.values()]})();
 
-  function openDrawer(mode:'categories'|'filters'){setDrawerMode(mode);setDrawer(true)}
-  function goHome(){setView('home');setDrawer(false);window.scrollTo({top:0,behavior:'smooth'})}
-  function goCatalog(){setView('catalog');setDrawer(false);window.scrollTo({top:0,behavior:'smooth'})}
-  function goResources(v:ResourceView){setView(v);setDrawer(false);setFuzzyOpen(false);window.scrollTo({top:0,behavior:'smooth'})}
+  function goHome(){setView('home');window.scrollTo({top:0,behavior:'smooth'})}
+  function goCatalog(){setView('catalog');window.scrollTo({top:0,behavior:'smooth'})}
+  function goResources(v:ResourceView){setView(v);setFuzzyOpen(false);window.scrollTo({top:0,behavior:'smooth'})}
   function searchResourceProduct(term:string){setQ(term);setCategory('');setBrand('');setStock(false);setMax('');setSpec('');setPage(1);setFuzzyOpen(false);goCatalog()}
   function openSku(sku:string){
     const hit=data.products.find(p=>p.sku.toLowerCase()===sku.toLowerCase());
@@ -364,14 +362,14 @@ function App(){
     window.scrollTo({top:0,behavior:'smooth'});
   }
   async function shareProduct(p:Product){const url=new URL(location.href);url.search='';url.searchParams.set('product',p.sku);url.hash='';try{if(navigator.share){await navigator.share({title:p.name[lang],url:url.href});return}await navigator.clipboard.writeText(url.href);setShareStatus(lang==='th'?'คัดลอกลิงก์แล้ว':'Link copied')}catch(e){if((e as Error).name!=='AbortError')setShareStatus(url.href)}}
-  function choose(id:string,selectedBrand=''){setPage(1);setCategory(id);setBrand(selectedBrand);setSpec('');setDrawer(false);setView('catalog');if(!id)setExpandedCat(null)}
+  function choose(id:string,selectedBrand=''){setPage(1);setCategory(id);setBrand(selectedBrand);setSpec('');setView('catalog');if(!id)setExpandedCat(null)}
   function toggleCategory(id:string,hasBrands:boolean){
     if(!hasBrands){setExpandedCat(null);choose(id,'');return}
     const isSame=category===id;
-    setPage(1);setCategory(id);setBrand('');setSpec('');setView('catalog');
+    setPage(1);setCategory(id);setBrand('');setSpec('');setView('catalog',true);
     setExpandedCat(prev=>isSame&&prev===id?null:id);
   }
-  function clear(){deepLink.current=null;const u=new URL(location.href);if(u.searchParams.has('product')){u.searchParams.delete('product');history.replaceState(null,'',u)}setQ('');setCategory('');setBrand('');setStock(false);setMax('');setSpec('');setSort('featured');setPage(1)}
+  function clear(){deepLink.current=null;const u=new URL(location.href);if(u.searchParams.has('product')){u.searchParams.delete('product');history.replaceState(history.state,'',u)}setQ('');setCategory('');setBrand('');setStock(false);setMax('');setSpec('');setSort('featured');setPage(1)}
   const any=Boolean(q||category||brand||stock||max||spec);
   const chips:[string,()=>void][]=[];
   if(category)chips.push([categoryName(category),()=>choose('')]);
@@ -450,7 +448,7 @@ function App(){
 
     <div className={'shell'+(view!=='catalog'?' is-home':'')}>
       <aside ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters}>
-        <div className="sidebar-head"><Menu className="drawer-category-icon" size={19}/><SlidersHorizontal className="drawer-filter-icon" size={19}/><strong className="drawer-category-label">{w.categories}</strong><strong className="drawer-filter-label">{w.filters}</strong><button className="icon-button drawer-close" onClick={()=>setDrawer(false)} aria-label={w.close}><X size={19}/></button></div>
+        <div className="sidebar-head"><Menu className="drawer-category-icon" size={19}/><SlidersHorizontal className="drawer-filter-icon" size={19}/><strong className="drawer-category-label">{w.categories}</strong><strong className="drawer-filter-label">{w.filters}</strong><button className="icon-button drawer-close" onClick={()=>closeDrawer()} aria-label={w.close}><X size={19}/></button></div>
         <nav className="categories">
           <button className={'category '+(view==='home'?'selected':'')} onClick={goHome}><Home size={19}/><span>{w.home}</span><ChevronRight size={16}/></button>
           <button className={'category '+(view==='catalog'&&!category?'selected':'')} onClick={()=>choose('')}><Grid3X3 size={19}/><span>{w.all}</span><ChevronRight size={16}/></button>
@@ -460,10 +458,10 @@ function App(){
           <div className="filter-head"><SlidersHorizontal size={19}/><strong>{w.filters}</strong>{any&&<button className="clear-link" onClick={clear}>{w.clear}</button>}</div>
           <div className="filter-group"><label>{w.brand}<select value={brand} onChange={e=>{setPage(1);setBrand(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{brands.map(b=><option key={b}>{b}</option>)}</select></label><label>{w.max}<input type="number" min="0" step="100" value={max} onChange={e=>{setPage(1);setMax(e.target.value)}} placeholder="฿ —"/></label><label className="check"><input type="checkbox" checked={stock} onChange={e=>{setPage(1);setStock(e.target.checked)}}/>{w.stock}</label></div>
           {facets.map(f=><div className="filter-group" key={f.label.en}><label>{f.label[lang]}<select value={spec.startsWith(f.label.en+'|||')?spec:''} onChange={e=>{setPage(1);setSpec(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{f.values.map(v=><option key={v.en} value={f.label.en+'|||'+v.en}>{v[lang]}</option>)}</select></label></div>)}
-          <button className="apply" onClick={()=>setDrawer(false)}>{w.apply}</button>
+          <button className="apply" onClick={()=>closeDrawer()}>{w.apply}</button>
         </>}
       </aside>
-      {drawer&&<button className="overlay" aria-label={w.close} onClick={()=>setDrawer(false)}/>}
+      {drawer&&<button className="overlay" aria-label={w.close} onClick={()=>closeDrawer()}/>}
 
       <main className="main">
         {view==='home'?<><ResourceNav lang={lang} onOpen={goResources}/><Board
@@ -476,6 +474,10 @@ function App(){
           productsSkeletonVisible={showSkeleton}
           onBrowseAll={goCatalog}
           onSelectProduct={p=>setActive(p)}
+          activePost={nav.boardPost}
+          onActivePost={nav.setActivePost}
+          fullView={nav.boardFull}
+          onFullView={nav.setBoardFull}
           onOpenSku={openSku}
           money={p=>money(p,lang,w.contact)}
           statusLabel={status}
@@ -487,14 +489,14 @@ function App(){
           {(loading||changingPage)&&!error&&<span className="motion-sr" role="status">{w.loading}</span>}
           {error&&!changingPage&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}
           {(!error&&changingPage||loading&&(!hasLoaded||(pendingMotion==='filter'&&showSkeleton)))?<div className={'grid catalog-skeleton-grid'+(changingPage?' catalog-page-skeleton':!showSkeleton?' skeleton-quiet':'')} role="status" aria-label={w.loading} aria-busy="true">{Array.from({length:skeletonCount},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&(changingPage||!products.length)?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div key={motion.id} className={'grid catalog-motion motion-'+motion.kind+(loading?' catalog-retain':'')} aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i<3} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
-          {!error&&<Pagination page={page} totalPages={pages} totalItems={total} loading={loading||changingPage} lang={lang} onChange={next=>{setPage(next);scrollToListTop(catalogTopRef.current,74)}}/>}
+          {!error&&<Pagination page={page} totalPages={pages} totalItems={total} loading={loading||changingPage} lang={lang} onChange={next=>{goPage(next);scrollToListTop(catalogTopRef.current,74)}}/>}
         </>}
       </main>
     </div>
 
     <footer className="catalog-footer"><div className="footer-brand"><strong>MINI <span>RC</span></strong><span>{w.catalog}</span><small className="footer-hours"><Clock size={13} aria-hidden="true"/><span>{SHOP_HOURS[lang]}</span></small><small className="footer-hours-note">{SHOP_HOURS_NOTE[lang]}</small></div><div className="footer-contact"><span>{lang==='th'?'ติดต่อร้านค้า':'Contact shop'}</span><ContactLinks lang={lang} compact/><div className="footer-resources"><button type="button" onClick={()=>goResources('downloads')}>{lang==='th'?'ศูนย์ดาวน์โหลด':'Download center'}</button><button type="button" onClick={()=>goResources('combos')}>{lang==='th'?'ชุดสินค้า Combo Set':'Combo sets'}</button><button type="button" onClick={()=>goResources('location')}>{lang==='th'?'แผนที่ร้าน':'Shop location'}</button><a href={SHOP_MAP_URL} target="_blank" rel="noopener noreferrer">Google Maps</a></div></div></footer>
 
-    <dialog className="detail-dialog" ref={dialog} onCancel={()=>setActive(null)} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p>{active.videoUrl&&<div className="detail-video"><h3>{lang==='th'?'วิดีโอสินค้า':'Product video'}</h3><MediaEmbed url={active.videoUrl} title={active.name[lang]} lang={lang}/></div>}<h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
+    <dialog className="detail-dialog" ref={dialog} onCancel={e=>{e.preventDefault();setActive(null)}} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang} full={nav.galleryFull} onFullChange={nav.setGalleryFull}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p>{active.videoUrl&&<div className="detail-video"><h3>{lang==='th'?'วิดีโอสินค้า':'Product video'}</h3><MediaEmbed url={active.videoUrl} title={active.name[lang]} lang={lang}/></div>}<h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
 
     {captureProduct&&<ShareCard
       product={captureProduct}

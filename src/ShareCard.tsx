@@ -280,7 +280,7 @@ export default function ShareCard({product,categoryName,statusText,priceText,lan
     downloadPng();
   }
 
-  return <dialog ref={dialogRef} className="share-card-dialog" onCancel={onClose} onClick={e=>{if(e.target===dialogRef.current)onClose()}}>
+  return <dialog ref={dialogRef} className="share-card-dialog" onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===dialogRef.current)onClose()}}>
     <div className="share-card-shell">
       <div className="share-card-head">
         <div>
