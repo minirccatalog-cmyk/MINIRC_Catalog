@@ -37,10 +37,13 @@
  .sort .app-select-trigger{padding:9px 8px;gap:4px;min-height:40px;font-size:12px}
  .sort .app-select-list{font-size:13px}
  :root[data-theme] .sidebar.drawer-filters{display:flex;flex-direction:column;gap:0;top:auto;bottom:0;left:0;right:0;width:100%;height:auto;max-height:85dvh;min-height:0;padding:0;overflow:hidden;border-radius:18px 18px 0 0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-bottom:0;border-left:0;border-right:0;box-shadow:0 -5px 24px #0003;transform:translateY(105%);transition:transform .23s cubic-bezier(.2,.8,.2,1),visibility 0s linear .23s!important}
- :root[data-theme] .sidebar.drawer-filters.is-open{transform:translateY(0);visibility:visible;transition:transform .23s cubic-bezier(.2,.8,.2,1),visibility 0s!important;animation:none}
+ /* The two modes mount separately. Explicit entry keyframes never interpolate
+    from the horizontal category drawer to the vertical filter sheet. */
+ :root[data-theme] .sidebar.drawer-filters.is-open{transform:translateY(0);visibility:visible;transition:none!important;animation:filters-slide-in .23s cubic-bezier(.2,.8,.2,1)}
+ :root[data-theme] .sidebar.drawer-categories.is-open{transform:translateX(0);visibility:visible;transition:none!important;animation:categories-slide-in .23s cubic-bezier(.2,.8,.2,1)}
  .sidebar.drawer-filters .filter-sheet-grip{display:grid;place-items:center;flex:none;height:20px;touch-action:none;cursor:grab}
  .sidebar.drawer-filters .filter-sheet-grip::before{content:'';display:block;width:40px;height:4px;border-radius:5px;background:var(--line)}
- :root[data-theme] .sidebar.drawer-filters.is-dragging{transition:none!important}
+ :root[data-theme] .sidebar.drawer-filters.is-dragging{transition:none!important;animation:none!important}
  .sidebar.drawer-filters .sidebar-head{flex:none;min-height:49px;margin:0;padding:8px 18px 12px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--text)}
  .sidebar.drawer-filters .filter-content{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:7px 12px 4px}
  .sidebar.drawer-filters .filter-group{padding:7px 6px 12px;gap:13px}
@@ -52,5 +55,5 @@
  .sidebar.drawer-filters .apply{display:block;position:static;margin:0;min-height:46px;border-radius:9px}
  .sidebar.drawer-categories .filter-content,.sidebar.drawer-categories .filter-sheet-actions{display:none}
 }
-@media(prefers-reduced-motion:reduce){.app-select-list,.app-select-trigger svg,:root[data-theme] .sidebar.drawer-filters{transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){.app-select-list,.app-select-trigger svg,:root[data-theme] .sidebar.drawer-filters,:root[data-theme] .sidebar.drawer-categories{transition:none!important;animation:none!important}}
 :root[data-render-profile=lite] .app-select-list{animation:none}

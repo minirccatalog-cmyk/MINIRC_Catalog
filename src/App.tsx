@@ -178,6 +178,9 @@ function App(){
   const sidebarRef=useRef<HTMLElement>(null);
   const sheetDrag=useRef<{id:number;y:number}|null>(null);
   const dialog=useRef<HTMLDialogElement>(null);
+  useLayoutEffect(()=>{
+    if(!drawer){sheetDrag.current=null;sidebarRef.current?.classList.remove('is-dragging');sidebarRef.current?.style.removeProperty('transform')}
+  },[drawer,drawerMode]);
 
   const w=words[lang];
 
@@ -535,8 +538,8 @@ function App(){
     </section>}
 
     <div className={'shell'+(view!=='catalog'&&view!=='combos'?' is-home':'')}>
-      <aside ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters} role={drawer&&mobileWheel?'dialog':undefined} aria-modal={drawer&&mobileWheel?true:undefined}>
-        <div className="filter-sheet-grip" aria-hidden="true" onPointerDown={e=>{if(!drawer||drawerMode!=='filters')return;sheetDrag.current={id:e.pointerId,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);sidebarRef.current?.classList.add('is-dragging')}} onPointerMove={e=>{const drag=sheetDrag.current;if(drag?.id===e.pointerId&&sidebarRef.current)sidebarRef.current.style.transform='translateY('+Math.max(0,e.clientY-drag.y)+'px)'}} onPointerUp={e=>{const drag=sheetDrag.current;sheetDrag.current=null;const panel=sidebarRef.current;panel?.classList.remove('is-dragging');panel?.style.removeProperty('transform');if(drag?.id===e.pointerId&&e.clientY-drag.y>55)closeDrawer()}} onPointerCancel={()=>{sheetDrag.current=null;sidebarRef.current?.classList.remove('is-dragging');sidebarRef.current?.style.removeProperty('transform')}}/>
+      <aside key={drawerMode} ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters} role={drawer&&mobileWheel?'dialog':undefined} aria-modal={drawer&&mobileWheel?true:undefined}>
+        <div className="filter-sheet-grip" aria-hidden="true" onPointerDown={e=>{if(!drawer||drawerMode!=='filters')return;sheetDrag.current={id:e.pointerId,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);sidebarRef.current?.classList.add('is-dragging')}} onPointerMove={e=>{const drag=sheetDrag.current;if(drag?.id===e.pointerId&&sidebarRef.current)sidebarRef.current.style.transform='translateY('+Math.max(0,e.clientY-drag.y)+'px)'}} onPointerUp={e=>{const drag=sheetDrag.current;sheetDrag.current=null;const panel=sidebarRef.current;panel?.classList.remove('is-dragging');if(drag?.id===e.pointerId&&e.clientY-drag.y>55){closeDrawer()}else{panel?.style.removeProperty('transform')}}} onPointerCancel={()=>{sheetDrag.current=null;sidebarRef.current?.classList.remove('is-dragging');sidebarRef.current?.style.removeProperty('transform')}}/>
         <div className="sidebar-head"><Menu className="drawer-category-icon" size={19}/><SlidersHorizontal className="drawer-filter-icon" size={19}/><strong className="drawer-category-label">{w.categories}</strong><strong className="drawer-filter-label">{w.filters}</strong><button className="icon-button drawer-close" onClick={()=>closeDrawer()} aria-label={w.close}><X size={19}/></button></div>
         <nav className="categories">
           <button className={'category '+(view==='home'?'selected':'')} onClick={goHome}><Home size={19}/><span>{w.home}</span><ChevronRight size={16}/></button>

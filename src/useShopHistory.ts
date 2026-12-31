@@ -23,7 +23,8 @@ export function useShopHistory(initialView:View,initialPage:number,filters:ShopF
    const stored=e.state?.[KEY] as Nav|undefined;
    if(!stored)return;
    const old=current.current;
-   const next=old.drawer&&old.view===stored.view&&!stored.drawer?{...stored,page:old.page,filters:old.filters}:stored;
+   // Retain the closing panel's axis when returning to the pre-drawer history entry.
+   const next=old.drawer&&old.view===stored.view&&!stored.drawer?{...stored,page:old.page,filters:old.filters,drawerMode:old.drawerMode}:stored;
    if(next!==stored){try{history.replaceState({...e.state,[KEY]:next},'')}catch{}}
    callback.current(next.filters);current.current=next;setState(next);
   };
