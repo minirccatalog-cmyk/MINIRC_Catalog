@@ -890,6 +890,15 @@ const $=id=>document.getElementById(id);
 const form=$('productForm'),notice=$('notice'),wrap=$('wrap'),shell=$('shell');
 const fields=['SKU','Price','Name_TH','Name_EN','Category_ID','Brand_ID','Availability','Status','Description_TH','Description_EN','Video_URL'];
 const IMAGEKIT_ENDPOINT='https://ik.imagekit.io/minirccatalog';
+function adminImageSrc(value,width){
+  const raw=String(value||'').trim();
+  if(!raw)return '';
+  if(/^https:\/\//i.test(raw)){try{return new URL(raw).href}catch{return ''}}
+  const path=raw.split('/').filter(Boolean);
+  if(!path.length||path.some(s=>s==='.'||s==='..'))return '';
+  const encoded=path.map(segment=>{try{return encodeURIComponent(decodeURIComponent(segment))}catch{return encodeURIComponent(segment)}}).join('/');
+  return IMAGEKIT_ENDPOINT+'/tr:w-'+width+',q-75,f-auto/'+encoded;
+}
 const state={page:1,total:0,counts:{all:0,published:0,draft:0,hidden:0},categories:[],brands:[],categoryCounts:{},brandCounts:{},active:null,expected:'',busy:false,queue:[],images:[],statusFilter:'',brandFilter:'',stockFilter:'',view:'products'};
 const demoMode=!window.google?.script?.run&&['localhost','127.0.0.1'].includes(location.hostname);
 const fake={
@@ -1314,9 +1323,11 @@ async function refresh(){
 
     const btn=el('button','item-main');btn.type='button';
     const thumb=el('div','thumb');
-    if(p.localThumb||p.Cover_Key){
+    const coverSrc=p.localThumb||adminImageSrc(p.Cover_URL,160)||adminImageSrc(p.Cover_Key,160);
+    if(coverSrc){
       const img=el('img');img.alt='';img.loading='lazy';
-      img.src=p.localThumb||(/^https:\/\//i.test(p.Cover_Key||'')?encodeURI(decodeURI(p.Cover_Key)):(IMAGEKIT_ENDPOINT+'/tr:w-160,q-75,f-auto'+p.Cover_Key));
+      img.onerror=()=>{thumb.textContent='RC'};
+      img.src=coverSrc;
       thumb.append(img);
     }else thumb.textContent='RC';
 
@@ -1457,7 +1468,8 @@ function renderImages(){
   for(const item of state.images){
     const card=el('div','image-card'),img=el('img');
     img.alt='รูปสินค้า';img.loading='lazy';
-    img.src=demoMode&&item.localUrl?item.localUrl:(/^https:\/\//i.test(item.Object_Key||'')?encodeURI(decodeURI(item.Object_Key)):(IMAGEKIT_ENDPOINT+'/tr:w-400,q-75,f-auto'+item.Object_Key));
+    const src=demoMode&&item.localUrl?item.localUrl:adminImageSrc(item.Object_Key,400);
+    if(src)img.src=src;
     const isCover=item.Is_Cover===true||String(item.Is_Cover).toLowerCase()==='true';
     if(isCover)card.append(el('span','cover-badge','ภาพปก'));
     const info=el('div','card-actions');
