@@ -13,8 +13,8 @@ import {getCachedCatalogSnapshot,loadCatalogSnapshot,snapshotPage} from './catal
 import {scrollToListTop} from './shared/pagination.js';
 import {loadFuzzyWasm,loadSearchIndex,runFuzzySearch,type SearchHit,type SearchItem} from './fuzzySearch';
 
-type Theme='industrial'|'performance'|'obsidian';
-const THEME_ORDER:Theme[]=['industrial','performance','obsidian'];
+type Theme='industrial'|'performance'|'obsidian'|'liquidglass';
+const THEME_ORDER:Theme[]=['industrial','performance','obsidian','liquidglass'];
 const nextTheme=(theme:Theme)=>THEME_ORDER[(THEME_ORDER.indexOf(theme)+1)%THEME_ORDER.length];
 type GridCols=2|3|4;
 type Sort='featured'|'price-asc'|'price-desc'|'name';
@@ -122,7 +122,7 @@ function HeroArtwork({pending,src,mobileSrc,alt}:{pending:boolean;src:string;mob
 }
 function App(){
   const [lang,setLang]=useState<Lang>(()=>local('minirc-lang')==='en'?'en':local('minirc-lang')==='th'?'th':navigator.language.toLowerCase().startsWith('en')?'en':'th');
-  const [theme,setTheme]=useState<Theme>(()=>{const saved=local('minirc-theme');return saved==='performance'||saved==='obsidian'?saved:'industrial'});
+  const [theme,setTheme]=useState<Theme>(()=>{const saved=local('minirc-theme');return saved==='performance'||saved==='obsidian'||saved==='liquidglass'?saved:'industrial'});
   const [gridCols,setGridCols]=useState<GridCols>(()=>{const s=local('minirc-mobile-cols');return s==='2'?2:s==='4'?4:3});
   const deepLink=useRef(new URLSearchParams(location.search).get('product'));
   const [q,setQ]=useState(deepLink.current||''),[category,setCategory]=useState(''),[brand,setBrand]=useState(''),[stock,setStock]=useState(false),[hasVideo,setHasVideo]=useState(false),[max,setMax]=useState(''),[sort,setSort]=useState<Sort>('featured'),[spec,setSpec]=useState('');
@@ -240,7 +240,7 @@ function App(){
 
   useEffect(()=>{if(!deepLink.current)return;const product=data.products.find(p=>p.sku===deepLink.current);if(product){deepLink.current=null;setView('catalog');setActive(product)}},[data]);
 
-  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dataset.theme=theme;document.documentElement.dataset.mobileCols=String(gridCols);save('minirc-lang',lang);save('minirc-theme',theme);save('minirc-mobile-cols',String(gridCols))},[lang,theme,gridCols]);
+  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dataset.theme=theme;document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='liquidglass'?'#f5f7fa':'#222629');document.documentElement.dataset.mobileCols=String(gridCols);save('minirc-lang',lang);save('minirc-theme',theme);save('minirc-mobile-cols',String(gridCols))},[lang,theme,gridCols]);
 
   // Fetch Update Board & Site Banner Settings
   useEffect(()=>{
@@ -491,7 +491,7 @@ function App(){
                 <div className="utility-cols-label"><Grid3X3 size={18}/><span>{lang==='th'?'คอลัมน์ (มือถือ)':'Grid (mobile)'}</span></div>
                 <div className="utility-cols-options">{([2,3,4] as GridCols[]).map(n=><button key={n} type="button" className={gridCols===n?'is-active':''} aria-pressed={gridCols===n} onClick={()=>setGridCols(n)}>{n}</button>)}</div>
               </div>
-              <button onClick={()=>setTheme(nextTheme(theme))} aria-label={w.theme}>{theme==='industrial'?<Moon size={19}/>:<Sun size={19}/>}<span>{lang==='th'?'ธีม':'Theme'}</span><strong>{theme==='industrial'?(lang==='th'?'สว่าง':'Light'):theme==='performance'?'Stealth Minimal':'Obsidian'}</strong><ChevronRight size={15}/></button>
+              <button onClick={()=>setTheme(nextTheme(theme))} aria-label={w.theme}>{theme==='industrial'||theme==='liquidglass'?<Moon size={19}/>:<Sun size={19}/>}<span>{lang==='th'?'ธีม':'Theme'}</span><strong>{theme==='industrial'?(lang==='th'?'สว่าง':'Light'):theme==='performance'?'Stealth Minimal':theme==='obsidian'?'Obsidian':'Liquid Glass'}</strong><ChevronRight size={15}/></button>
             </div>
           </details>
         </div>
@@ -565,7 +565,7 @@ function App(){
           {(loading||changingPage)&&!error&&<span className="motion-sr" role="status">{w.loading}</span>}
           {error&&!changingPage&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}
           {(!error&&changingPage||loading&&(!hasLoaded||(pendingMotion==='filter'&&showSkeleton)))?<div className={'grid catalog-skeleton-grid'+(changingPage?' catalog-page-skeleton':!showSkeleton?' skeleton-quiet':'')} role="status" aria-label={w.loading} aria-busy="true">{Array.from({length:skeletonCount},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&(changingPage||!products.length)?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div key={motion.id} className={'grid catalog-motion motion-'+motion.kind+(loading?' catalog-retain':'')} aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i<3} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span><ProductVideoBadge p={p} lang={lang}/></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
-          {!error&&(theme==='obsidian'&&mobileWheel?(pages>1&&<WheelPagination page={page} totalPages={pages} loading={loading||changingPage} lang={lang} onChange={next=>{wheelScroll.current=next;goPage(next)}}/>):<Pagination page={page} totalPages={pages} totalItems={total} loading={loading||changingPage} lang={lang} onChange={next=>{if(theme==='obsidian')wheelScroll.current=next;goPage(next);if(theme!=='obsidian')scrollToListTop(catalogTopRef.current,74)}}/>)}
+          {!error&&((theme==='obsidian'||theme==='liquidglass')&&mobileWheel?(pages>1&&<WheelPagination page={page} totalPages={pages} loading={loading||changingPage} lang={lang} onChange={next=>{wheelScroll.current=next;goPage(next)}}/>):<Pagination page={page} totalPages={pages} totalItems={total} loading={loading||changingPage} lang={lang} onChange={next=>{if(theme==='obsidian'||theme==='liquidglass')wheelScroll.current=next;goPage(next);if(theme!=='obsidian'&&theme!=='liquidglass')scrollToListTop(catalogTopRef.current,74)}}/>)}
         </>}
       </main>
     </div>

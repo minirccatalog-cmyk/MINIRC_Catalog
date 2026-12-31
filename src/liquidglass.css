@@ -1,0 +1,212 @@
+/* LIQUID GLASS — light, warm RC identity; isolated from the other themes. */
+:root[data-theme=liquidglass]{
+  color-scheme:light;
+  --body:#f3f5f8;--surface:#fbfcfe;--text:#24282f;--muted:#56616f;
+  --accent:#bd481a;--accent-ink:#fff;--line:#c9d1dc;
+  --header:#f8fafc;--side:#f7f9fc;--side-text:#26303c;--side-line:#d2d9e3;--header-muted:#56616f;
+  --shimmer-base:#e2e7ee;--shimmer-hi:#f6f8fa;
+  --glass-surface:linear-gradient(145deg,rgba(255,255,255,.93),rgba(250,251,254,.76) 55%,rgba(231,237,245,.58));
+  --glass-edge:rgba(255,255,255,.95);
+  --glass-shadow:0 5px 16px #34496113,0 1px 3px #3449611c,inset 0 1px 1px #fff,inset 0 -1px 1px #a4b5cb36;
+  --glass-float:0 16px 40px #3e526a26,0 2px 8px #3e526a18,inset 0 1px 1px #fff,inset 0 -1px 1px #a4b5cb42;
+  --glass-radius:20px;--glass-inner:15px;
+  --glass-ease:cubic-bezier(.22,1,.36,1);
+  --glass-orange:linear-gradient(150deg,#ffe2cb 0%,#ffba88 50%,#f6a368 100%);
+  --shadow:var(--glass-shadow);
+  background:var(--body);color:var(--text);
+}
+:root[data-theme=liquidglass] body{
+  background:
+    radial-gradient(ellipse 700px 520px at 0 0,#ffe4d3 0%,transparent 85%),
+    radial-gradient(ellipse 850px 650px at 100% 240px,#dcebf9 0%,transparent 85%),
+    radial-gradient(ellipse 760px 690px at 30% 70%,#ece9f8 0%,transparent 92%),
+    linear-gradient(150deg,#f9f8f6,#edf3f9 67%,#f8f6f4);
+  background-repeat:no-repeat;
+}
+/* Rich reflection on chrome; only the few floating panels use actual blur. */
+:root[data-theme=liquidglass] .topbar.is-slim{
+  color:var(--text);background:rgba(249,250,252,.92);border:1px solid #fff;
+  border-radius:0 0 22px 22px;box-shadow:var(--glass-float);
+  transition:background-color .24s var(--glass-ease),box-shadow .24s var(--glass-ease);
+}
+:root[data-theme=liquidglass] .topbar.is-slim.is-scrolled{background:rgba(245,248,251,.83);box-shadow:var(--glass-float)}
+:root[data-theme=liquidglass] .brandmark{color:#20252b}
+:root[data-theme=liquidglass] .brandmark span{color:var(--accent)}
+:root[data-theme=liquidglass] .search{
+  background:linear-gradient(140deg,#ffffffdf,#eef2f8d9);border:1px solid #d0d9e4;border-radius:14px;
+  box-shadow:inset 0 1px 4px #495b7210,0 1px 1px #fff;color:var(--muted);
+}
+:root[data-theme=liquidglass] .search:focus-within{border-color:#c96638;box-shadow:0 0 0 3px #ef9f6b38}
+:root[data-theme=liquidglass] .utility-menu{color:var(--text)}
+:root[data-theme=liquidglass] .utility-menu>summary,
+:root[data-theme=liquidglass] .contact-menu>summary{border-radius:14px;min-height:44px;min-width:44px}
+:root[data-theme=liquidglass] .utility-menu>summary{
+  color:var(--text);background:var(--glass-surface);border:1px solid #fff;box-shadow:var(--glass-shadow)
+}
+:root[data-theme=liquidglass] .utility-menu[open]>summary{border-color:#edac86;background:#ffe5d3}
+:root[data-theme=liquidglass] .contact-menu>summary{background:linear-gradient(150deg,#198a51,#076638);border:1px solid #ffffffa5;box-shadow:0 4px 10px #22684026,inset 0 1px 1px #ffffff8c;color:#fff}
+:root[data-theme=liquidglass] .contact-menu[open]>summary{background:#09693b}
+:root[data-theme=liquidglass] .utility-popover,
+:root[data-theme=liquidglass] .contact-popover,
+:root[data-theme=liquidglass] .fuzzy-dropdown,
+:root[data-theme=liquidglass] .hp-mobile-pop,
+:root[data-theme=liquidglass] .wheel-jump{
+  color:var(--text);background:#f9fbfded;border:1px solid #fff;border-radius:20px;box-shadow:var(--glass-float);
+  max-width:calc(100vw - 24px)
+}
+:root[data-theme=liquidglass] .utility-popover,
+:root[data-theme=liquidglass] .contact-popover{max-height:calc(100dvh - 86px);overflow-y:auto;overscroll-behavior:contain}
+:root[data-theme=liquidglass] .utility-popover button{color:var(--text)}
+:root[data-theme=liquidglass] .utility-popover button strong{color:#536170}
+:root[data-theme=liquidglass] .utility-popover button+button,
+:root[data-theme=liquidglass] .utility-cols{border-color:#d5dce5}
+:root[data-theme=liquidglass] .utility-cols-label{color:var(--muted)}
+:root[data-theme=liquidglass] .utility-popover .utility-cols-options button{color:var(--text);border-color:#d3dbe5;background:#fff9}
+:root[data-theme=liquidglass] .utility-popover .utility-cols-options button.is-active{background:var(--glass-orange);color:#552610;border-color:#efad84}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root[data-theme=liquidglass] .topbar.is-slim,
+  :root[data-theme=liquidglass] .utility-popover,
+  :root[data-theme=liquidglass] .contact-popover,
+  :root[data-theme=liquidglass] .fuzzy-dropdown,
+  :root[data-theme=liquidglass] .wheel-jump{
+    backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%);
+  }
+}
+/* Sliding glass selection, matching the Obsidian arrangement. */
+:root[data-theme=liquidglass] .top-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border:1px solid #d3dce7;border-radius:16px;background:#e2e9f277;isolation:isolate;position:relative;box-shadow:inset 0 1px 3px #64778f12}
+:root[data-theme=liquidglass] .top-nav button{justify-content:center;background:transparent;color:var(--text);border:0;border-radius:12px;min-height:36px;padding:8px 13px}
+:root[data-theme=liquidglass] .top-nav button.is-active{background:var(--glass-orange);color:#55250d;box-shadow:inset 0 1px 1px #fff7,0 2px 5px #a9613726}
+@supports selector(:has(*)){
+  :root[data-theme=liquidglass] .top-nav::before{
+    content:"";position:absolute;z-index:-1;top:4px;bottom:4px;left:4px;width:calc((100% - 12px)/2);
+    border-radius:12px;background:var(--glass-orange);box-shadow:inset 0 1px 1px #fff,inset 0 -1px 1px #bf65352e,0 3px 8px #aa6d3f26;
+    transform:translateX(0);transition:transform .32s var(--glass-ease);pointer-events:none;
+  }
+  :root[data-theme=liquidglass] .top-nav:has(button:nth-child(2).is-active)::before{transform:translateX(calc(100% + 4px))}
+  :root[data-theme=liquidglass] .top-nav:not(:has(.is-active))::before{opacity:0}
+  :root[data-theme=liquidglass] .top-nav button.is-active{background:transparent;box-shadow:none}
+  :root[data-theme=liquidglass] .utility-cols-options{position:relative;isolation:isolate;gap:3px;padding:3px;border:1px solid #dde3eb;background:#e2e9f277;border-radius:12px}
+  :root[data-theme=liquidglass] .utility-cols-options::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc((100% - 12px)/3);border-radius:9px;background:var(--glass-orange);box-shadow:inset 0 1px 1px #fff,0 2px 6px #aa6d3f26;transition:transform .32s var(--glass-ease);pointer-events:none}
+  :root[data-theme=liquidglass] .utility-cols-options:has(button:nth-child(2).is-active)::before{transform:translateX(calc(100% + 3px))}
+  :root[data-theme=liquidglass] .utility-cols-options:has(button:nth-child(3).is-active)::before{transform:translateX(calc(200% + 6px))}
+  :root[data-theme=liquidglass] .utility-popover .utility-cols-options button,
+  :root[data-theme=liquidglass] .utility-popover .utility-cols-options button.is-active{background:transparent;border:0;border-radius:9px;min-height:44px}
+}
+/* Product images stay untouched; no blur on dozens of cards. */
+:root[data-theme=liquidglass] .toolbar,
+:root[data-theme=liquidglass] .resource-card,
+:root[data-theme=liquidglass] .board-card,
+:root[data-theme=liquidglass] .card{
+  border-radius:var(--glass-radius);background:var(--glass-surface);border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-shadow)
+}
+:root[data-theme=liquidglass] .card{padding:5px;transition:transform .28s var(--glass-ease),border-color .18s,box-shadow .22s}
+:root[data-theme=liquidglass] .card .media{border-radius:var(--glass-inner);border:0;background:#edf0f3}
+:root[data-theme=liquidglass] .card .card-body{padding:12px 10px 9px}
+:root[data-theme=liquidglass] .card .card-bottom{border-color:#d4dce5}
+:root[data-theme=liquidglass] .card .sku{color:#586474}
+:root[data-theme=liquidglass] .card .status{border-radius:8px}
+:root[data-theme=liquidglass] .card:active{transform:scale(.985)}
+@media(hover:hover) and (pointer:fine){
+  :root[data-theme=liquidglass] .card:hover,
+  :root[data-theme=liquidglass] .board-card:hover{border-color:#fff;box-shadow:var(--glass-float)}
+  :root[data-theme=liquidglass] .card:hover{transform:translateY(-2px)}
+}
+:root[data-theme=liquidglass] .sidebar{background:linear-gradient(160deg,#ffffffa6,#edf1f6b5);border-right:1px solid #d6dfe8;color:var(--side-text)}
+:root[data-theme=liquidglass] .sidebar.drawer-categories .sidebar-head{background:#f7f9fc}
+:root[data-theme=liquidglass] .category{border-radius:12px}
+:root[data-theme=liquidglass] .category:hover{background:#fff9}
+:root[data-theme=liquidglass] .category.selected,
+:root[data-theme=liquidglass] .category-sub button.selected{background:var(--glass-orange);color:#56260e;box-shadow:inset 0 1px 1px #fff8}
+:root[data-theme=liquidglass] .filter-group label{color:var(--side-text)}
+:root[data-theme=liquidglass] .filter-group input:not([type=checkbox]),
+:root[data-theme=liquidglass] .filter-group select,
+:root[data-theme=liquidglass] .sort select,
+:root[data-theme=liquidglass] .wheel-jump input{background:#fff9;color:var(--text);border:1px solid #d1dbe5;border-radius:10px;box-shadow:inset 0 1px 3px #425b7710}
+:root[data-theme=liquidglass] .hero-banner,
+:root[data-theme=liquidglass] .hero-art-wrap{background:transparent}
+:root[data-theme=liquidglass] .hero-bar{background:var(--glass-surface);border-top:1px solid #fff;color:var(--text);box-shadow:var(--glass-shadow)}
+:root[data-theme=liquidglass] .hero-bar-sub{color:var(--text)}
+:root[data-theme=liquidglass] .hero-bar-hours{color:var(--muted)}
+:root[data-theme=liquidglass] .hero-btn-primary,
+:root[data-theme=liquidglass] .primary,
+:root[data-theme=liquidglass] .apply,
+:root[data-theme=liquidglass] .hp-btn.hp-num.is-current{border:1px solid #eeb48d;border-radius:12px;background:var(--glass-orange);color:#54250e;box-shadow:inset 0 1px 1px #fff9,0 3px 8px #b9653826}
+:root[data-theme=liquidglass] .hero-btn-line,
+:root[data-theme=liquidglass] .hero-btn-fb{border-radius:12px;box-shadow:inset 0 1px 1px #fff6}
+:root[data-theme=liquidglass] .title-row h1 i,
+:root[data-theme=liquidglass] .board-title i{width:5px;border-radius:3px;transform:none;background:#d26a35}
+:root[data-theme=liquidglass] .board-filters button,
+:root[data-theme=liquidglass] .board-sku-btn,
+:root[data-theme=liquidglass] .board-expand-btn,
+:root[data-theme=liquidglass] .resource-nav button,
+:root[data-theme=liquidglass] .mobile-filter,
+:root[data-theme=liquidglass] .hp-btn{border-radius:12px;background:var(--glass-surface);border-color:#d3dce6;color:var(--text)}
+:root[data-theme=liquidglass] .board-filters button.is-active,
+:root[data-theme=liquidglass] .hp-btn.hp-num.is-current{background:var(--glass-orange);color:#54250e;border-color:#e9b18e}
+:root[data-theme=liquidglass] .board-card.is-pinned{border-color:#e5b28e}
+:root[data-theme=liquidglass] dialog:not(:has(.gallery.is-full)){background:#f9fbfdf5;color:var(--text);border-radius:22px;border-color:#fff;box-shadow:var(--glass-float)}
+:root[data-theme=liquidglass] .gallery-stage{border-radius:15px}
+:root[data-theme=liquidglass] .gallery-thumbs button{border-radius:10px}
+:root[data-theme=liquidglass] .catalog-footer{background:var(--glass-surface);border-top:1px solid #fff;color:var(--text);box-shadow:0 -3px 20px #526d8810}
+:root[data-theme=liquidglass] .catalog-footer .footer-brand>strong,
+:root[data-theme=liquidglass] .footer-section-title,
+:root[data-theme=liquidglass] .catalog-footer .footer-resources button{color:var(--text)}
+:root[data-theme=liquidglass] .catalog-footer .footer-brand>span,
+:root[data-theme=liquidglass] .catalog-footer .footer-hours-note,
+:root[data-theme=liquidglass] .footer-credit,
+:root[data-theme=liquidglass] .footer-hours{color:var(--muted)}
+:root[data-theme=liquidglass] .footer-credit strong,
+:root[data-theme=liquidglass] .footer-closed{color:var(--accent)}
+:root[data-theme=liquidglass] .footer-credit,
+:root[data-theme=liquidglass] .footer-contact,
+:root[data-theme=liquidglass] .footer-resources,
+:root[data-theme=liquidglass] .footer-resources button+button,
+:root[data-theme=liquidglass] .shop-phone-alt{border-color:#d1dbe5}
+:root[data-theme=liquidglass] .catalog-footer .footer-contact .shop-phone{background:#ffffffa3;border:1px solid #d6dfe8;border-radius:12px;box-shadow:var(--glass-shadow)}
+:root[data-theme=liquidglass] .catalog-footer .footer-contact .shop-phone strong{color:var(--text)}
+:root[data-theme=liquidglass] .catalog-footer .footer-contact .shop-phone small{color:var(--muted)}
+:root[data-theme=liquidglass] .catalog-footer .shop-contacts a{border-radius:12px;box-shadow:inset 0 1px 1px #fff5}
+/* Same two-step mobile wheel, brighter glass controls. */
+:root[data-theme=liquidglass] .wheel-pagination{position:relative;max-width:480px;margin:28px auto 24px;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;width:100%}
+:root[data-theme=liquidglass] .wheel-edge{border:1px solid #fff;border-radius:15px;background:var(--glass-surface);color:#35414e;box-shadow:var(--glass-shadow)}
+:root[data-theme=liquidglass] .wheel-shell{background:linear-gradient(155deg,#fdfefe,#e3eaf4);border:1px solid #fff;box-shadow:inset 0 1px 3px #5d73882a,0 2px 8px #4f668519}
+:root[data-theme=liquidglass] .wheel-shell::before{background:#ffffffca;border:1px solid #fff;box-shadow:inset 0 1px 1px #fff,0 2px 5px #50668415}
+:root[data-theme=liquidglass] .wheel-number{color:#536170}
+:root[data-theme=liquidglass] .wheel-number[data-near]{color:#232b35}
+:root[data-theme=liquidglass] .wheel-number[data-current],
+:root[data-theme=liquidglass] .wheel-number[data-current][data-near]{color:#bd481a}
+:root[data-theme=liquidglass] .wheel-count{color:var(--accent)}
+/* Keep page changes cheap, as in Obsidian. */
+:root[data-theme=liquidglass] .catalog-motion{animation:none}
+:root[data-theme=liquidglass] .catalog-motion.grid:not(.is-updating)>.card{animation:none}
+:root[data-theme=liquidglass] .catalog-motion .media{animation:none;background:#edf0f3}
+:root[data-theme=liquidglass] .catalog-motion.motion-next.grid:not(.is-updating)>.card:nth-child(-n+6){animation:obsidian-card-next .24s var(--glass-ease) both}
+:root[data-theme=liquidglass] .catalog-motion.motion-prev.grid:not(.is-updating)>.card:nth-child(-n+6){animation:obsidian-card-prev .24s var(--glass-ease) both}
+:root[data-theme=liquidglass] .catalog-page-skeleton .skeleton-card div,
+:root[data-theme=liquidglass] .catalog-page-skeleton .skeleton-card span,
+:root[data-theme=liquidglass] .hero-loading-placeholder.motion-shimmer{background-image:linear-gradient(105deg,#e2e7ee 20%,#f8fafd 48%,#e2e7ee 76%)}
+@supports (corner-shape:squircle){
+  :root[data-theme=liquidglass] .card,
+  :root[data-theme=liquidglass] .card .media,
+  :root[data-theme=liquidglass] .toolbar,
+  :root[data-theme=liquidglass] .board-card,
+  :root[data-theme=liquidglass] .resource-card,
+  :root[data-theme=liquidglass] .utility-popover,
+  :root[data-theme=liquidglass] .contact-popover{corner-shape:squircle}
+}
+@media(max-width:720px){
+  :root[data-theme=liquidglass]{--glass-radius:16px;--glass-inner:12px}
+  :root[data-theme=liquidglass] .card{padding:4px}
+  :root[data-theme=liquidglass] .card .card-body{padding:9px 6px 7px}
+  :root[data-theme=liquidglass] .top-nav button{min-height:40px;padding:7px 9px}
+  :root[data-theme=liquidglass] .sidebar{background:#f5f8fcf7}
+  :root[data-theme=liquidglass][data-mobile-cols="4"] .card{padding:3px;border-radius:11px}
+  :root[data-theme=liquidglass][data-mobile-cols="4"] .card .media{border-radius:8px}
+  :root[data-theme=liquidglass][data-mobile-cols="4"] .card .card-body{padding:6px 3px}
+}
+@media(prefers-reduced-motion:reduce){
+  :root[data-theme=liquidglass] .top-nav::before,
+  :root[data-theme=liquidglass] .utility-cols-options::before{transition:none}
+  :root[data-theme=liquidglass] .catalog-motion.grid>.card{animation:none!important}
+}

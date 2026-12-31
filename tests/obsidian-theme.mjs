@@ -22,8 +22,8 @@ try{
   await p.keyboard.press('Escape');
   if(width===390||width===1440){await p.screenshot({path:'test-results/obsidian-'+width+'.png'});}
   await p.locator('.card').first().click();await p.locator('dialog[open]').waitFor();await p.locator('.detail-close').click();
-  await toggle();await assertTheme('industrial');await p.reload();await assertTheme('industrial');
+  await toggle();await assertTheme('liquidglass');await toggle();await assertTheme('industrial');await p.reload();await assertTheme('industrial');
   assert.deepEqual(errors,[]);await p.close();
  }
- console.log('PASS: all three isolated themes, persistence, mobile grid, desktop grid, layout and product dialog.');
+ console.log('PASS: all four isolated themes, persistence, mobile grid, desktop grid, layout and product dialog.');
 }finally{await browser.close()}
