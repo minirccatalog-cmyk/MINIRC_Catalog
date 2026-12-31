@@ -7,7 +7,8 @@ try{
  for(const width of [390,1440]){
   const p=await browser.newPage({viewport:{width,height:844},locale:'en-US',hasTouch:width<720});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.route('**/api/catalog?*',r=>r.fulfill({json:body(Number(new URL(r.request().url()).searchParams.get('page')))}));
+  await p.route('**/catalog-snapshot.json',r=>r.fulfill({status:404}));
+ await p.route('**/api/catalog?*',r=>r.fulfill({json:body(Number(new URL(r.request().url()).searchParams.get('page')))}));
   await p.route('**/api/board',r=>r.fulfill({json:{site:{heroImageUrl:'/hero-banner.jpg',heroTitle:loc,heroSubtitle:loc},posts:[{id:'post1',kind:'announcement',title:loc,body:loc,status:'published',imageUrl:'/hero-banner.jpg'}]}}));
   await p.goto('http://127.0.0.1:4178/');
   const back=()=>p.evaluate(()=>history.back());

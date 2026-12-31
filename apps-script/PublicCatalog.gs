@@ -24,11 +24,12 @@ function publicCatalogResponse_(e) {
   const sort = ['featured', 'price-asc', 'price-desc', 'name'].indexOf(p.sort) >= 0 ? p.sort : 'featured';
   const lang = p.lang === 'en' ? 'en' : 'th';
   const page = Math.max(1, Math.min(10000, Math.floor(Number(p.page) || 1)));
+  const whole = p.snapshot === '1' && !q && !category && !brand && !stock && !video && max === null && !p.spec;
   const specRaw = String(p.spec || '').slice(0, 200);
   const specParts = specRaw ? specRaw.split('|||') : [];
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'pubcat:' + fingerprint_({ q, category, brand, stock, video, max, sort, lang, page, specRaw }).slice(0, 32);
+  const cacheKey = 'pubcat:' + fingerprint_({ q, category, brand, stock, video, max, sort, lang, page, specRaw, whole }).slice(0, 32);
   try {
     const cached = cache.get(cacheKey);
     if (cached) return bridgeResponse_(JSON.parse(cached));
@@ -114,7 +115,7 @@ function publicCatalogResponse_(e) {
   });
 
   const start = (page - 1) * SHEET_PAGE_SIZE;
-  const slice = filtered.slice(start, start + SHEET_PAGE_SIZE);
+  const slice = whole ? filtered : filtered.slice(start, start + SHEET_PAGE_SIZE);
 
   const products = slice.map(r => {
     const pid = String(r.Product_ID);

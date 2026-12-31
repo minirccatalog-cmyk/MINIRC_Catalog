@@ -14,7 +14,7 @@ function pathUrl(endpoint,path) {
   if(segments.some(s=>s==='.'||s==='..'))return '';
   return endpoint.replace(/\/$/,'')+'/'+segments.map(encodeURIComponent).join('/');
 }
-export async function catalog(url,env,stateOverride){
+export async function catalog(url,env,stateOverride,whole=false){
  const qp=url.searchParams;
  const q=(qp.get('q')||'').trim().slice(0,80);
  const category=(qp.get('category')||'').slice(0,100);
@@ -46,7 +46,7 @@ export async function catalog(url,env,stateOverride){
    const r=await env.DB.prepare('SELECT COUNT(*) count'+from+where).bind(...args).first();
    return r?.count||0;
   },common?edge:{}),
-  env.DB.prepare('SELECT p.*,b.name AS brand_name'+from+where+' ORDER BY '+order+' LIMIT ? OFFSET ?').bind(...args,PAGE_SIZE,(page-1)*PAGE_SIZE).all(),
+  (whole?env.DB.prepare('SELECT p.*,b.name AS brand_name'+from+where+' ORDER BY '+order).bind(...args):env.DB.prepare('SELECT p.*,b.name AS brand_name'+from+where+' ORDER BY '+order+' LIMIT ? OFFSET ?').bind(...args,PAGE_SIZE,(page-1)*PAGE_SIZE)).all(),
   revisionMemo(env,state,'public-metadata',[],async()=>{
    const batch=await env.DB.batch([
     env.DB.prepare("SELECT id,name_th,name_en,parent_id FROM categories WHERE version=? AND status='published' ORDER BY sort_order,id").bind(v),
@@ -67,13 +67,15 @@ export async function catalog(url,env,stateOverride){
  let specs=[],images=[];
  if(ids.length){
  const detail=await env.DB.batch([
- env.DB.prepare('SELECT * FROM specifications WHERE version=? AND product_id IN ('+placeholder(ids)+') ORDER BY sort_order,attribute_id').bind(v,...ids),
- env.DB.prepare('SELECT * FROM product_images WHERE version=? AND product_id IN ('+placeholder(ids)+') ORDER BY is_cover DESC,sort_order,id').bind(v,...ids)
+ whole?env.DB.prepare("SELECT s.* FROM specifications s JOIN products p ON p.version=s.version AND p.id=s.product_id JOIN categories c ON c.version=p.version AND c.id=p.category_id WHERE p.version=? AND p.status='published' AND c.status='published' ORDER BY s.sort_order,s.attribute_id").bind(v):env.DB.prepare('SELECT * FROM specifications WHERE version=? AND product_id IN ('+placeholder(ids)+') ORDER BY sort_order,attribute_id').bind(v,...ids),
+ whole?env.DB.prepare("SELECT i.* FROM product_images i JOIN products p ON p.version=i.version AND p.id=i.product_id JOIN categories c ON c.version=p.version AND c.id=p.category_id WHERE p.version=? AND p.status='published' AND c.status='published' ORDER BY i.is_cover DESC,i.sort_order,i.id").bind(v):env.DB.prepare('SELECT * FROM product_images WHERE version=? AND product_id IN ('+placeholder(ids)+') ORDER BY is_cover DESC,sort_order,id').bind(v,...ids)
  ]);specs=detail[0].results||[];images=detail[1].results||[];
  }
+ const group=items=>{const m=new Map();for(const x of items){if(!m.has(x.product_id))m.set(x.product_id,[]);m.get(x.product_id).push(x)}return m};
+ const specsById=group(specs),imagesById=group(images);
  const products=rows.map(p=>({id:p.id,sku:p.sku,name:localized(p.name_th,p.name_en),description:localized(p.description_th,p.description_en),category:p.category_id,brand:p.brand_name||'',price:p.price_minor===null?null:p.price_minor/100,currency:p.currency,availability:p.availability,videoUrl:p.video_url||'',
- specs:specs.filter(s=>s.product_id===p.id).map(s=>({label:localized(s.label_th,s.label_en),value:localized(s.value_th,s.value_en)})),
- images:images.filter(i=>i.product_id===p.id&&(i.storage_provider==='imagekit'||i.storage_provider==='external')).map(i=>{if(i.storage_provider==='external'){const raw=String(i.object_key||'').trim();if(!/^https:\/\/www\.minircflying\.com\/images\//i.test(raw))return null;const safe=encodeURI(decodeURI(raw));return {url:safe,thumb:safe,alt:localized(i.alt_th,i.alt_en)}}const endpoint=env.IMAGEKIT_URL_ENDPOINT,path=i.object_key,url=pathUrl(endpoint,path);if(!url)return null;return {url,thumb:pathUrl(endpoint+'/tr:w-500,q-75,f-auto',path),alt:localized(i.alt_th,i.alt_en)}}).filter(Boolean)
+ specs:(specsById.get(p.id)||[]).map(s=>({label:localized(s.label_th,s.label_en),value:localized(s.value_th,s.value_en)})),
+ images:(imagesById.get(p.id)||[]).filter(i=>i.storage_provider==='imagekit'||i.storage_provider==='external').map(i=>{if(i.storage_provider==='external'){const raw=String(i.object_key||'').trim();if(!/^https:\/\/www\.minircflying\.com\/images\//i.test(raw))return null;const safe=encodeURI(decodeURI(raw));return {url:safe,thumb:safe,alt:localized(i.alt_th,i.alt_en)}}const endpoint=env.IMAGEKIT_URL_ENDPOINT,path=i.object_key,url=pathUrl(endpoint,path);if(!url)return null;return {url,thumb:pathUrl(endpoint+'/tr:w-500,q-75,f-auto',path),alt:localized(i.alt_th,i.alt_en)}}).filter(Boolean)
  }));
  return json({revision:state.revision,total,products,...metadata,facets},200,true);
 }
@@ -178,6 +180,18 @@ export default {async fetch(request,env,ctx){
  }
  if(url.pathname==='/api/admin-d1/rpc'||url.pathname.startsWith('/api/internal/mirror/'))return routeD1(request,env,(path,b,e)=>mirror(path,b,e,env.MERGE_ENGINE));
  if(url.pathname.startsWith('/api/internal/')) return internal(request,env);
+ if(url.pathname==='/api/catalog-snapshot'&&request.method==='GET'){
+  try{
+   const state=await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();
+   if(url.searchParams.get('meta')==='1')return json({revision:state?.revision??0,ready:!!state?.active_version});
+   const clean=new URL(url.origin+'/api/catalog');
+   const key=new Request(url.origin+'/api/catalog-snapshot?revision='+encodeURIComponent(String(state?.revision??0))+'&version='+encodeURIComponent(String(state?.active_version??'')));
+   if(typeof caches!=='undefined'){const hit=await caches.default.match(key);if(hit)return hit;}
+   const res=await catalog(clean,env,state,true);
+   if(res.ok&&typeof caches!=='undefined')ctx.waitUntil(caches.default.put(key,res.clone()));
+   return res;
+  }catch(e){return json({error:'Catalog snapshot temporarily unavailable'},503)}
+ }
  if(url.pathname==='/api/catalog'&&request.method==='GET'){
   try{
    const state=await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();

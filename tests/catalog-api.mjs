@@ -65,6 +65,9 @@ sqlite.exec("UPDATE brands SET name='Latest' WHERE id='brand'; UPDATE catalog_st
 const nextRevision=await fetchPage();
 assert.equal(nextRevision.revision,3);assert.deepEqual(nextRevision.brands,['Latest']);
 delete globalThis.caches;
+const snapshot=await (await worker.fetch(new Request('https://localhost/api/catalog-snapshot'),env,{})).json();
+assert.equal(snapshot.total,16);assert.equal(snapshot.products.length,16);assert.equal(snapshot.products[0].images[0].url,'https://ik.imagekit.io/minirccatalog/products/motor.webp');assert.ok(snapshot.products.every(p=>!['p16','secret'].includes(p.id)));
+const meta=await (await worker.fetch(new Request('https://localhost/api/catalog-snapshot?meta=1'),env,{})).json();assert.deepEqual(meta,{revision:3,ready:true});
 const healthy=await (await d1Health(env)).json();assert.equal(healthy.status,'healthy');
 const quota=await (await d1Health({DB:{prepare(sql){assert.match(sql,/FROM catalog_state/);return {async all(){throw Error("D1_ERROR: Your account has exceeded D1's free tier daily row read limit.")}}}}})).json();
 assert.equal(quota.status,'quota_exceeded');

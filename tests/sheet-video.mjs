@@ -17,4 +17,5 @@ assert.equal(get({video:'1'}).total,1);
 assert.equal(get({video:'1',q:'SKU-A'}).products[0].videoUrl,items[0].Video_URL);
 assert.equal(get({video:'1',q:'SKU-B'}).total,0);
 assert.equal(get({}).total,2);
+assert.equal(get({snapshot:'1'}).products.length,2);assert.equal(get({snapshot:'1'}).products.some(p=>p.id==='c'),false);
 console.log('PASS: Sheet fallback video filter, search, published status and response.');

@@ -8,6 +8,7 @@ const result=params=>{const products=[p0,p1].filter(p=>(params.get('video')!=='1
 async function swipe(page){const b=await page.locator('.gallery-track').boundingBox(), c=await page.context().newCDPSession(page);const x=b.x+b.width*.85,y=b.y+b.height*.30;await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=12;i++){await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-b.width*.65*i/12,y}]});await page.waitForTimeout(15)}await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await c.detach()}
 try{for(const width of [390,1440]){
  const page=await browser.newPage({viewport:{width,height:844},locale:'en-US',hasTouch:width<720,isMobile:width<720});const errs=[];page.on('pageerror',e=>errs.push(e.message));const fallback=width===390;
+ await page.route('**/catalog-snapshot.json',r=>r.fulfill({status:404}));
  await page.route('**/api/catalog?*',r=>fallback?r.fulfill({status:503}):r.fulfill({json:result(new URL(r.request().url()).searchParams)}));
  await page.route('**/api/board',r=>r.fulfill({json:{site:{heroImageUrl:'/hero-banner.jpg',heroTitle:loc,heroSubtitle:loc},posts:[]}}));
  await page.route('https://script.google.com/**',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:result(new URL(r.request().url()).searchParams)}));

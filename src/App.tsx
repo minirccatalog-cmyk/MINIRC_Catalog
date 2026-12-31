@@ -8,13 +8,14 @@ import ShareCard from './ShareCard';
 import Pagination from './Pagination';
 import ShopResources,{ResourceNav,type ResourceView} from './ShopResources';
 import {useShopHistory} from './useShopHistory';
+import {loadCatalogSnapshot,snapshotPage} from './catalogSnapshot';
 import {scrollToListTop} from './shared/pagination.js';
 import {loadFuzzyWasm,loadSearchIndex,runFuzzySearch,type SearchHit,type SearchItem} from './fuzzySearch';
 
 type Theme='industrial'|'performance';
 type GridCols=2|3|4;
 type Sort='featured'|'price-asc'|'price-desc'|'name';
-type Data=Catalog&{total?:number;brands?:string[];categoryBrands?:Record<string,string[]>;facets?:{label:Localized;values:Localized[]}[]};
+type Data=Catalog&{source?:string;pageSize?:number;total?:number;brands?:string[];categoryBrands?:Record<string,string[]>;facets?:{label:Localized;values:Localized[]}[]};
 
 const PAGE=12;
 const CACHE_TTL=120000;
@@ -113,6 +114,8 @@ function App(){
 
   const catalogTopRef=useRef<HTMLDivElement>(null);
   const [loadedPage,setLoadedPage]=useState(page);
+  const [snapshotPageSize,setSnapshotPageSize]=useState(()=>window.matchMedia('(max-width:720px)').matches?36:48);
+  useEffect(()=>{const mq=window.matchMedia('(max-width:720px)');const change=()=>{setSnapshotPageSize(mq.matches?36:48);setPage(1)};mq.addEventListener('change',change);return()=>mq.removeEventListener('change',change)},[]);
   useEffect(()=>{try{sessionStorage.setItem('minirc-catalog-page',String(page))}catch{}},[page]);
   const [data,setData]=useState<Data>(import.meta.env.DEV?demo:{revision:0,products:[],categories:[]});
   const [board,setBoard]=useState<BoardData>(import.meta.env.DEV?demoBoard:{site:defaultSite,posts:[]});
@@ -146,7 +149,7 @@ function App(){
   function primeSearch(){
     if(!searchWasmRef.current)loadFuzzyWasm().then(mod=>{searchWasmRef.current=mod}).catch(()=>{});
     if(!searchItemsRef.current.length){
-      loadSearchIndex(import.meta.env.DEV?demo.products:undefined).then(items=>{
+      loadCatalogSnapshot().then(s=>loadSearchIndex(import.meta.env.DEV?demo.products:s?.products)).then(items=>{
         searchItemsRef.current=items;
         if(q.trim()){
           const res=runFuzzySearch(q,items,searchWasmRef.current,8);
@@ -252,7 +255,8 @@ function App(){
     const c=new AbortController();
     const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',video:hasVideo?'1':'0',max:search.max,sort,spec,page:String(page),lang});
     const key=params.toString();
-    const hit=cache.current.get(key);
+    const cacheKey=key+'&snapshotSize='+snapshotPageSize;
+    const hit=cache.current.get(cacheKey);
     const filters=JSON.stringify([category,brand,stock,hasVideo,search.max,sort,spec,lang]);
     const previous=presented.current;
     const kind:LoadMotion=!previous?'initial':previous.q!==search.q?'search':previous.filters!==filters?'filter':previous.page!==page?(page>previous.page?'next':'prev'):'refresh';
@@ -266,13 +270,16 @@ function App(){
     retrySeen.current=retry;
     setError(false);
     if(hit&&Date.now()-hit.time<CACHE_TTL&&!force){
-      cache.current.delete(key);cache.current.set(key,hit);
+      cache.current.delete(cacheKey);cache.current.set(cacheKey,hit);
       present(hit.data);setLoading(false);return
     }
     setLoading(true);
     (async()=>{
       let result: (Data&{source?:string})|null=null;
-      try{
+      const snapshot=await loadCatalogSnapshot(force);
+      if(c.signal.aborted)return;
+      if(snapshot){result=snapshotPage(snapshot,{q:search.q,category,brand,stock,video:hasVideo,max:search.max,sort,spec,page,lang},snapshotPageSize);}
+      if(!result)try{
         const response=await fetch('/api/catalog?'+key,{signal:c.signal});
         if(!response.ok)throw Error('API '+response.status);
         const json=await response.json();
@@ -294,32 +301,32 @@ function App(){
       if(!result||c.signal.aborted)return;
       const identity=(result.source||'d1')+':'+result.revision;
       if(cacheRevision.current!==identity){cache.current.clear();cacheRevision.current=identity}
-      cache.current.set(key,{time:Date.now(),data:result});
+      cache.current.set(cacheKey,{time:Date.now(),data:result});
       if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
       present(result);
     })().finally(()=>{if(!c.signal.aborted)setLoading(false)});
     return()=>c.abort();
-  },[search,q,max,category,brand,stock,hasVideo,sort,spec,page,retry,lang]);
+  },[search,q,max,category,brand,stock,hasVideo,sort,spec,page,retry,lang,snapshotPageSize]);
 
   // Only prefetch the next page after the visitor actually starts paging.
   useIdlePrefetch(()=>{
-    if(import.meta.env.DEV||view!=='catalog'||loading||error||usingFallback||!hasLoaded||page<2||search.q||search.max||spec)return;
+    if(import.meta.env.DEV||view!=='catalog'||loading||error||usingFallback||data.source==='snapshot'||!hasLoaded||page<2||search.q||search.max||spec)return;
     const connection=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;
     if(connection?.saveData||connection?.effectiveType?.includes('2g'))return;
     const totalPages=Math.max(1,Math.ceil((data.total??data.products.length)/PAGE));
     if(page>=totalPages)return;
     const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',video:hasVideo?'1':'0',max:search.max,sort,spec,page:String(page+1),lang});
-    const k=params.toString(),hit=cache.current.get(k);
+    const k=params.toString(),cacheKey=k+'&snapshotSize='+snapshotPageSize,hit=cache.current.get(cacheKey);
     if(hit&&Date.now()-hit.time<CACHE_TTL)return;
     const controller=new AbortController(),identity=cacheRevision.current;
     fetch('/api/catalog?'+k,{priority:'low' as RequestPriority,signal:controller.signal}).then(r=>r.ok?r.json():null).then(res=>{
       if(!controller.signal.aborted&&identity===cacheRevision.current&&res&&res.revision===data.revision&&Array.isArray(res.products)&&Array.isArray(res.categories)){
-        cache.current.set(k,{time:Date.now(),data:res});
+        cache.current.set(cacheKey,{time:Date.now(),data:res});
         if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
       }
     }).catch(()=>{});
     return()=>controller.abort();
-  },[view,page,loading,error,hasLoaded,usingFallback,data.total,data.revision,search.q,search.max,category,brand,stock,hasVideo,sort,spec,lang]);
+  },[view,page,loading,error,hasLoaded,usingFallback,data.total,data.revision,data.source,snapshotPageSize,search.q,search.max,category,brand,stock,hasVideo,sort,spec,lang]);
 
   useEffect(()=>{if(active){setShareStatus('');dialog.current?.showModal()}else dialog.current?.close()},[active]);
 
@@ -338,9 +345,11 @@ function App(){
   const demoFiltered=useMemo(()=>{const list=data.products.filter(allowed);if(sort==='price-asc')list.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));if(sort==='price-desc')list.sort((a,b)=>(b.price??-1)-(a.price??-1));if(sort==='name')list.sort((a,b)=>a.name[lang].localeCompare(b.name[lang],lang));return list},[data,q,category,brand,stock,hasVideo,max,sort,spec,lang]);
   const total=import.meta.env.DEV?demoFiltered.length:(data.total??data.products.length);
   const products=import.meta.env.DEV?demoFiltered.slice((page-1)*PAGE,page*PAGE):data.products;
-  const pages=Math.max(1,Math.ceil(total/PAGE));
+  const pageSize=data.pageSize??PAGE;
+  const pages=Math.max(1,Math.ceil(total/pageSize));
+  useEffect(()=>{if(hasLoaded&&!loading&&page>pages)setPage(pages)},[hasLoaded,loading,page,pages]);
   const changingPage=!import.meta.env.DEV&&hasLoaded&&loadedPage!==page;
-  const skeletonCount=changingPage?Math.max(1,Math.min(PAGE,total-(page-1)*PAGE)):hasLoaded?Math.min(PAGE,Math.max(1,products.length||6)):6;
+  const skeletonCount=changingPage?Math.max(1,Math.min(pageSize,total-(page-1)*pageSize)):hasLoaded?Math.min(pageSize,Math.max(1,products.length||6)):6;
   const brands=data.brands||[...new Set(data.products.map(p=>p.brand))].filter(Boolean);
   const categoryBrands=useMemo(()=>{
     if(data.categoryBrands)return data.categoryBrands;

@@ -54,7 +54,7 @@ function buildHaystack(it: SearchItem): string {
 export function loadSearchIndex(fallbackProducts?: Product[]): Promise<SearchItem[]> {
   if (!indexPromise) {
     indexPromise = (async () => {
-      if (import.meta.env.DEV && fallbackProducts) {
+      if (fallbackProducts) {
         return fallbackProducts.map((p) => {
           const item: SearchItem = {
             id: p.id,

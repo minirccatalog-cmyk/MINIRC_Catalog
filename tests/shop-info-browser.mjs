@@ -12,7 +12,8 @@ try {
   const shopInfo={contact:{lineId:'@test-shop',lineUrl:line,facebookName:'Test Shop',facebookUrl:'https://www.facebook.com/testshop',phonePrimary:'089-1234567',phoneBackup:''},hours:{weekdays:loc('10:00–18:00'),saturday:loc('11:00–14:00'),sunday:loc('Closed'),note:loc('Test note')},location:{shopName:'Test Shop',address:loc('Test Address'),mapUrl:'https://maps.google.com/?q=Test',directionsUrl:'https://maps.google.com/?q=Test',mapEmbed:'https://maps.google.com/?q=Test&output=embed',note:loc('Test map note')},downloads:[],combos:[]};
   const board={site:{heroImageUrl:'/hero-banner.jpg',heroTitle:loc('MINI RC'),heroSubtitle:loc('Test')},posts:[],shopInfo};
   await page.route('**/api/board',r=>fallback?r.fulfill({status:503}):r.fulfill({json:board}));
-  await page.route('**/api/catalog?*',r=>fallback?r.fulfill({status:503}):r.fulfill({json:catalog}));
+  await page.route('**/catalog-snapshot.json',r=>r.fulfill({status:404}));
+ await page.route('**/api/catalog?*',r=>fallback?r.fulfill({status:503}):r.fulfill({json:catalog}));
   await page.route('https://script.google.com/**',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:new URL(r.request().url()).searchParams.get('action')==='board'?board:catalog}));
   await page.goto('http://127.0.0.1:4178/');
   await page.locator('.hero-btn-line[href="'+line+'"]').waitFor();

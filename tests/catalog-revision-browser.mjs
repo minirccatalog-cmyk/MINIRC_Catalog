@@ -6,6 +6,7 @@ try{
  const requested=[],fallback=[];
  const loc={th:'Motor',en:'Motor'};
  const body=(n,source)=>({revision:source==='sheet'?2:1,categories:[{id:'motor',name:loc}],total:60,brands:['RC'],facets:[],products:Array.from({length:12},(_,i)=>{const sku='SKU-'+((n-1)*12+i);return {id:sku,sku,name:{th:sku,en:sku},description:loc,price:450,currency:'THB',category:'motor',brand:'RC',availability:'in_stock',specs:[],images:[]}})});
+ await p.route('**/catalog-snapshot.json',r=>r.fulfill({status:404}));
  await p.route('**/api/catalog?*',async r=>{
   const n=Number(new URL(r.request().url()).searchParams.get('page'));requested.push(n);
   await new Promise(resolve=>setTimeout(resolve,550));
