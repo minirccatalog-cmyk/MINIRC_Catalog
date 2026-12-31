@@ -161,10 +161,7 @@ function App(){
   const [heroProgress,setHeroProgress]=useState(0);
   const [fuzzyOpen,setFuzzyOpen]=useState(false);
   const [showSearchFab,setShowSearchFab]=useState(false);
-  const [fabSearchOpen,setFabSearchOpen]=useState(false);
-  const [vvTop,setVvTop]=useState(0);
-  const [vvHeight,setVvHeight]=useState<number|null>(null);
-  const fabInputRef=useRef<HTMLInputElement>(null);
+  const searchInputRef=useRef<HTMLInputElement>(null);
   const [fuzzyMeta,setFuzzyMeta]=useState<{ms:number;engine:'wasm'|'js'}>({ms:0,engine:'wasm'});
   const [fuzzyHits,setFuzzyHits]=useState<SearchHit[]>([]);
   const searchWasmRef=useRef<Awaited<ReturnType<typeof loadFuzzyWasm>>|null>(null);
@@ -261,41 +258,19 @@ function App(){
   },[drawer]);
 
   useEffect(()=>{
-    const onScroll=()=>{
-      const past=window.scrollY>90;
-      setShowSearchFab(past);
-      if(!past)setFabSearchOpen(false);
-    };
+    const onScroll=()=>setShowSearchFab(window.scrollY>90);
     onScroll();
     window.addEventListener('scroll',onScroll,{passive:true});
     return()=>window.removeEventListener('scroll',onScroll);
   },[]);
-  useEffect(()=>{
-    if(!fabSearchOpen){setVvTop(0);setVvHeight(null);return}
-    const vv=window.visualViewport;
-    const syncViewport=()=>{
-      if(!vv){setVvTop(0);setVvHeight(Math.round(window.innerHeight));return}
-      setVvTop(Math.max(0,Math.round(vv.offsetTop)));
-      setVvHeight(Math.round(Math.min(vv.height,window.innerHeight)));
-    };
-    syncViewport();
-    const id=globalThis.setTimeout(()=>{fabInputRef.current?.focus();syncViewport()},60);
-    const t1=globalThis.setTimeout(syncViewport,200);
-    const t2=globalThis.setTimeout(syncViewport,420);
-    const t3=globalThis.setTimeout(syncViewport,680);
-    vv?.addEventListener('resize',syncViewport);
-    vv?.addEventListener('scroll',syncViewport);
-    window.addEventListener('resize',syncViewport);
-    return()=>{
-      globalThis.clearTimeout(id);
-      globalThis.clearTimeout(t1);
-      globalThis.clearTimeout(t2);
-      globalThis.clearTimeout(t3);
-      vv?.removeEventListener('resize',syncViewport);
-      vv?.removeEventListener('scroll',syncViewport);
-      window.removeEventListener('resize',syncViewport);
-    };
-  },[fabSearchOpen]);
+  const openTopSearch=()=>{
+    primeSearch();
+    setFuzzyOpen(true);
+    setShowSearchFab(false);
+    // Focus synchronously inside the tap gesture so mobile browsers pop the keyboard immediately.
+    searchInputRef.current?.focus({preventScroll:true});
+    window.scrollTo({top:0,behavior:'smooth'});
+  };
 
   useEffect(()=>{if(!deepLink.current)return;const product=data.products.find(p=>p.sku===deepLink.current);if(product){deepLink.current=null;setView('catalog');setActive(product)}},[data]);
 
@@ -527,7 +502,7 @@ function App(){
           <button type="button" className={view==='catalog'||view==='combos'?'is-active':''} onClick={goCatalog}><LayoutGrid size={15}/><span>{w.products}</span></button>
         </nav>
         <div className="search-wrap" ref={searchWrapRef}>
-          <label className="search"><Search size={19}/><input value={q} onFocus={()=>{primeSearch();setFuzzyOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setFuzzyOpen(false);if(e.key==='Enter'){setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);setFuzzyOpen(true);if(e.target.value.trim()&&view!=='catalog')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('');setFuzzyHits([]);setFuzzyOpen(false)}} aria-label={w.clear}><X size={17}/></button>}</label>
+          <label className="search"><Search size={19}/><input ref={searchInputRef} value={q} onFocus={()=>{primeSearch();setFuzzyOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setFuzzyOpen(false);if(e.key==='Enter'){setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);setFuzzyOpen(true);if(e.target.value.trim()&&view!=='catalog')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('');setFuzzyHits([]);setFuzzyOpen(false)}} aria-label={w.clear}><X size={17}/></button>}</label>
           {fuzzyOpen&&q.trim()&&fuzzyHits.length>0&&<div className="fuzzy-dropdown" role="listbox" aria-label={lang==='th'?'ผลลัพธ์แนะนำ':'Suggested products'}>
             <div className="fuzzy-head"><span>{lang==='th'?'ค้นหาด่วน (พิมพ์ผิดได้)':'Instant fuzzy search'}</span><small>{fuzzyMeta.engine==='wasm'?'Rust/WASM':'JS'} · {fuzzyMeta.ms} ms</small></div>
             {fuzzyHits.map(hit=><button key={hit.id} type="button" role="option" className="fuzzy-item" onClick={()=>{setFuzzyOpen(false);openSku(hit.sku)}}>
@@ -655,29 +630,7 @@ function App(){
 
     <dialog className="detail-dialog" ref={dialog} onCancel={e=>{e.preventDefault();setActive(null)}} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang} full={nav.galleryFull} onFullChange={nav.setGalleryFull}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact info={shopContact}/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
 
-    {showSearchFab&&!drawer&&!active&&!captureProduct&&!nav.boardPost&&!fabSearchOpen&&<button type="button" className="mobile-search-fab" onClick={()=>{primeSearch();setFabSearchOpen(true)}} aria-label={w.search} title={w.search}><Search size={23}/></button>}
-
-    {fabSearchOpen&&<div className="mobile-search-overlay" style={{'--vv-top':vvTop+'px','--vv-height':vvHeight?vvHeight+'px':'100dvh'} as CSSProperties} role="dialog" aria-modal="true" aria-label={w.search} onClick={()=>setFabSearchOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setFabSearchOpen(false)}}>
-      <div className="mobile-search-dock">
-      <div className="mobile-search-sheet" onClick={e=>e.stopPropagation()}>
-        {q.trim()&&fuzzyHits.length>0&&<div className="mobile-search-results" role="listbox" aria-label={lang==='th'?'ผลลัพธ์แนะนำ':'Suggested products'}>
-          {fuzzyHits.slice(0,5).map(hit=><button key={hit.id} type="button" role="option" className="fuzzy-item" onClick={()=>{setFabSearchOpen(false);setFuzzyOpen(false);openSku(hit.sku)}}>
-            <div className="fuzzy-thumb">{hit.thumb?<img src={hit.thumb} alt="" loading="lazy"/>:<Package size={16}/>}</div>
-            <div className="fuzzy-info">
-              <strong>{hit.name[lang]}</strong>
-              <small>{hit.sku}{hit.brand?' · '+hit.brand:''}</small>
-            </div>
-            <span className="fuzzy-price">{hit.price===null?w.contact:'฿'+new Intl.NumberFormat('th-TH',{maximumFractionDigits:hit.price%1?2:0}).format(hit.price)}</span>
-          </button>)}
-        </div>}
-        <label className="mobile-search-pill">
-          <Search size={19} aria-hidden="true"/>
-          <input ref={fabInputRef} value={q} onKeyDown={e=>{if(e.key==='Enter'){setFabSearchOpen(false);setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);if(e.target.value.trim()&&view!=='catalog')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>
-          <button type="button" className="mobile-search-close" onClick={()=>{if(q){setPage(1);setQ('');setFuzzyHits([]);fabInputRef.current?.focus()}else setFabSearchOpen(false)}} aria-label={q?w.clear:w.close}><X size={18}/></button>
-        </label>
-      </div>
-      </div>
-    </div>}
+    {showSearchFab&&!drawer&&!active&&!captureProduct&&!nav.boardPost&&<button type="button" className="mobile-search-fab" onClick={openTopSearch} aria-label={w.search} title={w.search}><Search size={23}/></button>}
 
     {captureProduct&&<ShareCard
       product={captureProduct}
