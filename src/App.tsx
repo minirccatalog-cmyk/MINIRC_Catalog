@@ -259,15 +259,14 @@ function App(){
   },[drawer]);
 
   useEffect(()=>{
-    const node=searchWrapRef.current;
-    if(!node||typeof IntersectionObserver==='undefined')return;
-    const io=new IntersectionObserver(([entry])=>{
-      const visible=!!entry?.isIntersecting;
-      setShowSearchFab(!visible);
-      if(visible)setFabSearchOpen(false);
-    },{threshold:0.05});
-    io.observe(node);
-    return()=>io.disconnect();
+    const onScroll=()=>{
+      const past=window.scrollY>90;
+      setShowSearchFab(past);
+      if(!past)setFabSearchOpen(false);
+    };
+    onScroll();
+    window.addEventListener('scroll',onScroll,{passive:true});
+    return()=>window.removeEventListener('scroll',onScroll);
   },[]);
   useEffect(()=>{
     if(!fabSearchOpen)return;
