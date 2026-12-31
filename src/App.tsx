@@ -114,7 +114,8 @@ function App(){
 
   const catalogTopRef=useRef<HTMLDivElement>(null);
   const [loadedPage,setLoadedPage]=useState(page);
-  const snapshotPageSize=36;
+  const [snapshotPageSize,setSnapshotPageSize]=useState(()=>window.matchMedia('(min-width:901px)').matches?35:36);
+  useEffect(()=>{const mq=window.matchMedia('(min-width:901px)');const change=()=>{setSnapshotPageSize(mq.matches?35:36);setPage(1)};mq.addEventListener('change',change);return()=>mq.removeEventListener('change',change)},[]);
   useEffect(()=>{try{sessionStorage.setItem('minirc-catalog-page',String(page))}catch{}},[page]);
   const [data,setData]=useState<Data>(import.meta.env.DEV?demo:{revision:0,products:[],categories:[]});
   const [board,setBoard]=useState<BoardData>(import.meta.env.DEV?demoBoard:{site:defaultSite,posts:[]});
