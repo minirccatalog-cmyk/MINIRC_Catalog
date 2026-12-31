@@ -1,3 +1,4 @@
+import {syncBoardPosts} from './board-sync.js';
 // Only the owner-controlled Apps Script can write a projection or upload an image.
 const res=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const statuses=['draft','published','hidden'],availability=['in_stock','out_of_stock','preorder','unknown'];
@@ -129,5 +130,5 @@ export async function internal(request,env){
  if(request.method!=='POST')return res({error:'Method not allowed'},405);
  const max=path==='/api/internal/image'?600000:4000000;
  if(Number(request.headers.get('Content-Length')||0)>max)return res({error:'Request too large'},413);
- try{const raw=await request.text();if(raw.length>max)return res({error:'Request too large'},413);const body=JSON.parse(raw);if(path==='/api/internal/sync')return res(await syncCatalog(body,env));if(path==='/api/internal/image')return res(await uploadImage(body,env));return res({error:'Not found'},404)}catch(e){const msg=String(e.message||'Operation failed').slice(0,220);return res({error:msg},400)}
+ try{const raw=await request.text();if(raw.length>max)return res({error:'Request too large'},413);const body=JSON.parse(raw);if(path==='/api/internal/sync')return res(await syncCatalog(body,env));if(path==='/api/internal/image')return res(await uploadImage(body,env));if(path==='/api/internal/board-sync')return res(await syncBoardPosts(body,env));return res({error:'Not found'},404)}catch(e){const msg=String(e.message||'Operation failed').slice(0,220);return res({error:msg},400)}
 }

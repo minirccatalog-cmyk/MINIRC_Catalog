@@ -240,6 +240,82 @@ function renderPosts(posts) {
   }
 }
 
+// The public snapshot contains only published products. Use it once per editor session.
+let pickerIndex=null,pickerChecked=0,pickerEpoch=0,pickerTimer=null;
+const pickerNorm=v=>String(v||'').trim().normalize('NFKC').toLowerCase();
+async function loadPickerIndex(){
+  if(pickerIndex&&Date.now()-pickerChecked<300000)return pickerIndex;
+  pickerChecked=Date.now();
+  pickerIndex=(async()=>{try{
+    const r=await fetch('/catalog-snapshot.json',{cache:'no-cache',signal:AbortSignal.timeout(8000)});
+    if(!r.ok)return [];
+    const d=await r.json();
+    if(d.schemaVersion!==1||!Array.isArray(d.products)||d.total!==d.products.length||!Number.isFinite(Date.parse(d.verifiedAt))||Date.now()-Date.parse(d.verifiedAt)>86400000)return [];
+    return d.products.map(p=>({sku:p.sku,name:p.name?.th||p.name?.en||p.sku,english:p.name?.en||'',thumb:p.images?.[0]?.thumb||p.images?.[0]?.url||''}));
+  }catch{return []}})();
+  return pickerIndex;
+}
+function pickerNode(tag,cls,text){
+  const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;
+}
+function pickerDetails(row,item){
+  const thumb=pickerNode('span','board-product-thumb');
+  if(item.thumb){const img=pickerNode('img');img.alt='';img.loading='lazy';img.onerror=()=>{thumb.textContent='RC'};img.src=item.thumb;thumb.append(img)}
+  else thumb.textContent='RC';
+  const copy=pickerNode('span','board-product-copy');
+  copy.append(pickerNode('strong','',item.name),pickerNode('small','',item.sku));
+  row.append(thumb,copy);
+}
+function pickerSetSelected(item){
+  const f=$('boardPostForm'),box=$('boardProductSelected');
+  f.elements.linkSku.value=item?.sku||'';
+  box.replaceChildren();box.classList.toggle('hidden',!item);
+  if(!item)return;
+  pickerDetails(box,item);
+  const remove=pickerNode('button','quiet','ยกเลิกการผูก');remove.type='button';
+  remove.onclick=()=>{pickerEpoch++;pickerSetSelected(null);$('boardProductSearch').value='';pickerHideResults();$('boardProductSearch').focus()};
+  box.append(remove);
+}
+function pickerHideResults(){
+  $('boardProductResults').replaceChildren();$('boardProductResults').classList.add('hidden');$('boardProductLiveSearch').classList.add('hidden');
+}
+function pickerMessage(text){
+  const box=$('boardProductResults');box.classList.remove('hidden');box.replaceChildren(pickerNode('div','board-product-hint',text));
+}
+function pickerShow(items){
+  const box=$('boardProductResults');box.replaceChildren();box.classList.remove('hidden');
+  if(!items.length){pickerMessage('ไม่พบสินค้าที่ตรงกัน');return}
+  for(const item of items){
+    const b=pickerNode('button','board-product-result');b.type='button';pickerDetails(b,item);
+    b.onclick=()=>{pickerEpoch++;pickerSetSelected(item);$('boardProductSearch').value='';pickerHideResults()};
+    box.append(b);
+  }
+}
+async function pickerSearch(live=false){
+  const q=$('boardProductSearch').value.trim(),term=pickerNorm(q),seq=++pickerEpoch;
+  if(!term){pickerHideResults();return}
+  pickerMessage('กำลังค้นหาสินค้า...');
+  $('boardProductLiveSearch').classList.toggle('hidden',demoMode||term.length<2);
+  try{
+    const index=await loadPickerIndex();
+    if(seq!==pickerEpoch)return;
+    const matches=index.filter(p=>[p.sku,p.name,p.english].some(v=>pickerNorm(v).includes(term))).sort((a,b)=>Number(pickerNorm(b.sku)===term)-Number(pickerNorm(a.sku)===term));
+    if(!demoMode&&term.length>=2&&(live||!matches.length)){
+      const d=await rpc('adminList',q,1,{status:'published'});
+      if(seq!==pickerEpoch)return;
+      const latest=(d.products||[]).filter(p=>p.Status==='published').map(p=>({sku:p.SKU,name:p.Name_TH||p.Name_EN||p.SKU,thumb:window.adminImageSrc?.(p.Cover_URL,160)||window.adminImageSrc?.(p.Cover_Key,160)||''}));
+      pickerShow([...new Map([...matches,...latest].map(p=>[p.sku,p])).values()].slice(0,12));
+    }else pickerShow(matches.slice(0,12));
+  }catch{if(seq===pickerEpoch)pickerMessage('ค้นหาสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')}
+}
+function pickerReset(sku){
+  clearTimeout(pickerTimer);const seq=++pickerEpoch;
+  $('boardProductSearch').value='';pickerHideResults();
+  pickerSetSelected(sku?{sku,name:'สินค้าที่ผูกไว้เดิม',thumb:''}:null);
+  if(sku)loadPickerIndex().then(items=>{
+    if(seq!==pickerEpoch)return;const item=items.find(x=>pickerNorm(x.sku)===pickerNorm(sku));if(item)pickerSetSelected(item);
+  });
+}
 function openEditor(post = null) {
   pendingPostFile = null;
   const wrap = $('boardEditorWrap');
@@ -248,7 +324,7 @@ function openEditor(post = null) {
   f.elements.id.value = post?.id || '';
   f.elements.kind.value = post?.kind || 'announcement';
   f.elements.status.value = post?.status || 'published';
-  f.elements.linkSku.value = post?.linkSku || '';
+  pickerReset(post?.linkSku || '');
   f.elements.mediaUrl.value = post?.mediaUrl || '';
   f.elements.expiresDate.value = post?.expiresAt ? String(post.expiresAt).slice(0, 10) : '';
   f.elements.pinned.checked = !!post?.pinned;
@@ -271,6 +347,7 @@ function openEditor(post = null) {
 }
 
 function closeEditor() {
+  clearTimeout(pickerTimer);pickerEpoch++;pickerHideResults();
   pendingPostFile = null;
   $('boardEditorWrap').classList.add('hidden');
 }
@@ -295,8 +372,22 @@ function wire() {
   }
 
   $('boardNewPostBtn').onclick = () => openEditor(null);
+  $('boardSyncBtn').onclick=async()=>{
+    const btn=$('boardSyncBtn');btn.disabled=true;
+    try{
+      if(demoMode){showNotice('โหมดสาธิต: ไม่เขียนข้อมูลจริง');return}
+      const r=await rpc('adminBoardSync');await loadBoard();
+      showNotice('ซิงค์ประกาศกับ Sheet สำเร็จ ('+r.total+' โพสต์)');
+    }catch(e){showNotice('ยังซิงค์ไม่ได้: '+e.message,true)}
+    finally{btn.disabled=false}
+  };
+
   $('boardEditorClose').onclick = closeEditor;
   $('boardPostCancelBtn').onclick = closeEditor;
+  $('boardProductSearch').addEventListener('input',()=>{clearTimeout(pickerTimer);pickerEpoch++;pickerTimer=setTimeout(()=>pickerSearch(),300)});
+  $('boardProductSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(pickerTimer);pickerSearch()}if(e.key==='Escape'){clearTimeout(pickerTimer);pickerEpoch++;pickerHideResults()}});
+  $('boardProductLiveSearch').onclick=()=>{clearTimeout(pickerTimer);pickerSearch(true)};
+
 
   for (const btn of document.querySelectorAll('.board-expiry-presets button[data-days]')) {
     btn.onclick = () => {
@@ -387,6 +478,7 @@ function wire() {
       if (idx >= 0) currentPosts[idx] = res.post;
       renderPosts(currentPosts);
       showNotice('ลบรูปประกอบโพสต์แล้ว');
+      if(!demoMode)rpc('adminBoardSync').catch(()=>showNotice('ลบรูปแล้ว · จะสำรอง Sheet เมื่อระบบพร้อม'));
     } catch (err) {
       showNotice(err.message, true);
     }
@@ -419,6 +511,7 @@ function wire() {
       renderPosts(listRes.posts);
       closeEditor();
       showNotice('บันทึกโพสต์เรียบร้อยแล้ว');
+      if(!demoMode)rpc('adminBoardSync').catch(()=>showNotice('บันทึกโพสต์แล้ว · จะสำรอง Sheet เมื่อระบบพร้อม'));
     } catch (err) {
       showNotice(err.message, true);
     } finally {
@@ -435,6 +528,7 @@ function wire() {
       renderPosts(listRes.posts);
       closeEditor();
       showNotice('ลบโพสต์เรียบร้อยแล้ว');
+      if(!demoMode)rpc('adminBoardSync').catch(()=>showNotice('ลบโพสต์แล้ว · จะซิงค์ Sheet เมื่อระบบพร้อม'));
     } catch (err) {
       showNotice(err.message, true);
     }

@@ -1,7 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowRight,ChevronRight,Megaphone,Pin,Sparkles,Tag,Calendar,Maximize2,X,ZoomIn,ZoomOut} from 'lucide-react';
+import {ArrowRight,ChevronRight,Megaphone,Pin,Sparkles,Tag,Calendar,Maximize2,X,ZoomIn,ZoomOut,Package} from 'lucide-react';
 import type {BoardPost,Lang,Product} from './types';
-import {Pic,ProductVideoBadge} from './Gallery';
+import {Pic,ProductVideoBadge,variant} from './Gallery';
+import {loadCatalogSnapshot} from './catalogSnapshot';
 import {MediaEmbed} from './MediaEmbed';
 export {MediaEmbed,parseMediaUrl} from './MediaEmbed';
 
@@ -37,7 +38,17 @@ function formatDate(iso:string|undefined,lang:Lang){
   return new Intl.DateTimeFormat(lang==='th'?'th-TH':'en-GB',{dateStyle:'medium'}).format(d);
 }
 
-function BoardPostModal({post,lang,onClose,onOpenSku,fullView,onFullView:setFullView}:{post:BoardPost;lang:Lang;onClose:()=>void;onOpenSku:(sku:string)=>void;fullView:boolean;onFullView:(full:boolean)=>void}){
+function RelatedProduct({product,lang,money,onClick,modal=false}:{product?:Product;lang:Lang;money:(p:Product)=>string;onClick:()=>void;modal?:boolean}){
+  const [failed,setFailed]=useState(false);
+  const image=product?.images[0]?.url;
+  useEffect(()=>setFailed(false),[image]);
+  return <button type="button" className={'board-sku-btn board-related-product'+(modal?' board-modal-sku':'')} onClick={onClick}>
+    <span className="board-related-thumb">{image&&!failed?<img src={variant(image,160)} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)}/>:<Package size={23} aria-hidden="true"/>}</span>
+    <span className="board-related-copy"><small>{lang==='th'?'สินค้าที่เกี่ยวข้อง':'Related product'}</small><strong>{product?(product.name[lang]||product.name.th||product.name.en):(lang==='th'?'ดูสินค้า':'View product')}</strong>{product&&<span className="board-related-price">{money(product)}</span>}</span>
+    <ChevronRight size={18} aria-hidden="true"/>
+  </button>;
+}
+function BoardPostModal({post,lang,onClose,onOpenProduct,product,money,fullView,onFullView:setFullView}:{post:BoardPost;lang:Lang;onClose:()=>void;onOpenProduct:()=>void;product?:Product;money:(p:Product)=>string;fullView:boolean;onFullView:(full:boolean)=>void}){
   const ref=useRef<HTMLDialogElement|null>(null);
   const [zoomed,setZoomed]=useState(false);
   useEffect(()=>{if(!fullView)setZoomed(false)},[fullView]);
@@ -94,10 +105,7 @@ function BoardPostModal({post,lang,onClose,onOpenSku,fullView,onFullView:setFull
         <h2>{post.title[lang]}</h2>
         {post.body[lang]&&<p className="board-modal-text">{post.body[lang]}</p>}
         {(post.linkSku||post.mediaUrl)&&<div className="board-modal-actions">
-          {post.linkSku&&<button type="button" className="primary board-modal-sku" onClick={()=>onOpenSku(post.linkSku!)}>
-            <span>{lang==='th'?'ดูสินค้า':'View product'} ({post.linkSku})</span>
-            <ChevronRight size={17}/>
-          </button>}
+          {post.linkSku&&<RelatedProduct product={product} lang={lang} money={money} onClick={onOpenProduct} modal/>}
           <button type="button" className="board-modal-btn-close" onClick={onClose}>
             {lang==='th'?'ปิด':'Close'}
           </button>
@@ -126,6 +134,12 @@ export default function Board({posts,products,lang,loading,skeletonVisible,produ
   const [filter,setFilter]=useState<'all'|BoardPost['kind']>('all');
   const filtered=useMemo(()=>filter==='all'?posts:posts.filter(p=>p.kind===filter),[posts,filter]);
   const featured=products.slice(0,6);
+  const [linkedProducts,setLinkedProducts]=useState<Product[]>([]);
+  const hasLinks=posts.some(p=>p.linkSku);
+  useEffect(()=>{if(!hasLinks)return;let active=true;loadCatalogSnapshot().then(s=>{if(active&&s)setLinkedProducts(s.products)});return()=>{active=false}},[hasLinks]);
+  const bySku=useMemo(()=>new Map([...linkedProducts,...products].map(p=>[p.sku.trim().toLowerCase(),p])),[linkedProducts,products]);
+  const linked=(post:BoardPost)=>bySku.get((post.linkSku||'').trim().toLowerCase());
+  const openLinked=(post:BoardPost)=>{const p=linked(post);if(p)onSelectProduct(p);else if(post.linkSku)onOpenSku(post.linkSku)};
 
   return <section className="board-wrap" aria-label={lang==='th'?'กระดานอัปเดต':'Update board'}>
     <div className="board-head">
@@ -185,17 +199,14 @@ export default function Board({posts,products,lang,loading,skeletonVisible,produ
                 <Maximize2 size={14}/>
                 <span>{lang==='th'?'ขยายดูเต็ม':'View full post'}</span>
               </button>
-              {post.linkSku&&<button type="button" className="board-sku-btn" onClick={e=>{e.stopPropagation();onOpenSku(post.linkSku!)}}>
-                <span>{lang==='th'?'ดูสินค้า':'View product'} ({post.linkSku})</span>
-                <ChevronRight size={16}/>
-              </button>}
+              {post.linkSku&&<RelatedProduct product={linked(post)} lang={lang} money={money} onClick={()=>openLinked(post)}/>}
             </div>
           </div>
         </article>;
       })}
     </div>}
 
-    {activePost&&<BoardPostModal post={activePost} lang={lang} onClose={()=>setActivePost(null)} onOpenSku={onOpenSku} fullView={fullView} onFullView={onFullView}/>}
+    {activePost&&<BoardPostModal post={activePost} lang={lang} onClose={()=>setActivePost(null)} product={linked(activePost)} money={money} onOpenProduct={()=>openLinked(activePost)} fullView={fullView} onFullView={onFullView}/>}
 
     {(featured.length>0||productsLoading)&&<div className="board-featured">
       <div className="board-featured-head">

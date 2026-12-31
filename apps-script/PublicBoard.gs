@@ -86,11 +86,7 @@ function publicBoardResponse_() {
   } catch (err) {}
 
   const now = Date.now();
-  let rawRows = readBoardRows_();
-  if (!rawRows.length) {
-    seedBoardFromLive_();
-    rawRows = readBoardRows_();
-  }
+  const rawRows = readBoardRows_();
   const posts = rawRows
     .map(x => serializeBoardPost_(x.data))
     .filter(p => {
@@ -275,6 +271,7 @@ function sheetPostRemove(postId) {
     const id = String(postId || '').trim();
     const found = readBoardRows_().find(x => String(x.data.Post_ID) === id);
     if (!found) throw Error('ไม่พบประกาศใน Sheet');
+    PROPS().setProperty('BOARD_DELETED:'+id,new Date().toISOString());
     ensureBoardSheet_().deleteRow(found.row);
     SpreadsheetApp.flush();
     CacheService.getScriptCache().remove('pubboard:v1');

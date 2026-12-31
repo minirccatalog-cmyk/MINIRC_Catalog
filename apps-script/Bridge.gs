@@ -26,7 +26,7 @@ function doPost(e){
    adminSetCover:sheetAdminSetCover,adminRemoveImage:sheetAdminRemoveImage,
    adminUploadImage:sheetAdminUploadImage,
    adminSiteGet:sheetSiteGet,adminSiteSave:sheetSiteSave,
-   adminPostList:sheetPostList,adminPostSave:sheetPostSave,adminPostRemove:sheetPostRemove,
+   adminPostList:sheetPostList,adminPostSave:sheetPostSave,adminPostRemove:sheetPostRemove,adminBoardSync:syncBoardNow,
    adminShopInfoGet:sheetShopInfoGet,adminShopInfoSave:sheetShopInfoSave
   };
   if(!Object.prototype.hasOwnProperty.call(operations,p.method))throw Error('Invalid operation');

@@ -803,7 +803,7 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
         <div class="panel board-posts-panel">
           <div class="board-panel-head">
             <h3>รายการโพสต์อัปเดต</h3>
-            <span class="subtle" id="boardPostSummary">0 โพสต์</span>
+            <div class="board-hero-actions"><span class="subtle" id="boardPostSummary">0 โพสต์</span><button type="button" class="quiet" id="boardSyncBtn">ซิงค์ Sheet</button></div>
           </div>
           <div id="boardPostList" class="board-post-list"></div>
         </div>
@@ -830,9 +830,14 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
                 <option value="draft">ฉบับร่าง (ซ่อนไว้ก่อน)</option>
               </select>
             </label>
-            <label>ผูก SKU สินค้า (ไม่บังคับ)
-              <input name="linkSku" maxlength="100" placeholder="เช่น DEMO-M2212">
-            </label>
+          </div>
+          <div class="board-product-picker">
+            <label for="boardProductSearch">สินค้าที่เกี่ยวข้อง (ไม่บังคับ)</label>
+            <input type="hidden" name="linkSku">
+            <input id="boardProductSearch" type="search" autocomplete="off" placeholder="ค้นหาชื่อสินค้า หรือรหัส SKU" aria-controls="boardProductResults">
+            <div id="boardProductSelected" class="board-product-selected hidden"></div>
+            <div id="boardProductResults" class="board-product-results hidden" aria-live="polite"></div>
+            <button type="button" id="boardProductLiveSearch" class="quiet hidden">ค้นหาในฐานข้อมูลล่าสุด</button>
           </div>
           <label class="board-check"><input type="checkbox" name="pinned"> ปักหมุดโพสต์นี้ไว้บนสุด</label>
           <div class="board-expiry-row">
@@ -2004,6 +2009,19 @@ boot();
 .board-form{display:grid;gap:12px}
 .board-two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .board-three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.board-product-picker{display:grid;gap:6px;min-width:0}
+.board-product-picker>label{font-size:13px;font-weight:600}
+.board-product-results{display:grid;gap:5px;max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:5px;background:var(--panel-alt)}
+.board-product-result,.board-product-selected{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;padding:6px;border:1px solid var(--border);border-radius:8px;background:var(--panel-alt)}
+.board-product-result{width:100%;cursor:pointer}
+.board-product-result:hover,.board-product-result:focus-visible{border-color:var(--accent)}
+.board-product-thumb{flex:0 0 44px;width:44px;height:44px;border:1px solid var(--border);border-radius:5px;display:grid;place-items:center;background:var(--panel);font-size:11px;color:var(--muted);overflow:hidden}
+.board-product-thumb img{width:100%;height:100%;object-fit:contain}
+.board-product-copy{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.board-product-copy strong{font-size:13px;line-height:1.35}
+.board-product-copy small{font-size:11px;color:var(--muted)}
+.board-product-hint{font-size:12px;padding:8px;color:var(--muted)}
+#boardProductLiveSearch{justify-self:start}
 .board-check{display:flex;align-items:center;gap:8px;font-size:13px;color:#e8ecee}
 .board-check input{width:17px;height:17px;accent-color:var(--accent)}
 .board-form-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
