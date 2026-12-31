@@ -6,7 +6,7 @@ const products=Array.from({length:100},(_,i)=>({id:'p'+String(i).padStart(3,'0')
 const snapshot={schemaVersion:1,verifiedAt:new Date().toISOString(),revision:123,total:products.length,products,categories:[{id:'plane',name:loc('Plane')},{id:'motor',name:loc('Motor'),parent:'plane'},{id:'servo',name:loc('Servo'),parent:'plane'}],brands:['AIR','RC'],categoryBrands:{motor:['AIR','RC'],servo:['AIR','RC']}};
 try {
  for(const width of [390,1440]){
-  const p=await browser.newPage({viewport:{width,height:900},locale:'en-US'}),expected=12;
+  const p=await browser.newPage({viewport:{width,height:900},locale:'en-US'}),expected=36;
   let requests=0,snapshots=0;
   await p.route('**/api/snapshot/catalog.json',r=>{snapshots++;return r.fulfill({json:snapshot})});
   await p.route('**/api/catalog?*',r=>{requests++;return r.fulfill({status:503})});
@@ -26,5 +26,5 @@ try {
   assert.equal(requests,0);assert.equal(snapshots,1);
   await p.close();
  }
- console.log('PASS: 12 mobile / 12 desktop, local pagination/video filter, one snapshot fetch, zero catalog/search API requests.');
+ console.log('PASS: 36 mobile / 36 desktop, local pagination/video filter, one snapshot fetch, zero catalog/search API requests.');
 }finally{await browser.close()}
