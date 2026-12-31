@@ -4,6 +4,8 @@ import type {BoardData,Catalog,Lang,Localized,Product,ShopInfo} from './types';
 import {defaultSite,demo,demoBoard} from './demo';
 import Gallery,{Pic,ProductVideoBadge} from './Gallery';
 import Board from './Board';
+import PinnedAnnouncement from './PinnedAnnouncement';
+import {readShopSession,writeShopSession,DEFAULT_FILTERS,type ShopSession} from './shopSession';
 import ShareCard from './ShareCard';
 import Pagination from './Pagination';
 import AppSelect from './AppSelect';
@@ -127,10 +129,28 @@ function App(){
   const [theme,setTheme]=useState<Theme>(()=>{const saved=local('minirc-theme');return saved==='obsidian'||saved==='performance'?'obsidian':'liquidglass'});
   const [gridCols,setGridCols]=useState<GridCols>(()=>{const s=local('minirc-mobile-cols');return s==='2'?2:s==='4'?4:3});
   const deepLink=useRef(new URLSearchParams(location.search).get('product'));
-  const [q,setQ]=useState(deepLink.current||''),[category,setCategory]=useState(''),[brand,setBrand]=useState(''),[stock,setStock]=useState(false),[hasVideo,setHasVideo]=useState(false),[max,setMax]=useState(''),[sort,setSort]=useState<Sort>('featured'),[spec,setSpec]=useState('');
-  const nav=useShopHistory(deepLink.current?'catalog':'home',(()=>{try{const n=Number(sessionStorage.getItem('minirc-catalog-page'));return Number.isInteger(n)&&n>=1?n:1}catch{return 1}})(),{q,category,brand,stock,hasVideo,max,spec,sort},f=>{deepLink.current=null;setFuzzyOpen(false);setQ(f.q);setCategory(f.category);setBrand(f.brand);setStock(f.stock);setHasVideo(!!f.hasVideo);setMax(f.max);setSpec(f.spec);setSort(f.sort)});
+  const [resume]=useState(()=>deepLink.current?null:readShopSession());
+  const base=resume?.filters||DEFAULT_FILTERS;
+  const [q,setQ]=useState(deepLink.current||base.q),[category,setCategory]=useState(base.category),[brand,setBrand]=useState(base.brand),[stock,setStock]=useState(base.stock),[hasVideo,setHasVideo]=useState(base.hasVideo),[max,setMax]=useState(base.max),[sort,setSort]=useState<Sort>(base.sort),[spec,setSpec]=useState(base.spec);
+  const nav=useShopHistory(deepLink.current?'catalog':resume?.view||'home',resume?.page||1,{q,category,brand,stock,hasVideo,max,spec,sort},f=>{deepLink.current=null;setFuzzyOpen(false);setQ(f.q);setCategory(f.category);setBrand(f.brand);setStock(f.stock);setHasVideo(!!f.hasVideo);setMax(f.max);setSpec(f.spec);setSort(f.sort)});
   const {view,setView,captureProduct,setCaptureProduct,page,setPage,goPage,drawer,drawerMode,active,setActive,openDrawer,closeDrawer}=nav;
   const [shareStatus,setShareStatus]=useState('');
+  const [restored,setRestored]=useState(!resume);
+  const [galleryState,setGalleryState]=useState({sku:resume?.productSku||'',index:resume?.galleryIndex||0});
+  const [homeVisit,setHomeVisit]=useState(0),[pinnedOpen,setPinnedOpen]=useState(false);
+  const announcedVisit=useRef<number|null>(null);
+  const latestSession=useRef<ShopSession>({view,filters:{q,category,brand,stock,hasVideo,max,spec,sort},page,scrollY:0,productSku:'',postId:'',galleryIndex:0});
+  const persistTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  latestSession.current={view,filters:{q,category,brand,stock,hasVideo,max,spec,sort},page,scrollY:0,productSku:active?.sku||'',postId:nav.boardPost?.id||'',galleryIndex:active?.sku===galleryState.sku?galleryState.index:0};
+  useEffect(()=>{
+    if(!restored)return;
+    const flush=()=>{if(persistTimer.current!==null){clearTimeout(persistTimer.current);persistTimer.current=null}writeShopSession({...latestSession.current,scrollY:window.scrollY||0})};
+    const schedule=()=>{if(persistTimer.current!==null)return;persistTimer.current=setTimeout(flush,200)};
+    const visibility=()=>{if(document.hidden)flush()};
+    schedule();
+    window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',visibility);
+    return()=>{window.removeEventListener('scroll',schedule);window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',visibility);if(persistTimer.current!==null){clearTimeout(persistTimer.current);persistTimer.current=null}};
+  },[restored,view,q,category,brand,stock,hasVideo,max,spec,sort,page,active?.sku,nav.boardPost?.id,galleryState]);
   useEffect(()=>nav.syncFilters({q,category,brand,stock,hasVideo,max,spec,sort}),[q,category,brand,stock,hasVideo,max,spec,sort]);
 
   const catalogTopRef=useRef<HTMLDivElement>(null);
@@ -140,7 +160,7 @@ function App(){
   const [loadedPage,setLoadedPage]=useState(page);
   const [snapshotPageSize,setSnapshotPageSize]=useState(()=>window.matchMedia('(min-width:901px)').matches?35:36);
   useEffect(()=>{const mq=window.matchMedia('(min-width:901px)');const change=()=>{setSnapshotPageSize(mq.matches?35:36);setPage(1)};if(mq.addEventListener){mq.addEventListener('change',change);return()=>mq.removeEventListener('change',change)}mq.addListener(change);return()=>mq.removeListener(change)},[]);
-  useEffect(()=>{try{sessionStorage.setItem('minirc-catalog-page',String(page))}catch{}},[page]);
+  useEffect(()=>{try{sessionStorage.removeItem('minirc-catalog-page')}catch{}},[]);
   const [data,setData]=useState<Data>(import.meta.env.DEV?demo:{revision:0,products:[],categories:[]});
   const [board,setBoard]=useState<BoardData>(import.meta.env.DEV?demoBoard:{site:defaultSite,posts:[]});
   const [boardLoading,setBoardLoading]=useState(!import.meta.env.DEV);
@@ -425,6 +445,36 @@ function App(){
   const pageSize=data.pageSize??PAGE;
   const pages=Math.max(1,Math.ceil(total/pageSize));
   useEffect(()=>{if(hasLoaded&&!loading&&page>pages)setPage(pages)},[hasLoaded,loading,page,pages]);
+  useEffect(()=>{
+    if(restored||!resume)return;
+    if(view!==resume.view){setRestored(true);return}
+    if(view==='catalog'&&(loading||(!hasLoaded&&!error)||loadedPage!==page&&!error||page>pages&&!error))return;
+    if(view!=='catalog'&&(boardLoading||view==='home'&&loading))return;
+    let frame=0;
+    frame=requestAnimationFrame(()=>{
+      const oldScrollRestoration=history.scrollRestoration;
+      history.scrollRestoration='manual';
+      window.scrollTo({top:resume.scrollY,behavior:'instant'});
+      if(resume.productSku&&!active){
+        const source=getCachedCatalogSnapshot()?.products||data.products;
+        const product=source.find(p=>p.sku===resume.productSku);
+        if(product)nav.restoreActive(product);
+      }else if(resume.postId&&view==='home'&&!nav.boardPost){
+        const post=board.posts.find(p=>p.id===resume.postId);
+        if(post)nav.restorePost(post);
+      }
+      if(view==='home'&&(resume.productSku||resume.postId))announcedVisit.current=homeVisit;
+      setRestored(true);
+      history.scrollRestoration=oldScrollRestoration;
+    });
+    return()=>cancelAnimationFrame(frame);
+  },[restored,resume,view,loading,hasLoaded,error,loadedPage,page,pages,boardLoading,board.posts,data,active,nav.boardPost,homeVisit]);
+  const pinnedPosts=useMemo(()=>board.posts.filter(p=>p.pinned&&(!p.status||p.status==='published')&&(!p.expiresAt||Date.parse(p.expiresAt)>Date.now())),[board.posts]);
+  useEffect(()=>{
+    if(view!=='home'){announcedVisit.current=null;setPinnedOpen(false);return}
+    if(!restored||!boardReady||!pinnedPosts.length||active||nav.boardPost||drawer||announcedVisit.current===homeVisit)return;
+    announcedVisit.current=homeVisit;setPinnedOpen(true);
+  },[view,homeVisit,restored,boardReady,pinnedPosts,active,nav.boardPost,drawer]);
   const changingPage=!import.meta.env.DEV&&hasLoaded&&loadedPage!==page;
   const skeletonCount=changingPage?Math.max(1,Math.min(pageSize,total-(page-1)*pageSize)):hasLoaded?Math.min(pageSize,Math.max(1,products.length||6)):6;
   const brands=data.brands||[...new Set(data.products.map(p=>p.brand))].filter(Boolean);
@@ -441,7 +491,7 @@ function App(){
   },[data]);
   const facets=data.facets||(()=>{const m=new Map<string,{label:Localized;values:Localized[]}>();if(!category)return [];for(const p of data.products.filter(p=>p.category===category))for(const s of p.specs){let g=m.get(s.label.en);if(!g){g={label:s.label,values:[]};m.set(s.label.en,g)}if(!g.values.some(v=>v.en===s.value.en))g.values.push(s.value)}return [...m.values()]})();
 
-  function goHome(){setView('home');window.scrollTo({top:0,behavior:'smooth'})}
+  function goHome(){setHomeVisit(v=>v+1);setView('home');window.scrollTo({top:0,behavior:'smooth'})}
   function goCatalog(){setView('catalog');window.scrollTo({top:0,behavior:'smooth'})}
   function goResources(v:ResourceView){setView(v);setFuzzyOpen(false);window.scrollTo({top:0,behavior:'smooth'})}
   function searchResourceProduct(term:string){setQ(term);setCategory('');setBrand('');setStock(false);setHasVideo(false);setMax('');setSpec('');setPage(1);setFuzzyOpen(false);goCatalog()}
@@ -628,7 +678,8 @@ function App(){
       </div>
     </footer>
 
-    <dialog className="detail-dialog" ref={dialog} onCancel={e=>{e.preventDefault();setActive(null)}} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang} full={nav.galleryFull} onFullChange={nav.setGalleryFull}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact info={shopContact}/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
+    {view==='home'&&pinnedOpen&&pinnedPosts.length>0&&!active&&!nav.boardPost&&<PinnedAnnouncement posts={pinnedPosts} lang={lang} onClose={()=>setPinnedOpen(false)} onRead={p=>{setPinnedOpen(false);nav.setActivePost(p)}}/>}
+    <dialog className="detail-dialog" ref={dialog} onCancel={e=>{e.preventDefault();setActive(null)}} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang} full={nav.galleryFull} onFullChange={nav.setGalleryFull} initialIndex={galleryState.sku===active.sku?galleryState.index:0} onIndexChange={i=>{if(latestSession.current.productSku===active.sku)latestSession.current.galleryIndex=i;setGalleryState(v=>v.sku===active.sku&&v.index===i?v:{sku:active.sku,index:i})}}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact info={shopContact}/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
 
     {showSearchFab&&!drawer&&!active&&!captureProduct&&!nav.boardPost&&<button type="button" className="mobile-search-fab" onClick={openTopSearch} aria-label={w.search} title={w.search}><Search size={23}/></button>}
 

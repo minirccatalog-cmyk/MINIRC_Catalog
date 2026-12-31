@@ -6,4 +6,5 @@ import './obsidian.css';
 import './liquidglass.css';
 import './catalog-performance.css';
 import './app-controls.css';
+import './pinned-announcement.css';
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);

@@ -11,7 +11,7 @@ const empty={drawer:false,active:null,captureProduct:null,boardPost:null,gallery
 
 export function useShopHistory(initialView:View,initialPage:number,filters:ShopFilters,onPop:(filters:ShopFilters)=>void){
  const [state,setState]=useState<Nav>(()=>({filters,view:initialView,page:initialPage,drawerMode:'categories',...empty}));
- const current=useRef(state),callback=useRef(onPop);
+ const current=useRef(state),callback=useRef(onPop),original=useRef(history.state?.[KEY] as Nav|undefined);
  callback.current=onPop;
  const write=(next:Nav,mode:'push'|'replace')=>{
   try{history[mode==='push'?'pushState':'replaceState']({...history.state,[KEY]:next},'')}catch{}
@@ -51,6 +51,14 @@ export function useShopHistory(initialView:View,initialPage:number,filters:ShopF
   if(active){if(n.active?.id===active.id)return;write({...n,...empty,active},n.boardPost||n.drawer||n.active?'replace':'push')}
   else if(n.active){if(n.galleryFull)close({galleryFull:false});else close({active:null,captureProduct:null})}
  }
+ function restoreActive(active:Product){
+  const n=current.current,o=original.current;
+  write({...n,...empty,active},o?.active?.sku===active.sku&&!o.galleryFull&&!o.captureProduct?'replace':'push');
+ }
+ function restorePost(boardPost:BoardPost){
+  const n=current.current,o=original.current;
+  write({...n,...empty,boardPost},o?.boardPost?.id===boardPost.id&&!o.boardFull?'replace':'push');
+ }
  function setCaptureProduct(captureProduct:Product|null){
   const n=current.current;if(captureProduct){if(!n.captureProduct)write({...n,captureProduct},'push')}
   else if(n.captureProduct)close({captureProduct:null})
@@ -61,5 +69,5 @@ export function useShopHistory(initialView:View,initialPage:number,filters:ShopF
  }
  function setGalleryFull(galleryFull:boolean){const n=current.current;if(galleryFull&&!n.galleryFull)write({...n,galleryFull:true},'push');else if(!galleryFull&&n.galleryFull)close({galleryFull:false})}
  function setBoardFull(boardFull:boolean){const n=current.current;if(boardFull&&!n.boardFull)write({...n,boardFull:true},'push');else if(!boardFull&&n.boardFull)close({boardFull:false})}
- return {...state,syncFilters,setView,setPage,goPage,openDrawer,closeDrawer,setActive,setCaptureProduct,setActivePost,setGalleryFull,setBoardFull};
+ return {...state,syncFilters,setView,setPage,goPage,openDrawer,closeDrawer,setActive,restoreActive,restorePost,setCaptureProduct,setActivePost,setGalleryFull,setBoardFull};
 }
