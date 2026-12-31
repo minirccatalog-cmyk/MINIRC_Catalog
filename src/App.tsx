@@ -162,7 +162,7 @@ function App(){
   const [fuzzyOpen,setFuzzyOpen]=useState(false);
   const [showSearchFab,setShowSearchFab]=useState(false);
   const [fabSearchOpen,setFabSearchOpen]=useState(false);
-  const [kbOffset,setKbOffset]=useState(0);
+  const [vvTop,setVvTop]=useState(0);
   const [vvHeight,setVvHeight]=useState<number|null>(null);
   const fabInputRef=useRef<HTMLInputElement>(null);
   const [fuzzyMeta,setFuzzyMeta]=useState<{ms:number;engine:'wasm'|'js'}>({ms:0,engine:'wasm'});
@@ -271,21 +271,26 @@ function App(){
     return()=>window.removeEventListener('scroll',onScroll);
   },[]);
   useEffect(()=>{
-    if(!fabSearchOpen){setKbOffset(0);setVvHeight(null);return}
+    if(!fabSearchOpen){setVvTop(0);setVvHeight(null);return}
     const vv=window.visualViewport;
     const syncViewport=()=>{
-      if(!vv){setKbOffset(0);setVvHeight(null);return}
-      const offset=Math.max(0,Math.round(window.innerHeight-(vv.height+vv.offsetTop)));
-      setKbOffset(offset);
-      setVvHeight(Math.round(vv.height));
+      if(!vv){setVvTop(0);setVvHeight(Math.round(window.innerHeight));return}
+      setVvTop(Math.max(0,Math.round(vv.offsetTop)));
+      setVvHeight(Math.round(Math.min(vv.height,window.innerHeight)));
     };
     syncViewport();
-    const id=globalThis.setTimeout(()=>fabInputRef.current?.focus(),60);
+    const id=globalThis.setTimeout(()=>{fabInputRef.current?.focus();syncViewport()},60);
+    const t1=globalThis.setTimeout(syncViewport,200);
+    const t2=globalThis.setTimeout(syncViewport,420);
+    const t3=globalThis.setTimeout(syncViewport,680);
     vv?.addEventListener('resize',syncViewport);
     vv?.addEventListener('scroll',syncViewport);
     window.addEventListener('resize',syncViewport);
     return()=>{
       globalThis.clearTimeout(id);
+      globalThis.clearTimeout(t1);
+      globalThis.clearTimeout(t2);
+      globalThis.clearTimeout(t3);
       vv?.removeEventListener('resize',syncViewport);
       vv?.removeEventListener('scroll',syncViewport);
       window.removeEventListener('resize',syncViewport);
@@ -652,7 +657,8 @@ function App(){
 
     {showSearchFab&&!drawer&&!active&&!captureProduct&&!nav.boardPost&&!fabSearchOpen&&<button type="button" className="mobile-search-fab" onClick={()=>{primeSearch();setFabSearchOpen(true)}} aria-label={w.search} title={w.search}><Search size={23}/></button>}
 
-    {fabSearchOpen&&<div className="mobile-search-overlay" style={{'--kb-offset':kbOffset+'px','--vv-height':vvHeight?vvHeight+'px':'100dvh'} as CSSProperties} role="dialog" aria-modal="true" aria-label={w.search} onClick={()=>setFabSearchOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setFabSearchOpen(false)}}>
+    {fabSearchOpen&&<div className="mobile-search-overlay" style={{'--vv-top':vvTop+'px','--vv-height':vvHeight?vvHeight+'px':'100dvh'} as CSSProperties} role="dialog" aria-modal="true" aria-label={w.search} onClick={()=>setFabSearchOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setFabSearchOpen(false)}}>
+      <div className="mobile-search-dock">
       <div className="mobile-search-sheet" onClick={e=>e.stopPropagation()}>
         {q.trim()&&fuzzyHits.length>0&&<div className="mobile-search-results" role="listbox" aria-label={lang==='th'?'ผลลัพธ์แนะนำ':'Suggested products'}>
           {fuzzyHits.slice(0,5).map(hit=><button key={hit.id} type="button" role="option" className="fuzzy-item" onClick={()=>{setFabSearchOpen(false);setFuzzyOpen(false);openSku(hit.sku)}}>
@@ -669,6 +675,7 @@ function App(){
           <input ref={fabInputRef} value={q} onKeyDown={e=>{if(e.key==='Enter'){setFabSearchOpen(false);setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);if(e.target.value.trim()&&view!=='catalog')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>
           <button type="button" className="mobile-search-close" onClick={()=>{if(q){setPage(1);setQ('');setFuzzyHits([]);fabInputRef.current?.focus()}else setFabSearchOpen(false)}} aria-label={q?w.clear:w.close}><X size={18}/></button>
         </label>
+      </div>
       </div>
     </div>}
 
