@@ -644,15 +644,16 @@ dialog[open]::backdrop{animation:ui-backdrop-in var(--t-med) var(--ease-out) bot
   }
   .mobile-search-overlay{
     position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;
-    padding:14px 12px calc(16px + env(safe-area-inset-bottom));
+    padding:14px 12px calc(16px + var(--kb-offset,0px) + env(safe-area-inset-bottom));
     background:rgba(15,18,22,.36);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
     animation:ui-backdrop-in 200ms ease-out both;
+    transition:padding-bottom 160ms cubic-bezier(.22,1,.36,1);
   }
   .mobile-search-sheet{width:100%;display:grid;gap:10px;animation:ui-fade-up 240ms cubic-bezier(.22,1,.36,1) both}
   .mobile-search-results{
-    max-height:52dvh;overflow-y:auto;border-radius:14px;border:1px solid var(--line);
+    max-height:min(52dvh,calc(var(--vv-height,100dvh) - 104px));overflow-y:auto;border-radius:14px;border:1px solid var(--line);
     background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-    box-shadow:0 16px 40px #0003;overflow:hidden;
+    box-shadow:0 16px 40px #0003;
   }
   :root[data-theme=obsidian] .mobile-search-results{
     background:rgba(36,38,40,.94);border-color:#45494e;box-shadow:0 16px 44px #0007;
