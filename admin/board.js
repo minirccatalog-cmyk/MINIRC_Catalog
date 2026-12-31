@@ -160,6 +160,9 @@ async function compressToWebpBase64(file, maxWidth = 1600) {
 function kindLabel(k) {
   if (k === 'new_arrival') return 'สินค้าเข้าใหม่';
   if (k === 'promo') return 'โปรโมชั่น';
+  if (k === 'video') return 'วิดีโอ';
+  if (k === 'tutorial') return 'บทเรียน';
+  if (k === 'technical') return 'ความรู้และเทคนิค';
   return 'ประกาศ';
 }
 
@@ -178,17 +181,19 @@ function renderSite(site) {
 function renderPosts(posts) {
   currentPosts = Array.isArray(posts) ? posts : [];
   $('navBoardCount').textContent = String(currentPosts.length);
-  $('boardPostSummary').textContent = `${currentPosts.length} โพสต์`;
+  const kind = $('boardKindFilter').value;
+  const visiblePosts = kind === 'all' ? currentPosts : currentPosts.filter(post => post.kind === kind);
+  $('boardPostSummary').textContent = (kind === 'all' ? String(currentPosts.length) : visiblePosts.length + ' / ' + currentPosts.length) + ' โพสต์';
   const list = $('boardPostList');
   list.replaceChildren();
-  if (!currentPosts.length) {
+  if (!visiblePosts.length) {
     const empty = document.createElement('div');
     empty.className = 'board-empty';
-    empty.textContent = 'ยังไม่มีโพสต์ กด "+ เพิ่มโพสต์" เพื่อเริ่มสร้างประกาศ';
+    empty.textContent = kind === 'all' ? 'ยังไม่มีโพสต์ กดเพิ่มโพสต์เพื่อเริ่มสร้าง' : 'ยังไม่มีโพสต์ในประเภทนี้';
     list.append(empty);
     return;
   }
-  for (const post of currentPosts) {
+  for (const post of visiblePosts) {
     const item = document.createElement('div');
     item.className = 'board-post-item' + (post.pinned ? ' is-pinned' : '');
     const info = document.createElement('div');
@@ -197,7 +202,7 @@ function renderPosts(posts) {
     const badges = document.createElement('div');
     badges.className = 'board-post-badges';
     const kb = document.createElement('span');
-    kb.className = 'board-badge';
+    kb.className = 'board-badge kind-' + post.kind;
     kb.textContent = kindLabel(post.kind);
     badges.append(kb);
     if (post.pinned) {
@@ -382,6 +387,7 @@ function wire() {
     finally{btn.disabled=false}
   };
 
+  $('boardKindFilter').addEventListener('change', () => renderPosts(currentPosts));
   $('boardEditorClose').onclick = closeEditor;
   $('boardPostCancelBtn').onclick = closeEditor;
   $('boardProductSearch').addEventListener('input',()=>{clearTimeout(pickerTimer);pickerEpoch++;pickerTimer=setTimeout(()=>pickerSearch(),300)});

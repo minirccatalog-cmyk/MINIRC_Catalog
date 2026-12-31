@@ -97,7 +97,8 @@ function publicBoardResponse_() {
       }
       return true;
     })
-    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)))
+    .slice(0, 500);
 
   const out = { source: 'sheet', site: readSiteSettings_(), shopInfo: readShopInfo_(), posts };
   try {
@@ -243,7 +244,7 @@ function sheetPostSave(o) {
     const now = new Date().toISOString();
     const row = {
       Post_ID: id,
-      Kind: ['announcement', 'new_arrival', 'promo'].indexOf(o.kind) >= 0 ? o.kind : 'announcement',
+      Kind: ['announcement', 'new_arrival', 'promo', 'video', 'tutorial', 'technical'].indexOf(o.kind) >= 0 ? o.kind : 'announcement',
       Title_TH: sheetText_(o.title ? o.title.th : o.titleTh, 300, true),
       Title_EN: sheetText_(o.title ? o.title.en : (o.titleEn || (o.title ? o.title.th : o.titleTh)), 300, false),
       Body_TH: sheetText_(o.body ? o.body.th : o.bodyTh, 5000, false),

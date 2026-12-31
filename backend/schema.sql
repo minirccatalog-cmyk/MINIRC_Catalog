@@ -56,7 +56,7 @@ INSERT OR IGNORE INTO site_settings(id) VALUES(1);
 
 CREATE TABLE IF NOT EXISTS board_posts (
  id TEXT PRIMARY KEY,
- kind TEXT NOT NULL DEFAULT 'announcement' CHECK(kind IN ('announcement','new_arrival','promo')),
+ kind TEXT NOT NULL DEFAULT 'announcement' CHECK(kind IN ('announcement','new_arrival','promo','video','tutorial','technical')),
  title_th TEXT NOT NULL,
  title_en TEXT NOT NULL DEFAULT '',
  body_th TEXT NOT NULL DEFAULT '',

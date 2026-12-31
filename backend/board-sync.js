@@ -4,7 +4,7 @@ const headers=['Post_ID','Kind','Title_TH','Title_EN','Body_TH','Body_EN','Image
 const stamp=x=>Number.isFinite(Date.parse(x))?new Date(x).toISOString():'';
 function toRow(raw){
  const r=Object.fromEntries(columns.map((k,i)=>[k,String(raw[headers[i]]??'')]));
- if(!/^[a-zA-Z0-9_-]{1,100}$/.test(r.id)||!['announcement','new_arrival','promo'].includes(r.kind)||!['draft','published'].includes(r.status)||!r.title_th)throw Error('Invalid board row');
+ if(!/^[a-zA-Z0-9_-]{1,100}$/.test(r.id)||!['announcement','new_arrival','promo','video','tutorial','technical'].includes(r.kind)||!['draft','published'].includes(r.status)||!r.title_th)throw Error('Invalid board row');
  r.pinned=/^(true|1)$/i.test(r.pinned)?1:0;
  r.created_at=stamp(r.created_at)||stamp(r.updated_at)||'1970-01-01T00:00:00.000Z';
  r.updated_at=stamp(r.updated_at)||r.created_at;

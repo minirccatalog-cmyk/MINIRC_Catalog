@@ -9,6 +9,8 @@ db.exec(readFileSync('backend/migration_007_board_expiry.sql','utf8'));
 const env={DB:{prepare(sql){let args=[];return{bind(...a){args=a;return this},async all(){return{results:db.prepare(sql).all(...args)}},async run(){return db.prepare(sql).run(...args)}}},async batch(stmts){for(const s of stmts)await s.run()}}};
 const t1='2026-12-01T00:00:00.000Z',t2='2026-12-02T00:00:00.000Z',t3='2026-12-03T00:00:00.000Z';
 db.prepare("INSERT INTO board_posts(id,kind,title_th,status,image_key,image_file_id,created_at,updated_at) VALUES('existing','announcement','D1 post','draft','/minirc/board/old.webp','file-1',?,?)").run(t1,t1);
+db.exec(readFileSync('backend/migration_012_board_types.sql','utf8'));
+assert.equal(db.prepare("SELECT image_file_id FROM board_posts WHERE id='existing'").get().image_file_id,'file-1');
 let r=await syncBoardPosts({rows:[],baseline:{},deleted:{}},env);
 assert.equal(r.rows.length,1);assert.equal(r.rows[0].Status,'draft');assert.equal(r.rows[0].Image_File_ID,'file-1');
 let base={existing:t1},rows=r.rows;
@@ -24,4 +26,9 @@ r=await syncBoardPosts({rows:[newRow],baseline:{},deleted:{}},env);assert.equal(
 db.prepare("DELETE FROM board_posts WHERE id='new'").run();
 r=await syncBoardPosts({rows:r.rows,baseline:{new:t2},deleted:{}},env);
 assert.equal(r.rows.length,0,'D1 deletion removes unchanged previously synced Sheet row');
+for(const kind of ['video','tutorial','technical']){
+ const row={...newRow,Post_ID:kind,Kind:kind};
+ const result=await syncBoardPosts({rows:[row],baseline:{},deleted:{}},env);
+ assert.equal(result.rows.find(x=>x.Post_ID===kind).Kind,kind);
+}
 console.log('PASS: empty Sheet backfill including drafts and file IDs, Sheet LWW edit, non-destructive empty Sheet, explicit deletion and D1 deletion.');

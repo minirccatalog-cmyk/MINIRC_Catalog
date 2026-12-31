@@ -108,4 +108,10 @@ await boardRpc('adminPostRemove', [expired.post.id], env);
 const afterDel = await boardRpc('adminPostList', [], env);
 assert.equal(afterDel.posts.length, 2);
 
+for (const kind of ['video','tutorial','technical']) {
+ const saved=await boardRpc('adminPostSave',[{kind,status:'published',titleTh:kind}],env);
+ assert.equal(saved.post.kind,kind);
+}
+const content=await getPublicBoard(env);
+for (const kind of ['video','tutorial','technical']) assert.ok(content.posts.some(p=>p.kind===kind));
 console.log('PASS: board.js site_settings, board_posts CRUD, pinned order, draft visibility, and orders table removal.');

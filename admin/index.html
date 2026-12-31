@@ -806,6 +806,17 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
             <h3>รายการโพสต์อัปเดต</h3>
             <div class="board-hero-actions"><span class="subtle" id="boardPostSummary">0 โพสต์</span><button type="button" class="quiet" id="boardSyncBtn">ซิงค์ Sheet</button></div>
           </div>
+          <label class="board-kind-filter">ประเภทโพสต์
+            <select id="boardKindFilter">
+              <option value="all">ทั้งหมด</option>
+              <option value="announcement">ประกาศ</option>
+              <option value="new_arrival">สินค้าเข้าใหม่</option>
+              <option value="promo">โปรโมชั่น</option>
+              <option value="video">วิดีโอ</option>
+              <option value="tutorial">บทเรียน</option>
+              <option value="technical">ความรู้และเทคนิค</option>
+            </select>
+          </label>
           <div id="boardPostList" class="board-post-list"></div>
         </div>
       </div>
@@ -823,6 +834,9 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
                 <option value="announcement">ประกาศ</option>
                 <option value="new_arrival">สินค้าเข้าใหม่</option>
                 <option value="promo">โปรโมชั่น</option>
+                <option value="video">วิดีโอ</option>
+                <option value="tutorial">บทเรียน</option>
+                <option value="technical">ความรู้และเทคนิค</option>
               </select>
             </label>
             <label>การเผยแพร่
@@ -2034,6 +2048,11 @@ boot();
 .board-post-info{display:grid;gap:4px;min-width:0}
 .board-post-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px}
 .board-badge{padding:2px 8px;border-radius:999px;background:#2a3238;color:#d6dee2;font-weight:700}
+ .board-kind-filter{display:flex;align-items:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
+.board-kind-filter select{min-width:180px;max-width:100%}
+.board-badge.kind-video{background:#39244b;color:#d8b4fe}
+.board-badge.kind-tutorial{background:#163c3a;color:#99f6e4}
+.board-badge.kind-technical{background:#292b49;color:#c7d2fe}
 .board-badge.pin{background:rgba(245,120,37,.2);color:#ffb37f}
 .board-badge.pub{background:rgba(111,207,139,.16);color:#8be4a6}
 .board-badge.draft{background:rgba(245,184,70,.16);color:#f9d27c}

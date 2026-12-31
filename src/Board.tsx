@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowRight,ChevronRight,Megaphone,Pin,Sparkles,Tag,Calendar,Maximize2,X,ZoomIn,ZoomOut,Package} from 'lucide-react';
+import {ArrowRight,ChevronRight,Megaphone,Pin,Sparkles,Tag,Calendar,Maximize2,X,ZoomIn,ZoomOut,Package,PlayCircle,BookOpen,Wrench} from 'lucide-react';
 import type {BoardPost,Lang,Product} from './types';
 import {Pic,ProductVideoBadge,variant} from './Gallery';
 import {loadCatalogSnapshot} from './catalogSnapshot';
@@ -29,6 +29,9 @@ const kindMeta={
   announcement:{th:'ประกาศ',en:'Announcement',Icon:Megaphone},
   new_arrival:{th:'สินค้าเข้าใหม่',en:'New arrival',Icon:Sparkles},
   promo:{th:'โปรโมชั่น',en:'Promotion',Icon:Tag},
+  video:{th:'วิดีโอ',en:'Videos',Icon:PlayCircle},
+  tutorial:{th:'บทเรียน',en:'Tutorials',Icon:BookOpen},
+  technical:{th:'ความรู้และเทคนิค',en:'Knowledge & tips',Icon:Wrench},
 };
 
 function formatDate(iso:string|undefined,lang:Lang){
@@ -132,6 +135,8 @@ function BoardPostModal({post,lang,onClose,onOpenProduct,product,money,fullView,
 
 export default function Board({posts,products,lang,loading,skeletonVisible,productsLoading,productsSkeletonVisible,onBrowseAll,onSelectProduct,onOpenSku,money,statusLabel,activePost,onActivePost:setActivePost,fullView,onFullView}:Props){
   const [filter,setFilter]=useState<'all'|BoardPost['kind']>('all');
+  const [visibleCount,setVisibleCount]=useState(12);
+  const chooseFilter=(kind:'all'|BoardPost['kind'])=>{setFilter(kind);setVisibleCount(12)};
   const filtered=useMemo(()=>filter==='all'?posts:posts.filter(p=>p.kind===filter),[posts,filter]);
   const featured=products.slice(0,6);
   const [linkedProducts,setLinkedProducts]=useState<Product[]>([]);
@@ -145,7 +150,7 @@ export default function Board({posts,products,lang,loading,skeletonVisible,produ
     <div className="board-head">
       <div>
         <h1 className="board-title">{lang==='th'?'กระดานอัปเดต':'Update board'}<i/></h1>
-        <p className="board-sub">{lang==='th'?'ข่าวสาร สินค้าเข้าใหม่ คลิปรีวิว และโปรโมชั่นล่าสุดจาก MINI RC':'Latest announcements, new arrivals, video clips and promotions from MINI RC'}</p>
+        <p className="board-sub">{lang==='th'?'ข่าวสาร สินค้าเข้าใหม่ โปรโมชั่น วิดีโอ บทเรียน และเทคนิคจาก MINI RC':'Updates, arrivals, promotions, videos, tutorials and tips from MINI RC'}</p>
       </div>
       <button type="button" className="board-cta-link" onClick={onBrowseAll}>
         <span>{lang==='th'?'ดูสินค้าทั้งหมด':'Browse all products'}</span>
@@ -154,11 +159,11 @@ export default function Board({posts,products,lang,loading,skeletonVisible,produ
     </div>
 
     <div className="board-filters" role="tablist" aria-label={lang==='th'?'ประเภทประกาศ':'Post categories'}>
-      <button type="button" role="tab" aria-selected={filter==='all'} className={filter==='all'?'is-active':''} onClick={()=>setFilter('all')}>{lang==='th'?'ทั้งหมด':'All'} <span>{posts.length}</span></button>
-      {(['announcement','new_arrival','promo'] as BoardPost['kind'][]).map(k=>{
+      <button type="button" role="tab" aria-selected={filter==='all'} className={filter==='all'?'is-active':''} onClick={()=>chooseFilter('all')}>{lang==='th'?'ทั้งหมด':'All'} <span>{posts.length}</span></button>
+      {(['announcement','new_arrival','promo','video','tutorial','technical'] as BoardPost['kind'][]).map(k=>{
         const m=kindMeta[k];
         const count=posts.filter(p=>p.kind===k).length;
-        return <button key={k} type="button" role="tab" aria-selected={filter===k} className={filter===k?'is-active':''} onClick={()=>setFilter(k)}>{m[lang]} <span>{count}</span></button>;
+        return <button key={k} type="button" role="tab" aria-selected={filter===k} className={filter===k?'is-active':''} onClick={()=>chooseFilter(k)}>{m[lang]} <span>{count}</span></button>;
       })}
     </div>
 
@@ -166,11 +171,11 @@ export default function Board({posts,products,lang,loading,skeletonVisible,produ
       {Array.from({length:3},(_,i)=><div key={i} className="board-skeleton"><span/><span/><span/></div>)}
     </div>:filtered.length===0?<div className="board-empty">
       <Megaphone size={34}/>
-      <h2>{lang==='th'?'ยังไม่มีประกาศในหมวดนี้':'No updates in this category yet'}</h2>
+      <h2>{lang==='th'?'ยังไม่มีเนื้อหาในหมวดนี้':'No updates in this category yet'}</h2>
       <p>{lang==='th'?'เลือกดูสินค้าทั้งหมดในแคตตาล็อกได้เลยครับ':'Browse our full product catalogue instead.'}</p>
       <button type="button" className="primary" onClick={onBrowseAll}>{lang==='th'?'ไปหน้าแคตตาล็อกสินค้า':'Open catalogue'}</button>
     </div>:<div className="board-grid board-reveal">
-      {filtered.map(post=>{
+      {filtered.slice(0,visibleCount).map(post=>{
         const meta=kindMeta[post.kind]||kindMeta.announcement;
         const Icon=meta.Icon;
         const dateStr=formatDate(post.updatedAt||post.createdAt,lang);
@@ -205,6 +210,8 @@ export default function Board({posts,products,lang,loading,skeletonVisible,produ
         </article>;
       })}
     </div>}
+
+    {!loading&&filtered.length>visibleCount&&<div className="board-bottom-cta"><button type="button" className="board-big-btn" onClick={()=>setVisibleCount(n=>n+12)}>{lang==='th'?'ดูเพิ่มเติม':'Show more'} ({filtered.length-visibleCount})</button></div>}
 
     {activePost&&<BoardPostModal post={activePost} lang={lang} onClose={()=>setActivePost(null)} product={linked(activePost)} money={money} onOpenProduct={()=>openLinked(activePost)} fullView={fullView} onFullView={onFullView}/>}
 

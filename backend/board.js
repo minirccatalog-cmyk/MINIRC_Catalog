@@ -6,7 +6,7 @@ const DEFAULT_TITLE_EN = 'MINI RC';
 const DEFAULT_SUBTITLE_TH = 'แคตตาล็อกอุปกรณ์ RC คุณภาพ พร้อมให้คำปรึกษาและสั่งซื้อผ่าน LINE';
 const DEFAULT_SUBTITLE_EN = 'RC Parts & Models Catalogue — Direct Inquiry via LINE';
 
-const postKinds = ['announcement', 'new_arrival', 'promo'];
+const postKinds = ['announcement', 'new_arrival', 'promo', 'video', 'tutorial', 'technical'];
 const postStatuses = ['draft', 'published'];
 
 const cleanId = (x) => {
@@ -227,7 +227,7 @@ export async function getPublicBoard(env) {
   const [siteRow, postsRes] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM site_settings WHERE id=1'),
     env.DB.prepare(
-      "SELECT * FROM board_posts WHERE status='published' AND (expires_at='' OR datetime(expires_at) >= datetime('now')) ORDER BY pinned DESC, updated_at DESC, id LIMIT 30"
+      "SELECT * FROM board_posts WHERE status='published' AND (expires_at='' OR datetime(expires_at) >= datetime('now')) ORDER BY pinned DESC, updated_at DESC, id LIMIT 500"
     ),
   ]);
   const row = siteRow.results?.[0] || null;

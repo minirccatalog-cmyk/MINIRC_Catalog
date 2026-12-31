@@ -757,3 +757,10 @@ dialog[open]::backdrop{animation:ui-backdrop-in var(--t-med) var(--ease-out) bot
   .grid .card-bottom strong{font-size:clamp(14px,1.45vw,21px)}
   .grid .details-arrow{flex:none}
 }
+
+.board-kind.kind-video{background:#f3e8ff;color:#6b21a8}
+.board-kind.kind-tutorial{background:#dff5f4;color:#0f766e}
+.board-kind.kind-technical{background:#e8eafb;color:#3730a3}
+:root[data-theme=performance] .board-kind.kind-video{background:#39244b;color:#d8b4fe}
+:root[data-theme=performance] .board-kind.kind-tutorial{background:#163c3a;color:#99f6e4}
+:root[data-theme=performance] .board-kind.kind-technical{background:#292b49;color:#c7d2fe}
