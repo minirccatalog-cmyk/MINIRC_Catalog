@@ -132,3 +132,30 @@
   :root[data-theme=obsidian] .top-nav::before,
   :root[data-theme=obsidian] .utility-cols-options::before{transition:none}
 }
+
+/* Native horizontal snap wheel. No fixed frame-rate timer. */
+:root[data-theme=obsidian] .wheel-pagination{position:relative;max-width:480px;margin:28px auto 24px;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;width:100%}
+.wheel-row{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+.wheel-edge{flex:0 0 44px;width:44px;height:54px;display:grid;place-items:center;border:1px solid #414146;border-radius:14px;background:#242427;color:#dedbd8;cursor:pointer;transition:background .18s,transform .18s}
+.wheel-edge:active{transform:scale(.94)}
+.wheel-edge:disabled{opacity:.32;cursor:default}
+.wheel-shell{--wheel-cell:clamp(40px,12vw,56px);flex:1;min-width:0;position:relative;isolation:isolate;overflow:hidden;border:1px solid #414146;border-radius:16px;background:linear-gradient(180deg,#29292d,#1c1c20)}
+.wheel-shell::before{content:"";position:absolute;z-index:0;top:5px;bottom:5px;left:50%;width:calc(var(--wheel-cell) - 6px);transform:translateX(-50%);border-radius:11px;background:linear-gradient(160deg,#ffb784,#fb9254);box-shadow:0 1px 0 #fff5 inset,0 2px 8px #0005;pointer-events:none}
+.wheel-track{position:relative;z-index:1;display:flex;align-items:center;width:100%;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;scroll-behavior:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;padding:5px calc((100% - var(--wheel-cell))/2);user-select:none;cursor:grab;-webkit-overflow-scrolling:touch}
+.wheel-track::-webkit-scrollbar{display:none}
+.wheel-track[data-dragging=true]{scroll-snap-type:none;cursor:grabbing}
+.wheel-number{display:grid;place-items:center;flex:0 0 var(--wheel-cell);width:var(--wheel-cell);height:44px;padding:0;scroll-snap-align:center;scroll-snap-stop:normal;background:transparent;border:0;color:#eee7e2;font-family:inherit;font-size:20px;font-weight:700;line-height:1;opacity:.28;cursor:pointer;transform:scale(.7);transform-origin:center}
+.wheel-number[data-near]{color:#25170f}
+.wheel-count{display:flex;align-items:center;gap:5px;min-height:36px;padding:4px 12px;background:transparent;border:0;color:#ffab76;font-size:14px;font-weight:700;cursor:pointer}
+.wheel-jump{position:absolute;z-index:5;bottom:40px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:9px;background:#252529;border:1px solid #555057;border-radius:12px;box-shadow:0 6px 16px #0005}
+.wheel-jump input{width:76px;min-height:42px;background:#19191c;color:#eee;border:1px solid #555;border-radius:8px;padding:7px;text-align:center;font:inherit}
+.wheel-pagination button:focus-visible,.wheel-track:focus-visible{outline:2px solid #ffae78;outline-offset:-3px}
+/* Avoid painting an animated full grid or 36 separate shadows every frame. */
+:root[data-theme=obsidian] .catalog-motion{animation:none}
+:root[data-theme=obsidian] .catalog-motion.grid:not(.is-updating)>.card{animation:none}
+:root[data-theme=obsidian] .catalog-motion .media{animation:none;background:#e9e8e6}
+@keyframes obsidian-card-next{from{opacity:0;transform:translate3d(8px,5px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes obsidian-card-prev{from{opacity:0;transform:translate3d(-8px,5px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+:root[data-theme=obsidian] .catalog-motion.motion-next.grid:not(.is-updating)>.card:nth-child(-n+6){animation:obsidian-card-next .24s cubic-bezier(.2,.75,.2,1) both}
+:root[data-theme=obsidian] .catalog-motion.motion-prev.grid:not(.is-updating)>.card:nth-child(-n+6){animation:obsidian-card-prev .24s cubic-bezier(.2,.75,.2,1) both}
+@media(prefers-reduced-motion:reduce){.wheel-number{transform:none!important}.wheel-edge{transition:none!important}:root[data-theme=obsidian] .catalog-motion.grid>.card{animation:none!important}}

@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame,Clock,Download,MapPin} from 'lucide-react';
 import type {BoardData,Catalog,Lang,Localized,Product,ShopInfo} from './types';
 import {defaultSite,demo,demoBoard} from './demo';
@@ -6,9 +6,10 @@ import Gallery,{Pic,ProductVideoBadge} from './Gallery';
 import Board from './Board';
 import ShareCard from './ShareCard';
 import Pagination from './Pagination';
+import WheelPagination from './WheelPagination';
 import ShopResources,{ResourceNav,type ResourceView} from './ShopResources';
 import {useShopHistory} from './useShopHistory';
-import {loadCatalogSnapshot,snapshotPage} from './catalogSnapshot';
+import {getCachedCatalogSnapshot,loadCatalogSnapshot,snapshotPage} from './catalogSnapshot';
 import {scrollToListTop} from './shared/pagination.js';
 import {loadFuzzyWasm,loadSearchIndex,runFuzzySearch,type SearchHit,type SearchItem} from './fuzzySearch';
 
@@ -61,7 +62,23 @@ function ContactLinks({lang,compact=false,info}:{lang:Lang;compact?:boolean;info
   const telHref=toTelHref(tel),telAltHref=toTelHref(telAlt);
   return <div className={'shop-contacts'+(compact?' compact':'')}><a className="shop-line" href={lineUrl} target="_blank" rel="noopener noreferrer" aria-label={(lang==='th'?'ติดต่อผ่าน LINE ':'Contact on LINE ')+lineId}><MessageCircle size={19} aria-hidden="true"/><span><strong>{lang==='th'?'แชท LINE':'Chat on LINE'}</strong><small>{lineId}</small></span></a><a className="shop-fb" href={fbUrl} target="_blank" rel="noopener noreferrer" aria-label={lang==='th'?'ติดตาม Facebook '+fbName:'Follow Facebook '+fbName}>{SHOP_FB_ICON}<span><strong>Facebook</strong><small>{fbName}</small></span></a>{tel&&<a className="shop-phone" href={telHref} aria-label={(lang==='th'?'โทรหาร้าน ':'Call shop ')+tel}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'โทรหาร้าน':'Call shop'}</strong><small>{tel}</small></span></a>}{telAlt&&<a className="shop-phone shop-phone-alt" href={telAltHref} aria-label={(lang==='th'?'เบอร์สำรอง ':'Alternate phone ')+telAlt}><Phone size={18} aria-hidden="true"/><span><strong>{lang==='th'?'เบอร์สำรอง':'Alternate phone'}</strong><small>{telAlt}</small></span></a>}</div>;
 }
-function ContactMenu({lang,info}:{lang:Lang;info?:ShopInfo['contact']}){const label=lang==='th'?'ติดต่อร้าน':'Contact shop';return <details className="contact-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}><summary aria-label={label} title={label}><MessageCircle size={21} aria-hidden="true"/><span>{label}</span></summary><div className="contact-popover"><ContactLinks lang={lang} info={info}/></div></details>}
+function useDismissDetails(){
+  const ref=useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{
+    const dismiss=(event:Event)=>{
+      const menu=ref.current;
+      if(menu?.open&&!(event.target instanceof Node&&menu.contains(event.target)))menu.open=false;
+    };
+    document.addEventListener('pointerdown',dismiss,true);
+    window.addEventListener('scroll',dismiss,{capture:true,passive:true});
+    return()=>{
+      document.removeEventListener('pointerdown',dismiss,true);
+      window.removeEventListener('scroll',dismiss,true);
+    };
+  },[]);
+  return ref;
+}
+function ContactMenu({lang,info}:{lang:Lang;info?:ShopInfo['contact']}){const ref=useDismissDetails();const label=lang==='th'?'ติดต่อร้าน':'Contact shop';return <details ref={ref} className="contact-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}><summary aria-label={label} title={label}><MessageCircle size={21} aria-hidden="true"/><span>{label}</span></summary><div className="contact-popover"><ContactLinks lang={lang} info={info}/></div></details>}
 
 const words={
   th:{catalog:'แคตตาล็อกสินค้า',products:'สินค้า',all:'สินค้าทั้งหมด',categories:'หมวดหมู่',filters:'ตัวกรอง',search:'ค้นหาชื่อสินค้า รุ่น หรือรหัส...',clear:'ล้างตัวกรอง',brand:'แบรนด์',stock:'เฉพาะสินค้าพร้อมจำหน่าย',max:'ราคาสูงสุด (บาท)',sort:'จัดเรียง',featured:'แนะนำ',priceAsc:'ราคาต่ำ – สูง',priceDesc:'ราคาสูง – ต่ำ',name:'ชื่อสินค้า',count:'รายการ',in_stock:'พร้อมจำหน่าย',out_of_stock:'สินค้าหมด',preorder:'สั่งจอง',unknown:'สอบถามสถานะ',contact:'สอบถามราคา',details:'รายละเอียด',specs:'ข้อมูลทางเทคนิค',close:'ปิด',empty:'ไม่พบสินค้า',emptySub:'ลองเปลี่ยนคำค้นหาหรือตัวกรอง',noInventory:'ยังไม่มีสินค้าเผยแพร่',noInventorySub:'รายการสินค้าจะปรากฏเมื่อได้รับการเผยแพร่',error:'โหลดข้อมูลไม่สำเร็จ',retry:'ลองอีกครั้ง',demo:'ข้อมูลและราคาสาธิต',page:'หน้า',next:'ถัดไป',prev:'ก่อนหน้า',apply:'แสดงสินค้า',theme:'เปลี่ยนธีม',language:'ภาษา',view:'ดูรายละเอียด',loading:'กำลังโหลดสินค้า',home:'หน้าแรก',capture:'แคปภาพส่ง LINE / บันทึกภาพ',share:'แชร์ลิงก์สินค้า'},
@@ -115,6 +132,9 @@ function App(){
   useEffect(()=>nav.syncFilters({q,category,brand,stock,hasVideo,max,spec,sort}),[q,category,brand,stock,hasVideo,max,spec,sort]);
 
   const catalogTopRef=useRef<HTMLDivElement>(null);
+  const wheelScroll=useRef<number|null>(null);
+  const [mobileWheel,setMobileWheel]=useState(()=>window.matchMedia('(max-width:720px)').matches);
+  useEffect(()=>{const mq=window.matchMedia('(max-width:720px)');const update=()=>setMobileWheel(mq.matches);mq.addEventListener('change',update);return()=>mq.removeEventListener('change',update)},[]);
   const [loadedPage,setLoadedPage]=useState(page);
   const [snapshotPageSize,setSnapshotPageSize]=useState(()=>window.matchMedia('(min-width:901px)').matches?35:36);
   useEffect(()=>{const mq=window.matchMedia('(min-width:901px)');const change=()=>{setSnapshotPageSize(mq.matches?35:36);setPage(1)};mq.addEventListener('change',change);return()=>mq.removeEventListener('change',change)},[]);
@@ -143,24 +163,7 @@ function App(){
   const searchWasmRef=useRef<Awaited<ReturnType<typeof loadFuzzyWasm>>|null>(null);
   const searchItemsRef=useRef<SearchItem[]>([]);
   const searchWrapRef=useRef<HTMLDivElement>(null);
-  const utilityMenuRef=useRef<HTMLDetailsElement>(null);
-  useEffect(()=>{
-    const close=()=>{if(utilityMenuRef.current?.open)utilityMenuRef.current.open=false};
-    const onOutside=(event:PointerEvent)=>{
-      const menu=utilityMenuRef.current;
-      if(menu?.open&&!menu.contains(event.target as Node))close();
-    };
-    const onScroll=(event:Event)=>{
-      const menu=utilityMenuRef.current;
-      if(menu?.open&&!(event.target instanceof Node&&menu.contains(event.target)))close();
-    };
-    document.addEventListener('pointerdown',onOutside,true);
-    window.addEventListener('scroll',onScroll,{capture:true,passive:true});
-    return()=>{
-      document.removeEventListener('pointerdown',onOutside,true);
-      window.removeEventListener('scroll',onScroll,true);
-    };
-  },[]);
+  const utilityMenuRef=useDismissDetails();
 
   const sidebarRef=useRef<HTMLElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
@@ -207,13 +210,13 @@ function App(){
       raf=0;
       const y=window.scrollY||0;
       setScrolled(y>12);
-      setHeroProgress(Math.min(1,Math.max(0,y/220)));
+      if(view==='home')setHeroProgress(Math.min(1,Math.max(0,y/220)));
     };
     const onScroll=()=>{if(!raf)raf=requestAnimationFrame(update)};
     update();
     window.addEventListener('scroll',onScroll,{passive:true});
     return()=>{window.removeEventListener('scroll',onScroll);if(raf)cancelAnimationFrame(raf)};
-  },[]);
+  },[view]);
 
   useEffect(()=>{const t=setTimeout(()=>setSearch(current=>current.q===q&&current.max===max?current:{q,max}),220);return()=>clearTimeout(t)},[q,max]);
 
@@ -272,8 +275,8 @@ function App(){
     return()=>c.abort();
   },[retry]);
 
-  // Fetch Catalog with extended LRU cache (40 pages / 2 min TTL)
-  useEffect(()=>{
+  // Present cached pages before browser paint; preserve asynchronous fallback.
+  useLayoutEffect(()=>{
     if(import.meta.env.DEV||search.q!==q||search.max!==max)return;
     const c=new AbortController();
     const params=new URLSearchParams({q:search.q,category,brand,stock:stock?'1':'0',video:hasVideo?'1':'0',max:search.max,sort,spec,page:String(page),lang});
@@ -295,6 +298,18 @@ function App(){
     if(hit&&Date.now()-hit.time<CACHE_TTL&&!force){
       cache.current.delete(cacheKey);cache.current.set(cacheKey,hit);
       present(hit.data);setLoading(false);return
+    }
+    const remember=(result:Data)=>{
+      const identity=(result.source||'d1')+':'+result.revision;
+      if(cacheRevision.current!==identity){cache.current.clear();cacheRevision.current=identity}
+      cache.current.set(cacheKey,{time:Date.now(),data:result});
+      if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
+      present(result);
+    };
+    const local=force?null:getCachedCatalogSnapshot();
+    if(local){
+      remember(snapshotPage(local,{q:search.q,category,brand,stock,video:hasVideo,max:search.max,sort,spec,page,lang},snapshotPageSize));
+      setLoading(false);return
     }
     setLoading(true);
     (async()=>{
@@ -322,14 +337,19 @@ function App(){
         }
       }
       if(!result||c.signal.aborted)return;
-      const identity=(result.source||'d1')+':'+result.revision;
-      if(cacheRevision.current!==identity){cache.current.clear();cacheRevision.current=identity}
-      cache.current.set(cacheKey,{time:Date.now(),data:result});
-      if(cache.current.size>CACHE_MAX)cache.current.delete(cache.current.keys().next().value!);
-      present(result);
+      remember(result);
     })().finally(()=>{if(!c.signal.aborted)setLoading(false)});
     return()=>c.abort();
   },[search,q,max,category,brand,stock,hasVideo,sort,spec,page,retry,lang,snapshotPageSize]);
+
+  useLayoutEffect(()=>{
+    if(wheelScroll.current!==page)return;
+    wheelScroll.current=null;
+    const top=catalogTopRef.current;
+    if(!top)return;
+    const offset=(document.querySelector('.topbar')?.getBoundingClientRect().height??74)+10;
+    window.scrollTo({top:Math.max(0,window.scrollY+top.getBoundingClientRect().top-offset),behavior:'instant'});
+  },[page]);
 
   // Only prefetch the next page after the visitor actually starts paging.
   useIdlePrefetch(()=>{
@@ -545,7 +565,7 @@ function App(){
           {(loading||changingPage)&&!error&&<span className="motion-sr" role="status">{w.loading}</span>}
           {error&&!changingPage&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}
           {(!error&&changingPage||loading&&(!hasLoaded||(pendingMotion==='filter'&&showSkeleton)))?<div className={'grid catalog-skeleton-grid'+(changingPage?' catalog-page-skeleton':!showSkeleton?' skeleton-quiet':'')} role="status" aria-label={w.loading} aria-busy="true">{Array.from({length:skeletonCount},(_,i)=><div className="skeleton-card" key={i}><div/><span/><span/><span/></div>)}</div>:error&&(changingPage||!products.length)?<div className="state"><Info/><h2>{w.error}</h2><button className="primary" onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>:products.length===0?<div className="state"><Package size={42}/><h2>{any?w.empty:w.noInventory}</h2><p>{any?w.emptySub:w.noInventorySub}</p>{any&&<button className="primary" onClick={clear}>{w.clear}</button>}</div>:<div key={motion.id} className={'grid catalog-motion motion-'+motion.kind+(loading?' catalog-retain':'')} aria-busy={loading}>{products.map((p,i)=><button className="card" key={p.id} onClick={()=>setActive(p)}><div className="media"><Pic p={p} priority={i<3} lang={lang}/><span className={'status '+p.availability}>{status(p)}</span><ProductVideoBadge p={p} lang={lang}/></div><div className="card-body"><div className="sku">{p.sku}</div><h2>{p.name[lang]}</h2><div className="spec-line">{p.specs.slice(0,2).map((s,i)=><span key={i}>{s.value[lang]}</span>)}</div><div className="card-bottom"><strong>{money(p,lang,w.contact)}</strong><span className="details-arrow" aria-label={w.view}><ChevronRight size={20}/></span></div></div></button>)}</div>}
-          {!error&&<Pagination page={page} totalPages={pages} totalItems={total} loading={loading||changingPage} lang={lang} onChange={next=>{goPage(next);scrollToListTop(catalogTopRef.current,74)}}/>}
+          {!error&&(theme==='obsidian'&&mobileWheel?(pages>1&&<WheelPagination page={page} totalPages={pages} loading={loading||changingPage} lang={lang} onChange={next=>{wheelScroll.current=next;goPage(next)}}/>):<Pagination page={page} totalPages={pages} totalItems={total} loading={loading||changingPage} lang={lang} onChange={next=>{if(theme==='obsidian')wheelScroll.current=next;goPage(next);if(theme!=='obsidian')scrollToListTop(catalogTopRef.current,74)}}/>)}
         </>}
       </main>
     </div>
