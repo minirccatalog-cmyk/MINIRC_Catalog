@@ -133,7 +133,7 @@
 .wheel-edge:active{transform:scale(.98)}
 .wheel-edge:disabled{opacity:.32;cursor:default}
 .wheel-shell{--wheel-cell:clamp(40px,12vw,56px);flex:1;min-width:0;position:relative;isolation:isolate;overflow:hidden;border:1px solid #414146;border-radius:10px;background:#242628}
-.wheel-shell::before{content:"";position:absolute;z-index:0;top:5px;bottom:5px;left:50%;width:calc(var(--wheel-cell) - 6px);transform:translateX(-50%);border-radius:7px;background:#ffffff09;border:1px solid #ffffff16;box-shadow:none;pointer-events:none}
+.wheel-shell::before{display:none}
 .wheel-track{position:relative;z-index:1;display:flex;align-items:center;width:100%;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;scroll-behavior:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;padding:5px calc((100% - var(--wheel-cell))/2);user-select:none;cursor:grab;-webkit-overflow-scrolling:touch}
 .wheel-track::-webkit-scrollbar{display:none}
 .wheel-track[data-dragging=true]{scroll-snap-type:none;cursor:grabbing}

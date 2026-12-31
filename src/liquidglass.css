@@ -167,7 +167,7 @@
 :root[data-theme=liquidglass] .wheel-pagination{position:relative;max-width:480px;margin:28px auto 24px;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;width:100%}
 :root[data-theme=liquidglass] .wheel-edge{border:1px solid var(--line);border-radius:10px;background:#fff;color:#35414e;box-shadow:none}
 :root[data-theme=liquidglass] .wheel-shell{background:#fff;border:1px solid var(--line);box-shadow:none}
-:root[data-theme=liquidglass] .wheel-shell::before{background:#f0f2f5;border:1px solid var(--line);box-shadow:none}
+:root[data-theme=liquidglass] .wheel-shell::before{display:none}
 :root[data-theme=liquidglass] .wheel-number{color:#536170}
 :root[data-theme=liquidglass] .wheel-number[data-near]{color:#232b35}
 :root[data-theme=liquidglass] .wheel-number[data-current],
