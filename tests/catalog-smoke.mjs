@@ -54,7 +54,7 @@ try{
  await page.locator('.category').filter({hasText:'Batteries'}).click();
  assert.equal(await page.locator('.card').count(),1);
  await page.locator('.category').filter({hasText:'All RC products'}).click();
- await page.locator('.sort select').selectOption('price-asc');
+ await page.locator('.sort [role=combobox]').click();await page.locator('.sort [role=option]').filter({hasText:'Price: low to high'}).click();
  assert.match(await page.locator('.card').first().textContent(),/Propeller/);
  await page.getByRole('checkbox',{name:'In stock only'}).check();
  assert.equal(await page.locator('.card').count(),7);

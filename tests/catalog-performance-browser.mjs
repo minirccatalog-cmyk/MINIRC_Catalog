@@ -20,13 +20,13 @@ for(const engine of ['chromium','webkit']){
   await p.route('**/api/snapshot/board.json',r=>r.fulfill({json:board}));
   await p.route('**/api/catalog?*',r=>{requests++;return r.fulfill({status:503})});
   await p.goto('http://127.0.0.1:4178/');
-  await p.locator('.hero-btn-primary').tap();await p.waitForFunction(()=>document.querySelectorAll('.catalog-motion .card').length===36);
+  await p.locator('.hero-btn-primary').tap();await p.waitForFunction(()=>document.querySelectorAll('.catalog-motion .card').length===36);await p.waitForFunction(()=>window.scrollY===0);await p.waitForTimeout(350);
   const menu=p.locator('.utility-menu');
   const open=async()=>{if(!await menu.evaluate(e=>e.open))await menu.locator('summary').tap();await p.waitForFunction(()=>document.querySelector('.utility-menu').open)};
   for(const theme of ['performance','obsidian','liquidglass','industrial']){
    await open();
    // Safari touch taps may blur the summary with no relatedTarget before the button click.
-   await menu.locator('summary').evaluate(e=>{e.focus();e.dispatchEvent(new FocusEvent('focusout',{bubbles:true,relatedTarget:null}));});
+   await menu.locator('summary').evaluate(e=>{e.focus({preventScroll:true});e.dispatchEvent(new FocusEvent('focusout',{bubbles:true,relatedTarget:null}));});
    assert.equal(await menu.evaluate(e=>e.open),true,'null blur must not dismiss');
    await menu.locator('.utility-popover > button').last().tap();
    await p.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);

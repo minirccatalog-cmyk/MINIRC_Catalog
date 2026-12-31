@@ -43,7 +43,7 @@ try{
  assert.equal(await p.locator('.fallback-banner,.catalog-progress').count(),0);
  assert.ok(fallback.includes(4));await p.waitForTimeout(1000);
  assert.ok(!requested.includes(5),'no prefetch while sheet fallback is active');
- await p.locator('.sidebar select').first().selectOption('RC');
+ await p.locator('.sidebar [role=combobox]').first().click();await p.locator('.sidebar [role=option]').filter({hasText:/^RC$/}).click();
  await p.locator('.catalog-skeleton-grid:not(.skeleton-quiet)').waitFor();
  await p.locator('.motion-filter .card').first().waitFor();
  assert.equal(await p.locator('.catalog-progress').count(),0);

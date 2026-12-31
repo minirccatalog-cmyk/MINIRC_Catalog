@@ -6,6 +6,7 @@ import Gallery,{Pic,ProductVideoBadge} from './Gallery';
 import Board from './Board';
 import ShareCard from './ShareCard';
 import Pagination from './Pagination';
+import AppSelect from './AppSelect';
 import WheelPagination from './WheelPagination';
 import ShopResources,{ResourceNav,type ResourceView} from './ShopResources';
 import {useShopHistory} from './useShopHistory';
@@ -175,6 +176,7 @@ function App(){
   },[]);
 
   const sidebarRef=useRef<HTMLElement>(null);
+  const sheetDrag=useRef<{id:number;y:number}|null>(null);
   const dialog=useRef<HTMLDialogElement>(null);
 
   const w=words[lang];
@@ -234,9 +236,11 @@ function App(){
     if(!drawer||!window.matchMedia('(max-width:720px)').matches)return;
     const previous=document.activeElement as HTMLElement|null;
     const panel=sidebarRef.current;
+    const oldOverflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
     panel?.querySelector<HTMLElement>('.drawer-close')?.focus({preventScroll:true});
     function key(e:KeyboardEvent){
-      if(e.key==='Escape'){e.preventDefault();closeDrawer()}
+      if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();closeDrawer()}
       if(e.key==='Tab'&&panel){
         const items=[...panel.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]')].filter(n=>n.getClientRects().length);
         const first=items[0],last=items[items.length-1];
@@ -245,7 +249,7 @@ function App(){
       }
     }
     window.addEventListener('keydown',key);
-    return()=>{window.removeEventListener('keydown',key);previous?.focus({preventScroll:true})};
+    return()=>{window.removeEventListener('keydown',key);document.body.style.overflow=oldOverflow;previous?.focus({preventScroll:true})};
   },[drawer]);
 
   useEffect(()=>{if(!deepLink.current)return;const product=data.products.find(p=>p.sku===deepLink.current);if(product){deepLink.current=null;setView('catalog');setActive(product)}},[data]);
@@ -531,7 +535,8 @@ function App(){
     </section>}
 
     <div className={'shell'+(view!=='catalog'&&view!=='combos'?' is-home':'')}>
-      <aside ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters}>
+      <aside ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters} role={drawer&&mobileWheel?'dialog':undefined} aria-modal={drawer&&mobileWheel?true:undefined}>
+        <div className="filter-sheet-grip" aria-hidden="true" onPointerDown={e=>{if(!drawer||drawerMode!=='filters')return;sheetDrag.current={id:e.pointerId,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);sidebarRef.current?.classList.add('is-dragging')}} onPointerMove={e=>{const drag=sheetDrag.current;if(drag?.id===e.pointerId&&sidebarRef.current)sidebarRef.current.style.transform='translateY('+Math.max(0,e.clientY-drag.y)+'px)'}} onPointerUp={e=>{const drag=sheetDrag.current;sheetDrag.current=null;const panel=sidebarRef.current;panel?.classList.remove('is-dragging');panel?.style.removeProperty('transform');if(drag?.id===e.pointerId&&e.clientY-drag.y>55)closeDrawer()}} onPointerCancel={()=>{sheetDrag.current=null;sidebarRef.current?.classList.remove('is-dragging');sidebarRef.current?.style.removeProperty('transform')}}/>
         <div className="sidebar-head"><Menu className="drawer-category-icon" size={19}/><SlidersHorizontal className="drawer-filter-icon" size={19}/><strong className="drawer-category-label">{w.categories}</strong><strong className="drawer-filter-label">{w.filters}</strong><button className="icon-button drawer-close" onClick={()=>closeDrawer()} aria-label={w.close}><X size={19}/></button></div>
         <nav className="categories">
           <button className={'category '+(view==='home'?'selected':'')} onClick={goHome}><Home size={19}/><span>{w.home}</span><ChevronRight size={16}/></button>
@@ -540,10 +545,10 @@ function App(){
           {topCategories.map(c=>{const Icon=icons[c.id]||Package;const subCats=childCategories[c.id]||[];const subBrands=categoryBrands[c.id]||[];const hasSub=subCats.length>0||subBrands.length>0;const isChildActive=subCats.some(sc=>sc.id===category);const isOpen=hasSub&&(expandedCat===c.id||isChildActive);return <div key={c.id} className={'category-group'+(isOpen?' is-open':'')}><button type="button" className={'category '+(view==='catalog'&&(category===c.id||isChildActive)?'selected':'')} aria-expanded={hasSub?isOpen:undefined} onClick={()=>toggleCategory(c.id,hasSub)}><Icon size={19}/><span>{c.name[lang]}</span>{hasSub?<ChevronDown size={16} className="cat-chevron"/>:<ChevronRight size={15}/>}</button>{isOpen&&<div className="category-sub" role="group" aria-label={c.name[lang]}><button type="button" className={category===c.id&&!brand?'selected':''} onClick={()=>choose(c.id,'')}>{lang==='th'?'ทั้งหมดในหมวดนี้':'All in category'}</button>{subCats.map(sc=><button key={sc.id} type="button" className={category===sc.id?'selected':''} onClick={()=>choose(sc.id,'')}>{sc.name[lang]}</button>)}{subBrands.map(b=><button key={b} type="button" className={category===c.id&&brand===b?'selected':''} onClick={()=>choose(c.id,b)}>{b}</button>)}</div>}</div>})}
         </nav>
         {view==='catalog'&&<>
-          <div className="filter-head"><SlidersHorizontal size={19}/><strong>{w.filters}</strong>{any&&<button className="clear-link" onClick={clear}>{w.clear}</button>}</div>
-          <div className="filter-group"><label>{w.brand}<select value={brand} onChange={e=>{setPage(1);setBrand(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{brands.map(b=><option key={b}>{b}</option>)}</select></label><label>{w.max}<input type="number" min="0" step="100" value={max} onChange={e=>{setPage(1);setMax(e.target.value)}} placeholder="฿ —"/></label><label className="check"><input type="checkbox" checked={stock} onChange={e=>{setPage(1);setStock(e.target.checked)}}/>{w.stock}</label><label className="check"><input type="checkbox" checked={hasVideo} onChange={e=>{setPage(1);setHasVideo(e.target.checked)}}/>{lang==='th'?'เฉพาะสินค้าที่มีวิดีโอ':'Products with video only'}</label></div>
-          {facets.map(f=><div className="filter-group" key={f.label.en}><label>{f.label[lang]}<select value={spec.startsWith(f.label.en+'|||')?spec:''} onChange={e=>{setPage(1);setSpec(e.target.value)}}><option value="">{lang==='th'?'ทั้งหมด':'All'}</option>{f.values.map(v=><option key={v.en} value={f.label.en+'|||'+v.en}>{v[lang]}</option>)}</select></label></div>)}
-          <button className="apply" onClick={()=>closeDrawer()}>{w.apply}</button>
+          <div className="filter-content" key={drawer&&drawerMode==='filters'?'filters-open':'filters-closed'}><div className="filter-head"><SlidersHorizontal size={19}/><strong>{w.filters}</strong>{any&&<button className="clear-link" onClick={clear}>{w.clear}</button>}</div>
+          <div className="filter-group"><div className="filter-field"><span>{w.brand}</span><AppSelect label={w.brand} value={brand} onChange={v=>{setPage(1);setBrand(v)}} options={[{value:'',label:lang==='th'?'ทั้งหมด':'All'},...brands.map(b=>({value:b,label:b}))]} inline/></div><label>{w.max}<input type="number" min="0" step="100" value={max} onChange={e=>{setPage(1);setMax(e.target.value)}} placeholder="฿ —"/></label><label className="check"><input type="checkbox" checked={stock} onChange={e=>{setPage(1);setStock(e.target.checked)}}/>{w.stock}</label><label className="check"><input type="checkbox" checked={hasVideo} onChange={e=>{setPage(1);setHasVideo(e.target.checked)}}/>{lang==='th'?'เฉพาะสินค้าที่มีวิดีโอ':'Products with video only'}</label></div>
+          {facets.map(f=><div className="filter-group" key={f.label.en}><div className="filter-field"><span>{f.label[lang]}</span><AppSelect label={f.label[lang]} value={spec.startsWith(f.label.en+'|||')?spec:''} onChange={v=>{setPage(1);setSpec(v)}} options={[{value:'',label:lang==='th'?'ทั้งหมด':'All'},...f.values.map(v=>({value:f.label.en+'|||'+v.en,label:v[lang]}))]} inline/></div></div>)}
+          </div><div className="filter-sheet-actions"><button className="apply" onClick={()=>closeDrawer()}>{w.apply}</button></div>
         </>}
       </aside>
       {drawer&&<button className="overlay" aria-label={w.close} onClick={()=>closeDrawer()}/>}
@@ -570,7 +575,7 @@ function App(){
         /></>:view!=='catalog'?<ShopResources key={view} view={view} lang={lang} lineUrl={shopLineUrl} shopInfo={board.shopInfo} onOpen={goResources} onSearch={searchResourceProduct}/>:<>
           <div className="breadcrumbs"><button onClick={goHome}>{w.home}</button><ChevronRight size={13}/><button onClick={clear}>{w.products}</button>{category&&<><ChevronRight size={13}/><span>{categoryName(category)}</span></>}</div>
           <div className="title-row"><h1>{category?categoryName(category):w.all}<i/></h1>{data.demo&&<span className="demo-label"><Info size={15}/>{w.demo}</span>}</div>
-          <div className="toolbar" ref={catalogTopRef}><div className="total"><strong>{loading&&!hasLoaded?'…':total}</strong> {w.count}</div><button className="mobile-filter" onClick={()=>openDrawer('filters')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='filters'}><SlidersHorizontal size={17}/>{w.filters}</button>{any&&<button className="toolbar-clear" onClick={clear}>{w.clear}</button>}<label className="sort"><span>{w.sort}</span><select value={sort} onChange={e=>{setPage(1);setSort(e.target.value as Sort)}}><option value="featured">{w.featured}</option><option value="price-asc">{w.priceAsc}</option><option value="price-desc">{w.priceDesc}</option><option value="name">{w.name}</option></select></label></div>
+          <div className="toolbar" ref={catalogTopRef}><div className="total"><strong>{loading&&!hasLoaded?'…':total}</strong> {w.count}</div><button className="mobile-filter" onClick={()=>openDrawer('filters')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='filters'}><SlidersHorizontal size={17}/>{w.filters}</button>{any&&<button className="toolbar-clear" onClick={clear}>{w.clear}</button>}<div className="sort"><span className="sort-label">{w.sort}</span><AppSelect label={w.sort} value={sort} onChange={v=>{setPage(1);setSort(v as Sort)}} options={[{value:'featured',label:w.featured},{value:'price-asc',label:w.priceAsc},{value:'price-desc',label:w.priceDesc},{value:'name',label:w.name}]}/></div></div>
           {chips.length>0&&<div className="filter-chips">{chips.map(([label,remove],i)=><button key={i} onClick={()=>{setPage(1);remove()}} aria-label={w.clear+' '+label}>{label}<X size={14}/></button>)}</div>}
           {(loading||changingPage)&&!error&&<span className="motion-sr" role="status">{w.loading}</span>}
           {error&&!changingPage&&products.length>0&&<div className="catalog-error" role="alert">{w.error} <button onClick={()=>setRetry(v=>v+1)}>{w.retry}</button></div>}

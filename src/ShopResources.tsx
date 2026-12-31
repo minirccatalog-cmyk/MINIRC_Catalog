@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,BookOpen,Check,Copy,Download,MapPin,MessageCircle,Navigation,Package,Plane,Search} from 'lucide-react';
 import type {Lang,ShopInfo} from './types';
 import {combos as defaultCombos,downloads as defaultDownloads,SHOP_ADDRESS,SHOP_DIRECTIONS_URL,SHOP_MAP_EMBED,SHOP_MAP_URL} from './shopResourceData';
@@ -18,6 +18,8 @@ export default function ShopResources({view,lang,lineUrl,shopInfo,onOpen,onSearc
  const w=labels[lang], [filter,setFilter]=useState<'all'|'simulator'|'manual'>('all'),[query,setQuery]=useState(''),[copied,setCopied]=useState(''),[mapVisible,setMapVisible]=useState(false);
  const activeDownloads=Array.isArray(shopInfo?.downloads)?shopInfo.downloads:defaultDownloads;
  const activeCombos=Array.isArray(shopInfo?.combos)?shopInfo.combos:defaultCombos;
+ const [copyText,setCopyText]=useState(''),copyDialog=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{if(copyText)copyDialog.current?.showModal();else copyDialog.current?.close()},[copyText]);
  const loc=shopInfo?.location;
  const mapName=loc?.shopName||'MINI RC Shop';
  const mapAddr=loc?.address?.[lang]||SHOP_ADDRESS[lang];
@@ -26,8 +28,9 @@ export default function ShopResources({view,lang,lineUrl,shopInfo,onOpen,onSearc
  const dirUrl=loc?.directionsUrl||SHOP_DIRECTIONS_URL;
  const mapEmbed=loc?.mapEmbed||SHOP_MAP_EMBED;
  const resources=activeDownloads.filter(d=>(filter==='all'||d.kind===filter)&&[d.name,d.provider,d.description[lang]].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
- async function copy(id:string,message:string){try{await navigator.clipboard.writeText(message);setCopied(id)}catch{setCopied('');window.prompt(w.copy,message)}}
+ async function copy(id:string,message:string){try{await navigator.clipboard.writeText(message);setCopied(id)}catch{setCopied('');setCopyText(message)}}
  return <section className="resource-page">
+ <dialog ref={copyDialog} className="resource-copy-dialog" onCancel={e=>{e.preventDefault();setCopyText('')}} onClick={e=>{if(e.target===copyDialog.current)setCopyText('')}}><div className="resource-copy-body"><h2>{w.copy}</h2><p>{lang==='th'?'แตะค้างหรือเลือกข้อความเพื่อคัดลอก':'Select the text to copy it.'}</p><textarea readOnly value={copyText} aria-label={w.copy} onFocus={e=>e.currentTarget.select()}/><button type="button" className="primary" onClick={()=>setCopyText('')}>{lang==='th'?'ปิด':'Close'}</button></div></dialog>
  <ResourceNav lang={lang} onOpen={onOpen} current={view}/>
  <h1>{w[view]}</h1>
  {view==='downloads'&&<>
