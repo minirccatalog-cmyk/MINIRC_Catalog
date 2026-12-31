@@ -618,6 +618,58 @@ dialog[open]::backdrop{animation:ui-backdrop-in var(--t-med) var(--ease-out) bot
 .detail-video .board-media-embed{border-radius:8px;overflow:hidden;border:1px solid var(--line)}
 .detail-video .board-media-embed-wrap{border-radius:8px;overflow:hidden;border:1px solid var(--line)}
 
+/* Mobile Floating Search FAB & Expanded Frosted Pill (appears only when main search bar scrolls off-screen) */
+.mobile-search-fab,.mobile-search-overlay{display:none}
+@media(max-width:720px){
+  .mobile-search-fab{
+    position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:34;
+    width:52px;height:52px;border-radius:999px;border:1px solid rgba(255,255,255,.3);
+    background:var(--accent,#e65b10);color:#fff;display:grid;place-items:center;
+    box-shadow:0 8px 24px rgba(230,91,16,.38),0 2px 8px #0003;
+    animation:ui-pop-in 240ms cubic-bezier(.22,1,.36,1) both;
+    transition:transform 160ms cubic-bezier(.22,1,.36,1),box-shadow 160ms ease;
+  }
+  .mobile-search-fab:active{transform:scale(.93)}
+  :root[data-theme=obsidian] .mobile-search-fab{
+    background:linear-gradient(135deg,#ff9957,#e66a22);color:#1a120c;
+    border-color:rgba(255,255,255,.18);box-shadow:0 8px 26px rgba(0,0,0,.55),0 0 0 1px rgba(255,153,87,.25);
+  }
+  .mobile-search-overlay{
+    position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;
+    padding:14px 12px calc(16px + env(safe-area-inset-bottom));
+    background:rgba(15,18,22,.36);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+    animation:ui-backdrop-in 200ms ease-out both;
+  }
+  .mobile-search-sheet{width:100%;display:grid;gap:10px;animation:ui-fade-up 240ms cubic-bezier(.22,1,.36,1) both}
+  .mobile-search-results{
+    max-height:52dvh;overflow-y:auto;border-radius:14px;border:1px solid var(--line);
+    background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    box-shadow:0 16px 40px #0003;overflow:hidden;
+  }
+  :root[data-theme=obsidian] .mobile-search-results{
+    background:rgba(36,38,40,.94);border-color:#45494e;box-shadow:0 16px 44px #0007;
+  }
+  .mobile-search-pill{
+    display:flex;align-items:center;gap:10px;height:52px;padding:0 8px 0 16px;
+    border-radius:999px;border:2px solid var(--accent,#e65b10);
+    background:rgba(255,255,255,.96);color:var(--text);
+    box-shadow:0 10px 30px rgba(230,91,16,.22),0 2px 10px #0002;
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  }
+  :root[data-theme=obsidian] .mobile-search-pill{
+    background:rgba(32,34,36,.96);color:#f3f1ef;border-color:#ff9957;
+    box-shadow:0 12px 34px #0008;
+  }
+  .mobile-search-pill svg{flex:none;color:var(--muted)}
+  .mobile-search-pill input{flex:1;min-width:0;border:0;background:transparent;outline:0;font-size:16px;color:inherit}
+  .mobile-search-pill input:focus{outline:0}
+  .mobile-search-close{
+    width:36px;height:36px;border-radius:999px;border:0;flex:none;
+    background:rgba(0,0,0,.08);color:var(--text);display:grid;place-items:center;padding:0;
+  }
+  :root[data-theme=obsidian] .mobile-search-close{background:rgba(255,255,255,.12);color:#f3f1ef}
+}
+
 /* Keep accessibility first */
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}

@@ -160,6 +160,9 @@ function App(){
   const [scrolled,setScrolled]=useState(false);
   const [heroProgress,setHeroProgress]=useState(0);
   const [fuzzyOpen,setFuzzyOpen]=useState(false);
+  const [showSearchFab,setShowSearchFab]=useState(false);
+  const [fabSearchOpen,setFabSearchOpen]=useState(false);
+  const fabInputRef=useRef<HTMLInputElement>(null);
   const [fuzzyMeta,setFuzzyMeta]=useState<{ms:number;engine:'wasm'|'js'}>({ms:0,engine:'wasm'});
   const [fuzzyHits,setFuzzyHits]=useState<SearchHit[]>([]);
   const searchWasmRef=useRef<Awaited<ReturnType<typeof loadFuzzyWasm>>|null>(null);
@@ -254,6 +257,23 @@ function App(){
     window.addEventListener('keydown',key);
     return()=>{window.removeEventListener('keydown',key);document.body.style.overflow=oldOverflow;previous?.focus({preventScroll:true})};
   },[drawer]);
+
+  useEffect(()=>{
+    const node=searchWrapRef.current;
+    if(!node||typeof IntersectionObserver==='undefined')return;
+    const io=new IntersectionObserver(([entry])=>{
+      const visible=!!entry?.isIntersecting;
+      setShowSearchFab(!visible);
+      if(visible)setFabSearchOpen(false);
+    },{threshold:0.05});
+    io.observe(node);
+    return()=>io.disconnect();
+  },[]);
+  useEffect(()=>{
+    if(!fabSearchOpen)return;
+    const id=globalThis.setTimeout(()=>fabInputRef.current?.focus(),60);
+    return()=>globalThis.clearTimeout(id);
+  },[fabSearchOpen]);
 
   useEffect(()=>{if(!deepLink.current)return;const product=data.products.find(p=>p.sku===deepLink.current);if(product){deepLink.current=null;setView('catalog');setActive(product)}},[data]);
 
@@ -612,6 +632,28 @@ function App(){
     </footer>
 
     <dialog className="detail-dialog" ref={dialog} onCancel={e=>{e.preventDefault();setActive(null)}} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang} full={nav.galleryFull} onFullChange={nav.setGalleryFull}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact info={shopContact}/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
+
+    {showSearchFab&&!drawer&&!active&&!captureProduct&&!nav.boardPost&&!fabSearchOpen&&<button type="button" className="mobile-search-fab" onClick={()=>{primeSearch();setFabSearchOpen(true)}} aria-label={w.search} title={w.search}><Search size={23}/></button>}
+
+    {fabSearchOpen&&<div className="mobile-search-overlay" role="dialog" aria-modal="true" aria-label={w.search} onClick={()=>setFabSearchOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setFabSearchOpen(false)}}>
+      <div className="mobile-search-sheet" onClick={e=>e.stopPropagation()}>
+        {q.trim()&&fuzzyHits.length>0&&<div className="mobile-search-results" role="listbox" aria-label={lang==='th'?'ผลลัพธ์แนะนำ':'Suggested products'}>
+          {fuzzyHits.slice(0,5).map(hit=><button key={hit.id} type="button" role="option" className="fuzzy-item" onClick={()=>{setFabSearchOpen(false);setFuzzyOpen(false);openSku(hit.sku)}}>
+            <div className="fuzzy-thumb">{hit.thumb?<img src={hit.thumb} alt="" loading="lazy"/>:<Package size={16}/>}</div>
+            <div className="fuzzy-info">
+              <strong>{hit.name[lang]}</strong>
+              <small>{hit.sku}{hit.brand?' · '+hit.brand:''}</small>
+            </div>
+            <span className="fuzzy-price">{hit.price===null?w.contact:'฿'+new Intl.NumberFormat('th-TH',{maximumFractionDigits:hit.price%1?2:0}).format(hit.price)}</span>
+          </button>)}
+        </div>}
+        <label className="mobile-search-pill">
+          <Search size={19} aria-hidden="true"/>
+          <input ref={fabInputRef} value={q} onKeyDown={e=>{if(e.key==='Enter'){setFabSearchOpen(false);setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);if(e.target.value.trim()&&view!=='catalog')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>
+          <button type="button" className="mobile-search-close" onClick={()=>{if(q){setPage(1);setQ('');setFuzzyHits([]);fabInputRef.current?.focus()}else setFabSearchOpen(false)}} aria-label={q?w.clear:w.close}><X size={18}/></button>
+        </label>
+      </div>
+    </div>}
 
     {captureProduct&&<ShareCard
       product={captureProduct}
