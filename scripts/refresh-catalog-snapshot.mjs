@@ -11,7 +11,7 @@ function validate(s){
 }
 let previous=null;
 try{previous=validate(JSON.parse(await readFile(file,'utf8')))}catch{}
-const oldEnough=!previous||!previous.verifiedAt||Date.now()-Date.parse(previous.verifiedAt)>12*3600000;
+const oldEnough=process.env.FORCE_SNAPSHOT_REFRESH==='true'||!previous||!previous.verifiedAt||Date.now()-Date.parse(previous.verifiedAt)>12*3600000;
 let raw,source='d1';
 try{
  const meta=await read(api+'?meta=1');

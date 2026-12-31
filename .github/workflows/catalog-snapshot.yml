@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '7,37 * * * *'
   workflow_dispatch:
+    inputs:
+      force_refresh:
+        description: Publish a fresh verification timestamp even if revision is unchanged
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -21,6 +26,8 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/refresh-catalog-snapshot.mjs
+        env:
+          FORCE_SNAPSHOT_REFRESH: ${{ inputs.force_refresh }}
       - name: Publish changed public snapshot
         run: |
           git add public/catalog-snapshot.json
