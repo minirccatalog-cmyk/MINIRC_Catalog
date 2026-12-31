@@ -228,7 +228,7 @@ export default function Board({posts,products,lang,loading,skeletonVisible,produ
           <div className="media"><Pic p={p} priority={i===0} lang={lang}/><span className={'status '+p.availability}>{statusLabel(p)}</span><ProductVideoBadge p={p} lang={lang}/></div>
           <div className="card-body">
             <div className="sku">{p.sku}</div>
-            <h2>{p.name[lang]}</h2>
+            <h2 title={p.name[lang]}>{p.name[lang]}</h2>
             <div className="card-bottom"><strong>{money(p)}</strong><span className="details-arrow"><ChevronRight size={18}/></span></div>
           </div>
         </button>)}

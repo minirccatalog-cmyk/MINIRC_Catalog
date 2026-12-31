@@ -773,3 +773,29 @@ dialog[open]::backdrop{animation:ui-backdrop-in var(--t-med) var(--ease-out) bot
 @keyframes header-popover-reveal{from{opacity:0}to{opacity:1}}
 .contact-popover,.utility-popover{animation:header-popover-reveal .16s ease-out both}
 @media(prefers-reduced-motion:reduce){.contact-popover,.utility-popover{animation:none!important}}
+
+
+/* Reserve exactly two lines in every storefront product card, including featured items. */
+:root .grid .card h2{
+  line-height:1.35;
+  height:2.7em;min-height:2.7em;max-height:2.7em;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  overflow:hidden;overflow-wrap:anywhere;flex-shrink:0;
+}
+
+/* Keep price dividers aligned when the inquiry label wraps in compact grids.
+   Wider layouts keep the normal compact single-line price row. */
+@media(max-width:720px){
+  :root[data-mobile-cols="3"] .grid .card-bottom{font-size:14px;min-height:calc(2.7em + 7px)}
+  :root[data-mobile-cols="4"] .grid .card-bottom{font-size:12px;min-height:calc(2.7em + 5px)}
+  :root:is([data-mobile-cols="3"],[data-mobile-cols="4"]) .grid .card-bottom strong{line-height:1.35;align-self:flex-start;min-width:0;overflow-wrap:anywhere}
+  :root[data-mobile-cols="4"] .grid .details-arrow svg{width:14px;height:14px}
+}
+@media(max-width:360px){
+  :root[data-mobile-cols="2"] .grid .card-bottom{font-size:17px;min-height:calc(2.7em + 11px)}
+  :root[data-mobile-cols="2"] .grid .card-bottom strong{line-height:1.35;align-self:flex-start}
+}
+@media(min-width:901px) and (max-width:1180px){
+  :root .grid .card-bottom{font-size:clamp(14px,1.45vw,21px);min-height:calc(2.7em + 11px)}
+  :root .grid .card-bottom strong{line-height:1.35;align-self:flex-start}
+}
