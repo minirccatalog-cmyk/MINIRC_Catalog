@@ -10,7 +10,7 @@ Vercel build: Vite, root ./, npm run build, dist. Google Cloud OAuth client: Web
 
 Required Vercel production environment variables:
 - MINIRC_ADMIN_ORIGIN=https://minirc-catalog.vercel.app
-- MINIRC_ADMIN_EMAIL: dedicated owner email (not committed)
+- MINIRC_ADMIN_EMAIL: dedicated owner email(s), comma-separated for multiple admins (not committed)
 - MINIRC_GOOGLE_CLIENT_ID: public OAuth web client ID
 - MINIRC_GAS_URL: deployed headless Apps Script /exec URL, not the legacy Admin webapp
 - MINIRC_SESSION_SECRET: 64-char random hex; separate from bridge token
