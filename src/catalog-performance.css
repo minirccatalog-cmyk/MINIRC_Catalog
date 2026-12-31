@@ -1,0 +1,25 @@
+/* A catalog page is small enough to lay out once. Avoid estimated offscreen card
+   heights on phones, persistent image shimmer, and full-grid compositor layers. */
+:root .grid .media{animation:none;background:var(--shimmer-base)}
+:root .catalog-motion{animation:none}
+:root[data-theme] .catalog-motion.grid:not(.is-updating)>.card{animation:none!important}
+:root[data-theme] .catalog-motion.grid:not(.is-updating)>.card:nth-child(-n+4){animation:catalog-card-appear .16s ease-out both!important;animation-delay:0s!important}
+@keyframes catalog-card-appear{from{opacity:.7}to{opacity:1}}
+@media(max-width:720px){
+  :root .grid>.card{content-visibility:visible;contain-intrinsic-size:none;contain:layout paint;transition:border-color .12s}
+  :root .grid>.card:hover{transform:none}
+  :root[data-theme] .topbar.is-slim.is-scrolled{background:var(--header);backdrop-filter:none;-webkit-backdrop-filter:none}
+  :root[data-theme] .topbar.is-slim{transition:background-color .15s,box-shadow .15s}
+  :root .catalog-skeleton-grid .skeleton-card:nth-child(n+7) *{animation:none}
+}
+:root[data-render-profile=lite] .catalog-motion.grid>.card,
+:root[data-render-profile=lite][data-theme] .catalog-motion.grid:not(.is-updating)>.card:nth-child(-n+4),
+:root[data-render-profile=lite] .catalog-skeleton-grid .skeleton-card *,
+:root[data-render-profile=lite] .catalog-skeleton-grid{animation:none!important}
+:root[data-render-profile=lite] .grid .motion-photo{transition:none}
+:root[data-render-profile=lite][data-theme] .topbar.is-slim,
+:root[data-render-profile=lite][data-theme] .topbar.is-slim.is-scrolled{background:var(--header);backdrop-filter:none;-webkit-backdrop-filter:none}
+:root[data-render-profile=lite] .grid>.card{box-shadow:none}
+@media(prefers-reduced-motion:reduce){
+  :root[data-theme] .catalog-motion.grid:not(.is-updating)>.card:nth-child(-n+4){animation:none!important}
+}

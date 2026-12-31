@@ -5,4 +5,5 @@ import './styles.css';
 import './stealth.css';
 import './obsidian.css';
 import './liquidglass.css';
+import './catalog-performance.css';
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
