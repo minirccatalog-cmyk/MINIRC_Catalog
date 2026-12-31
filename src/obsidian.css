@@ -140,12 +140,13 @@
 .wheel-edge:active{transform:scale(.94)}
 .wheel-edge:disabled{opacity:.32;cursor:default}
 .wheel-shell{--wheel-cell:clamp(40px,12vw,56px);flex:1;min-width:0;position:relative;isolation:isolate;overflow:hidden;border:1px solid #414146;border-radius:16px;background:linear-gradient(180deg,#29292d,#1c1c20)}
-.wheel-shell::before{content:"";position:absolute;z-index:0;top:5px;bottom:5px;left:50%;width:calc(var(--wheel-cell) - 6px);transform:translateX(-50%);border-radius:11px;background:linear-gradient(160deg,#ffb784,#fb9254);box-shadow:0 1px 0 #fff5 inset,0 2px 8px #0005;pointer-events:none}
+.wheel-shell::before{content:"";position:absolute;z-index:0;top:5px;bottom:5px;left:50%;width:calc(var(--wheel-cell) - 6px);transform:translateX(-50%);border-radius:11px;background:#ffffff08;border:1px solid #ffffff16;box-shadow:inset 0 1px 0 #ffffff08;pointer-events:none}
 .wheel-track{position:relative;z-index:1;display:flex;align-items:center;width:100%;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;scroll-behavior:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;padding:5px calc((100% - var(--wheel-cell))/2);user-select:none;cursor:grab;-webkit-overflow-scrolling:touch}
 .wheel-track::-webkit-scrollbar{display:none}
 .wheel-track[data-dragging=true]{scroll-snap-type:none;cursor:grabbing}
 .wheel-number{display:grid;place-items:center;flex:0 0 var(--wheel-cell);width:var(--wheel-cell);height:44px;padding:0;scroll-snap-align:center;scroll-snap-stop:normal;background:transparent;border:0;color:#eee7e2;font-family:inherit;font-size:20px;font-weight:700;line-height:1;opacity:.28;cursor:pointer;transform:scale(.7);transform-origin:center}
-.wheel-number[data-near]{color:#25170f}
+.wheel-number[data-near]{color:#fff}
+.wheel-number[data-current],.wheel-number[data-current][data-near]{color:#ffab76;opacity:1!important}
 .wheel-count{display:flex;align-items:center;gap:5px;min-height:36px;padding:4px 12px;background:transparent;border:0;color:#ffab76;font-size:14px;font-weight:700;cursor:pointer}
 .wheel-jump{position:absolute;z-index:5;bottom:40px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:9px;background:#252529;border:1px solid #555057;border-radius:12px;box-shadow:0 6px 16px #0005}
 .wheel-jump input{width:76px;min-height:42px;background:#19191c;color:#eee;border:1px solid #555;border-radius:8px;padding:7px;text-align:center;font:inherit}
