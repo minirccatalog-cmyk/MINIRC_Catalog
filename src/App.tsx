@@ -13,8 +13,8 @@ import {useShopHistory} from './useShopHistory';
 import {getCachedCatalogSnapshot,loadCatalogSnapshot,snapshotPage} from './catalogSnapshot';
 import {loadFuzzyWasm,loadSearchIndex,runFuzzySearch,type SearchHit,type SearchItem} from './fuzzySearch';
 
-type Theme='industrial'|'performance'|'obsidian'|'liquidglass';
-const THEME_ORDER:Theme[]=['industrial','performance','obsidian','liquidglass'];
+type Theme='liquidglass'|'obsidian';
+const THEME_ORDER:Theme[]=['liquidglass','obsidian'];
 const nextTheme=(theme:Theme)=>THEME_ORDER[(THEME_ORDER.indexOf(theme)+1)%THEME_ORDER.length];
 type GridCols=2|3|4;
 type Sort='featured'|'price-asc'|'price-desc'|'name';
@@ -124,7 +124,7 @@ function HeroArtwork({pending,src,mobileSrc,alt}:{pending:boolean;src:string;mob
 }
 function App(){
   const [lang,setLang]=useState<Lang>(()=>local('minirc-lang')==='en'?'en':local('minirc-lang')==='th'?'th':navigator.language.toLowerCase().startsWith('en')?'en':'th');
-  const [theme,setTheme]=useState<Theme>(()=>{const saved=local('minirc-theme');return saved==='performance'||saved==='obsidian'||saved==='liquidglass'?saved:'industrial'});
+  const [theme,setTheme]=useState<Theme>(()=>{const saved=local('minirc-theme');return saved==='obsidian'||saved==='performance'?'obsidian':'liquidglass'});
   const [gridCols,setGridCols]=useState<GridCols>(()=>{const s=local('minirc-mobile-cols');return s==='2'?2:s==='4'?4:3});
   const deepLink=useRef(new URLSearchParams(location.search).get('product'));
   const [q,setQ]=useState(deepLink.current||''),[category,setCategory]=useState(''),[brand,setBrand]=useState(''),[stock,setStock]=useState(false),[hasVideo,setHasVideo]=useState(false),[max,setMax]=useState(''),[sort,setSort]=useState<Sort>('featured'),[spec,setSpec]=useState('');
@@ -508,7 +508,7 @@ function App(){
                 <div className="utility-cols-label"><Grid3X3 size={18}/><span>{lang==='th'?'คอลัมน์ (มือถือ)':'Grid (mobile)'}</span></div>
                 <div className="utility-cols-options">{([2,3,4] as GridCols[]).map(n=><button key={n} type="button" className={gridCols===n?'is-active':''} aria-pressed={gridCols===n} onClick={()=>setGridCols(n)}>{n}</button>)}</div>
               </div>
-              <button type="button" onClick={()=>setTheme(nextTheme)} aria-label={w.theme}>{theme==='industrial'||theme==='liquidglass'?<Moon size={19}/>:<Sun size={19}/>}<span>{lang==='th'?'ธีม':'Theme'}</span><strong>{theme==='industrial'?(lang==='th'?'สว่าง':'Light'):theme==='performance'?'Stealth Minimal':theme==='obsidian'?'Obsidian':'Liquid Glass'}</strong><ChevronRight size={15}/></button>
+              <button type="button" onClick={()=>setTheme(nextTheme)} aria-label={w.theme}>{theme==='liquidglass'?<Moon size={19}/>:<Sun size={19}/>}<span>{lang==='th'?'ธีม':'Theme'}</span><strong>{theme==='liquidglass'?(lang==='th'?'สว่าง':'Light'):(lang==='th'?'มืด':'Dark')}</strong><ChevronRight size={15}/></button>
             </div>
           </details>
         </div>

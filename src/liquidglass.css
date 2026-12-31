@@ -1,17 +1,17 @@
 /* LIQUID GLASS — light, warm RC identity; isolated from the other themes. */
 :root[data-theme=liquidglass]{
   color-scheme:light;
-  --body:#f1f3f6;--surface:#ffffff;--text:#24282f;--muted:#56616f;
-  --accent:#bd481a;--accent-ink:#fff;--line:#dce1e6;
-  --header:#f8fafc;--side:#f7f9fc;--side-text:#26303c;--side-line:#d2d9e3;--header-muted:#56616f;
+  --body:#edf0f2;--surface:#ffffff;--text:#192126;--muted:#56616f;
+  --accent:#e65b10;--accent-ink:#ffffff;--line:#dce1e4;
+  --header:#f8fafc;--side:#f8f9fb;--side-text:#1f2933;--side-line:#d2d9e3;--header-muted:#56616f;
   --shimmer-base:#e2e7ee;--shimmer-hi:#f6f8fa;
   --glass-surface:#fff;
-  --glass-edge:#dce1e6;
-  --glass-shadow:0 1px 3px #27374b0d;
-  --glass-float:0 8px 25px #27374b22;
+  --glass-edge:#dce1e4;
+  --glass-shadow:0 2px 6px #1921260f;
+  --glass-float:0 10px 28px #19212624;
   --glass-radius:10px;--glass-inner:7px;
   --glass-ease:cubic-bezier(.22,1,.36,1);
-  --glass-orange:#f6c6a6;
+  --glass-orange:#ffe4d1;
   --shadow:var(--glass-shadow);
   background:var(--body);color:var(--text);
 }
@@ -109,8 +109,11 @@
 :root[data-theme=liquidglass] .sidebar.drawer-categories .sidebar-head{background:#f7f9fc}
 :root[data-theme=liquidglass] .category{border-radius:12px}
 :root[data-theme=liquidglass] .category:hover{background:#fff9}
-:root[data-theme=liquidglass] .category.selected,
-:root[data-theme=liquidglass] .category-sub button.selected{background:var(--glass-orange);color:#56260e;box-shadow:inset 0 1px 1px #fff8}
+:root[data-theme=liquidglass] .category.selected{background:#e65b10;color:#ffffff;font-weight:700}
+:root[data-theme=liquidglass] .category-sub{border-left:2px solid #e65b1080}
+:root[data-theme=liquidglass] .category-sub button{color:#1f2933;font-weight:600}
+:root[data-theme=liquidglass] .category-sub button:hover{background:#fff0e6;color:#b84205}
+:root[data-theme=liquidglass] .category-sub button.selected{background:#e65b10;color:#ffffff;font-weight:700}
 :root[data-theme=liquidglass] .filter-group label{color:var(--side-text)}
 :root[data-theme=liquidglass] .filter-group input:not([type=checkbox]),
 :root[data-theme=liquidglass] .filter-group select,

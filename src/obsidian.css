@@ -29,8 +29,11 @@
 :root[data-theme=obsidian] .contact-popover{max-height:calc(100dvh - 86px);overflow-y:auto;overscroll-behavior:contain}
 :root[data-theme=obsidian] .utility-popover button:focus-visible{outline-color:var(--accent)}
 :root[data-theme=obsidian] .category{border-radius:10px}
-:root[data-theme=obsidian] .category.selected{background:#3a302a;color:#ffc59d;box-shadow:none}
-:root[data-theme=obsidian] .category-sub button.selected{background:#393033;color:var(--accent)}
+:root[data-theme=obsidian] .category.selected{background:#3a302a;color:#ffc59d;box-shadow:none;font-weight:700}
+:root[data-theme=obsidian] .category-sub{border-left:2px solid #ff995770}
+:root[data-theme=obsidian] .category-sub button{color:#e6e8ec;font-weight:600}
+:root[data-theme=obsidian] .category-sub button:hover{background:#ffffff14;color:#ffffff}
+:root[data-theme=obsidian] .category-sub button.selected{background:#3a302a;color:#ffad75;font-weight:700}
 :root[data-theme=obsidian] .filter-group input:not([type=checkbox]),
 :root[data-theme=obsidian] .filter-group select{background:#18181a;color:var(--text);border:1px solid var(--line);border-radius:9px}
 :root[data-theme=obsidian] .hero-banner,
