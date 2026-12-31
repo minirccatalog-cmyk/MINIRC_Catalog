@@ -10,6 +10,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/snapshot/:path*",
+      "destination": "https://minirc-api.minirc-catalog.workers.dev/api/snapshot/:path*"
+    },
+    {
       "source": "/api/catalog",
       "destination": "https://minirc-api.minirc-catalog.workers.dev/api/catalog"
     },

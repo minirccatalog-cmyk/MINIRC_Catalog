@@ -18,6 +18,9 @@
       "database_id": "0078f94c-659c-4cd9-af60-88b9312d4c91"
     }
   ],
+  "kv_namespaces": [{"binding":"SNAPSHOT_KV","id":"e90e1770fd7f41bb9f5245efb15b415d"}],
+  "triggers": {"crons":["*/15 * * * *"]},
+  "keep_vars": true,
   "vars": {
     "CATALOG_AUTHORITY":"d1",
     "IMAGE_STORAGE_PROVIDER": "imagekit",

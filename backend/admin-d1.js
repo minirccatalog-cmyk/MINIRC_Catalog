@@ -187,7 +187,7 @@ export async function rpc(method,args,env){
  throw Error('Invalid operation')
 }
 export async function snapshot(env){const s=await state(env);const batch=await env.DB.batch([query(env,'SELECT revision,active_version FROM catalog_state WHERE id=1'),...tables.map(n=>query(env,'SELECT * FROM '+mapping[n][0]+' WHERE version=(SELECT active_version FROM catalog_state WHERE id=1) ORDER BY '+(n==='Specifications'?'product_id,attribute_id':'id')))]);return {revision:batch[0].results[0].revision,tables:Object.fromEntries(tables.map((n,i)=>[n,batch[i+1].results.map(r=>toSheet(n,r))])),status:await getStatus(env,s)}}
-export async function routeD1(req,env,mirror){
+export async function routeD1(req,env,mirror,onChange){
  const path=new URL(req.url).pathname,admin=path==='/api/admin-d1/rpc';
  if(env.CATALOG_AUTHORITY!=='d1')return json({error:'D1-first is not enabled'},503);
  if(admin){
@@ -208,7 +208,7 @@ export async function routeD1(req,env,mirror){
   }
   if(req.method!=='POST')return json({error:'Method not allowed'},405);
   const max=admin?620000:4000000;if(Number(req.headers.get('Content-Length')||0)>max)return json({error:'Request too large'},413);const raw=await req.text();if(raw.length>max)return json({error:'Request too large'},413);const b=JSON.parse(raw);
-  if(admin){if(!Array.isArray(b.args)||b.args.length>4)return json({error:'Invalid operation'},400);return json({ok:true,result:await rpc(b.method,b.args,env)})}
+  if(admin){if(!Array.isArray(b.args)||b.args.length>4)return json({error:'Invalid operation'},400);if(b.method==='adminRebuildSnapshot'&&onChange)return json({ok:true,result:await onChange(b.method)});const result=await rpc(b.method,b.args,env);if(onChange)await onChange(b.method);return json({ok:true,result})}
 
   if(path==='/api/internal/mirror/provision'){
    if(!/^[a-f0-9]{64}$/.test(b.digest))throw Error('Invalid digest');
@@ -228,6 +228,7 @@ export async function routeD1(req,env,mirror){
     query(env,'UPDATE catalog_mirror_state SET sheet_revision=?,synced_at=? WHERE id=1',nextRev,new Date().toISOString()),
     query(env,'DELETE FROM mirror_events WHERE rev<=?',nextRev)
    ]);
+   if(onChange)await onChange('lww-import');
    return json({ok:true,revision:nextRev,added:res.added||0,updated:res.updated||0,removed:res.removed||0});
   }
   return json(await mirror(path,b,env));

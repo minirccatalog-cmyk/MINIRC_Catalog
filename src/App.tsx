@@ -114,8 +114,7 @@ function App(){
 
   const catalogTopRef=useRef<HTMLDivElement>(null);
   const [loadedPage,setLoadedPage]=useState(page);
-  const [snapshotPageSize,setSnapshotPageSize]=useState(()=>window.matchMedia('(max-width:720px)').matches?36:48);
-  useEffect(()=>{const mq=window.matchMedia('(max-width:720px)');const change=()=>{setSnapshotPageSize(mq.matches?36:48);setPage(1)};mq.addEventListener('change',change);return()=>mq.removeEventListener('change',change)},[]);
+  const snapshotPageSize=12;
   useEffect(()=>{try{sessionStorage.setItem('minirc-catalog-page',String(page))}catch{}},[page]);
   const [data,setData]=useState<Data>(import.meta.env.DEV?demo:{revision:0,products:[],categories:[]});
   const [board,setBoard]=useState<BoardData>(import.meta.env.DEV?demoBoard:{site:defaultSite,posts:[]});
@@ -225,9 +224,11 @@ function App(){
     setBoardLoading(true);
     (async()=>{
       try{
-        const r=await fetch('/api/board',{signal:c.signal});
-        if(!r.ok)throw Error('board '+r.status);
-        const json=await r.json();
+        let json;
+        for(const path of ['/api/snapshot/board.json','/api/board']){
+          try{const r=await fetch(path,{signal:AbortSignal.any([c.signal,AbortSignal.timeout(8000)])});if(r.ok){const candidate=await r.json();if(candidate?.site&&Array.isArray(candidate.posts)){json=candidate;break}}}catch{}
+        }
+        if(!json)throw Error('board unavailable');
         if(!c.signal.aborted&&json?.site&&Array.isArray(json.posts)){
           setBoard({site:json.site,shopInfo:json.shopInfo,posts:json.posts});setBoardReady(true);
           return;

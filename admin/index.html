@@ -517,6 +517,7 @@ button:active:not(:disabled),.nav-item:active,.tab:active{transform:scale(.97)}
           <p class="subtle" id="syncDetailText">กำลังตรวจสอบ...</p>
           <div class="tool-row">
             <button class="primary" id="syncBtn">D1 → Sheet</button>
+            <button id="rebuildSnapshotBtn" type="button">อัปเดตหน้าร้านทันที</button>
             <button id="importBtn">นำเข้าจาก Sheet</button>
           </div>
           <p class="subtle">D1 เป็นฐานข้อมูลหลักของ Admin และการแสดงผลหน้าร้าน เมื่อ D1 มีปัญหาจะสลับไปใช้ Google Sheets อัตโนมัติ</p>
@@ -1446,7 +1447,8 @@ $('deleteBtn').onclick=async()=>{
   }catch(e){message(e.message,true)}finally{busy(false)}
 };
 
-$('syncBtn').onclick=async()=>{
+ $('rebuildSnapshotBtn').onclick=async()=>{try{busy(true);if(!demoMode)await rpc('adminRebuildSnapshot');toast('อัปเดต Snapshot เรียบร้อย')}catch(e){toast(e.message||'อัปเดต Snapshot ไม่สำเร็จ')}finally{busy(false)}};
+ $('syncBtn').onclick=async()=>{
   try{busy(true);progress('กำลังซิงค์','D1 → Google Sheets');const r=await rpc('adminSync');toast(r.pending?'ส่งข้อมูล D1 แล้ว · มีการเปลี่ยนแปลงใน Sheet รอนำเข้า '+r.pending:'ซิงค์ไป Google Sheets แล้ว · R'+r.revision);await refresh()}
   catch(e){toast(e.message,true)}finally{busy(false)}
 };

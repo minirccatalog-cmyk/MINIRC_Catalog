@@ -1,3 +1,4 @@
+import {serveSnapshot,rebuildSnapshots,catalogWrites,boardWrites} from './storefront-snapshot.js';
 import {revisionMemo} from './revision-cache.js';
 import {getPublicBoard} from './board.js';
 import {routeD1} from './admin-d1.js';
@@ -145,8 +146,21 @@ export async function d1Health(env){
  }
  return new Response(JSON.stringify(out),{status:200,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=60, s-maxage=60','X-Content-Type-Options':'nosniff'}});
 }
-export default {async fetch(request,env,ctx){
+const sheetUrl='https://script.google.com/macros/s/AKfycbwUud5FstMpJzBdB3E1cixY4MaY4t7wQtXe-6F75y5Hcr16vsuXA_cvvI5E4nOyToDP/exec';
+function refreshSnapshot(env,kind,force=false){
+ const state=()=>env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();
+ return rebuildSnapshots(env,kind,{
+  state,
+  catalog:async()=>{const s=await state();if(!s?.active_version)throw Error('Catalog not ready');const r=await catalog(new URL('https://minirc-api.minirc-catalog.workers.dev/api/catalog'),env,s,true);return r.json()},
+  board:()=>getPublicBoard(env),
+  sheet:async k=>{const r=await fetch(sheetUrl+'?action='+k+(k==='catalog'?'&snapshot=1':''));if(!r.ok)throw Error('Sheet snapshot unavailable');return r.json()}
+ },{force});
+}
+function queueSnapshot(ctx,env,kind){if(env.SNAPSHOT_KV&&ctx?.waitUntil)ctx.waitUntil(refreshSnapshot(env,kind).catch(e=>console.warn('Snapshot refresh failed',String(e?.message||e).slice(0,100))))}
+export default {scheduled(event,env,ctx){queueSnapshot(ctx,env,'all')},async fetch(request,env,ctx){
  const url=new URL(request.url);
+ if(request.method==='GET'&&url.pathname==='/api/snapshot/catalog.json')return serveSnapshot(request,env,'catalog');
+ if(request.method==='GET'&&url.pathname==='/api/snapshot/board.json')return serveSnapshot(request,env,'board');
  if(url.pathname==='/api/d1-health'&&request.method==='GET'){
   try{return await d1Health(env)}catch{return json({status:'error',error:'Health check unavailable'},503)}
  }
@@ -178,8 +192,8 @@ export default {async fetch(request,env,ctx){
    return json(await getPublicBoard(env),200,true);
   }catch(e){console.warn('Board query failed:',String(e?.message||e).slice(0,200));return json({error:'Board temporarily unavailable'},503)}
  }
- if(url.pathname==='/api/admin-d1/rpc'||url.pathname.startsWith('/api/internal/mirror/'))return routeD1(request,env,(path,b,e)=>mirror(path,b,e,env.MERGE_ENGINE));
- if(url.pathname.startsWith('/api/internal/')) return internal(request,env);
+ if(url.pathname==='/api/admin-d1/rpc'||url.pathname.startsWith('/api/internal/mirror/'))return routeD1(request,env,(path,b,e)=>mirror(path,b,e,env.MERGE_ENGINE),async method=>{if(method==='adminRebuildSnapshot')return refreshSnapshot(env,'all',true);if(catalogWrites.has(method)||method==='lww-import')queueSnapshot(ctx,env,'catalog');if(boardWrites.has(method))queueSnapshot(ctx,env,'board')});
+ if(url.pathname.startsWith('/api/internal/')) {const r=await internal(request,env);if(r.ok&&url.pathname==='/api/internal/board-sync')queueSnapshot(ctx,env,'board');return r}
  if(url.pathname==='/api/catalog-snapshot'&&request.method==='GET'){
   try{
    const state=await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();

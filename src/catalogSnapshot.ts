@@ -7,12 +7,15 @@ export function loadCatalogSnapshot(force=false):Promise<Snapshot|null>{
  if(!force&&pending&&Date.now()-checked<300000)return pending;
  checked=Date.now();
  pending=(async()=>{try{
-  const r=await fetch('/catalog-snapshot.json',{cache:'no-cache',signal:AbortSignal.timeout(8000)});
-  if(!r.ok)return null;
-  const s=await r.json();
-  if(!Number.isFinite(Date.parse(s.verifiedAt))||Date.now()-Date.parse(s.verifiedAt)>24*3600000)return null;
-  if(s.schemaVersion!==1||!Array.isArray(s.products)||!Array.isArray(s.categories)||s.total!==s.products.length||!Array.isArray(s.brands)||!s.categoryBrands)return null;
-  return s as Snapshot;
+  for(const path of ['/api/snapshot/catalog.json','/catalog-snapshot.json']){
+   try{const r=await fetch(path,{cache:'no-cache',signal:AbortSignal.timeout(8000)});
+   if(!r.ok)continue;
+   const s=await r.json();
+   if(path==='/catalog-snapshot.json'&&(!Number.isFinite(Date.parse(s.verifiedAt))||Date.now()-Date.parse(s.verifiedAt)>24*3600000))continue;
+   if(s.schemaVersion!==1||!Array.isArray(s.products)||!Array.isArray(s.categories)||s.total!==s.products.length||!Array.isArray(s.brands)||!s.categoryBrands)continue;
+   return s as Snapshot;}catch{}
+  }
+  return null;
  }catch{return null}})();
  return pending;
 }
