@@ -141,6 +141,25 @@ function App(){
   const searchWasmRef=useRef<Awaited<ReturnType<typeof loadFuzzyWasm>>|null>(null);
   const searchItemsRef=useRef<SearchItem[]>([]);
   const searchWrapRef=useRef<HTMLDivElement>(null);
+  const utilityMenuRef=useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{
+    const close=()=>{if(utilityMenuRef.current?.open)utilityMenuRef.current.open=false};
+    const onOutside=(event:PointerEvent)=>{
+      const menu=utilityMenuRef.current;
+      if(menu?.open&&!menu.contains(event.target as Node))close();
+    };
+    const onScroll=(event:Event)=>{
+      const menu=utilityMenuRef.current;
+      if(menu?.open&&!(event.target instanceof Node&&menu.contains(event.target)))close();
+    };
+    document.addEventListener('pointerdown',onOutside,true);
+    window.addEventListener('scroll',onScroll,{capture:true,passive:true});
+    return()=>{
+      document.removeEventListener('pointerdown',onOutside,true);
+      window.removeEventListener('scroll',onScroll,true);
+    };
+  },[]);
+
   const sidebarRef=useRef<HTMLElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
 
@@ -442,7 +461,7 @@ function App(){
         </div>
         <div className="header-actions">
           {view!=='home'&&<ContactMenu lang={lang} info={shopContact}/>}
-          <details className="utility-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
+          <details ref={utilityMenuRef} className="utility-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
             <summary aria-label={lang==='th'?'การตั้งค่า':'Settings'} title={lang==='th'?'การตั้งค่า':'Settings'}><MoreVertical size={22}/></summary>
             <div className="utility-popover">
               <button onClick={()=>{setPage(1);setLang(lang==='th'?'en':'th')}} aria-label={w.language}><Globe size={19}/><span>{w.language}</span><strong>{lang==='th'?'TH':'EN'}</strong><ChevronRight size={15}/></button>
