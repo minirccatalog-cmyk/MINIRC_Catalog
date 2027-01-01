@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
 const loc={th:'MINI RC',en:'MINI RC'};
-const base='http://127.0.0.1:4178/';
+const base=process.env.MINIRC_QA_URL||'http://127.0.0.1:4178/';
 try{
  for(const width of [1440,390]){
   const p=await browser.newPage({viewport:{width,height:840},locale:'en-US'});
@@ -21,8 +21,14 @@ try{
   assert.equal(await p.locator('.hero-loading-placeholder').count(),0);
   assert.equal(await p.locator('.hero-art-wrap').getAttribute('aria-busy'),'false');
   assert.ok(await p.locator('.hero-art').evaluate(img=>img.complete&&img.naturalWidth>0));
+  // The banner is now below a multi-screen 3D section: global scroll must not fade it.
+  await p.locator('.hero-banner').evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+  await p.waitForFunction(()=>window.scrollY>220&&getComputedStyle(document.querySelector('.hero-picture')).opacity==='1');
+  const art=await p.locator('.hero-art-wrap').evaluate(e=>({opacity:getComputedStyle(e).opacity,transform:getComputedStyle(e).transform,mask:getComputedStyle(e.querySelector('.hero-art')).maskImage}));
+  assert.deepEqual(art,{opacity:'1',transform:'none',mask:'none'});
+  await p.screenshot({path:'test-results/hero-full-opacity-'+width+'.png'});
   assert.deepEqual(errors,[]);
   await p.close();
  }
- console.log('PASS: hero skeleton remains visible while actual image is delayed on desktop and mobile; reveals only after image load.');
+ console.log('PASS: hero skeleton remains visible while actual image is delayed on desktop and mobile; reveals only after image load and stays fully opaque below the 3D tour.');
 }finally{await browser.close()}

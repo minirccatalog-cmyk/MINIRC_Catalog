@@ -191,9 +191,7 @@ dialog:has(.gallery.is-full){width:100vw;max-width:100vw;height:100dvh;max-heigh
   display:flex;
   justify-content:center;
   background:radial-gradient(ellipse 60% 100% at 88% 55%,#3b2616 0%,#14171a 55%),#14171a;
-  transform:translate3d(0,var(--hero-shift,0px),0);
-  opacity:var(--hero-opacity,1);
-  will-change:transform,opacity;
+  opacity:1;
 }
 .hero-picture{display:flex;justify-content:center;width:100%}
 .hero-art{
@@ -203,8 +201,8 @@ dialog:has(.gallery.is-full){width:100vw;max-width:100vw;height:100dvh;max-heigh
   max-height:520px;
   object-fit:contain;
   display:block;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 5%,#000 95%,transparent 100%);
-  mask-image:linear-gradient(90deg,transparent 0%,#000 5%,#000 95%,transparent 100%);
+  -webkit-mask-image:none;
+  mask-image:none;
 }
 :root[data-theme=performance] .hero-banner{
   background:#111517;

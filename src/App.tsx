@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame,Clock,Download,MapPin} from 'lucide-react';
 import type {BoardData,Catalog,Lang,Localized,Product,ShopInfo} from './types';
 import {defaultSite,demo,demoBoard} from './demo';
@@ -179,7 +179,6 @@ function App(){
   const retrySeen=useRef(0);
   const [expandedCat,setExpandedCat]=useState<string|null>(null);
   const [scrolled,setScrolled]=useState(false);
-  const [heroProgress,setHeroProgress]=useState(0);
   const [fuzzyOpen,setFuzzyOpen]=useState(false);
   const [showSearchFab,setShowSearchFab]=useState(false);
   const searchInputRef=useRef<HTMLInputElement>(null);
@@ -248,7 +247,6 @@ function App(){
       const y=window.scrollY||0;
       const next=y>12;
       if(next!==lastScrolled){lastScrolled=next;setScrolled(next)}
-      if(view==='home')setHeroProgress(Math.min(1,Math.max(0,y/220)));
     };
     const onScroll=()=>{if(!raf)raf=requestAnimationFrame(update)};
     update();
@@ -537,11 +535,6 @@ function App(){
   const hoursSummary=shopHours?(lang==='th'?`จ.–ศ. ${weekdayHours} · ส. ${saturdayHours} · อา. ${sundayHours}`:`Mon–Fri ${weekdayHours} · Sat ${saturdayHours} · Sun ${sundayHours}`):SHOP_HOURS[lang];
   const heroSrc=board.site.heroImageUrl||'/hero-banner.jpg';
   const heroMobileSrc=board.site.heroImageKey&&board.site.heroImageUrl?board.site.heroImageUrl:'/hero-banner-mobile.jpg';
-  const heroStyle={
-    '--hero-img':`url("${board.site.heroImageUrl||'/hero-banner.jpg'}")`,
-    '--hero-shift':`${Math.round(heroProgress*26)}px`,
-    '--hero-opacity':String(Math.max(0.25,1-heroProgress*0.85)),
-  } as CSSProperties;
 
   return <div className="app">
     <header className={'topbar is-slim'+(scrolled?' is-scrolled':'')}>
@@ -583,7 +576,7 @@ function App(){
       </div>
     </header>
     {view==='home'&&<ExplodedHero lang={lang} products={data.products} onBrowse={goCatalog} onOpenSku={sku=>{const product=getCachedCatalogSnapshot()?.products.find(p=>p.sku===sku);if(product)setActive(product);else openSku(sku)}}/>}
-    {view==='home'&&<section className="hero-banner" style={heroStyle} aria-label={board.site.heroTitle[lang]}>
+    {view==='home'&&<section className="hero-banner" aria-label={board.site.heroTitle[lang]}>
       <HeroArtwork
         key={heroSrc+'|'+heroMobileSrc+'|'+(board.site.heroImageKey||'')+'|'+(boardInitial?'pending':'ready')}
         pending={boardInitial}
