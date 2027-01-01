@@ -1,4 +1,5 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
+import {flushSync} from 'react-dom';
 import {Search,SlidersHorizontal,Menu,X,ChevronDown,ChevronRight,Sun,Moon,Grid3X3,Package,Plane,Battery,Radio,Car,Settings,Wind,ArrowLeft,ArrowRight,Info,Check,MessageCircle,Phone,MoreVertical,Globe,Camera,Home,LayoutGrid,Flame,Clock,Download,MapPin} from 'lucide-react';
 import type {BoardData,Catalog,Lang,Localized,Product,ShopInfo} from './types';
 import {defaultSite,demo,demoBoard} from './demo';
@@ -181,6 +182,7 @@ function App(){
   const [heroProgress,setHeroProgress]=useState(0);
   const [fuzzyOpen,setFuzzyOpen]=useState(false);
   const [showSearchFab,setShowSearchFab]=useState(false);
+  const [searchFocused,setSearchFocused]=useState(false);
   const searchInputRef=useRef<HTMLInputElement>(null);
   const [fuzzyMeta,setFuzzyMeta]=useState<{ms:number;engine:'wasm'|'js'}>({ms:0,engine:'wasm'});
   const [fuzzyHits,setFuzzyHits]=useState<SearchHit[]>([]);
@@ -284,12 +286,17 @@ function App(){
     return()=>window.removeEventListener('scroll',onScroll);
   },[]);
   const openTopSearch=()=>{
-    primeSearch();
-    setFuzzyOpen(true);
-    setShowSearchFab(false);
-    // Focus synchronously inside the tap gesture so mobile browsers pop the keyboard immediately.
+    // Reveal the input before the browser calculates its keyboard/focus scroll.
+    // Keep all three actions in the tap gesture (required by mobile Safari).
+    flushSync(()=>{
+      setSearchFocused(true);
+      setScrolled(false);
+      setHeroProgress(0);
+      setShowSearchFab(false);
+      setFuzzyOpen(true);
+    });
+    window.scrollTo({top:0,behavior:'instant'});
     searchInputRef.current?.focus({preventScroll:true});
-    window.scrollTo({top:0,behavior:'smooth'});
   };
 
   useEffect(()=>{if(!deepLink.current)return;const product=data.products.find(p=>p.sku===deepLink.current);if(product){deepLink.current=null;setView('catalog');setActive(product)}},[data]);
@@ -543,7 +550,7 @@ function App(){
   } as CSSProperties;
 
   return <div className="app">
-    <header className={'topbar is-slim'+(scrolled?' is-scrolled':'')}>
+    <header className={'topbar is-slim'+(scrolled?' is-scrolled':'')+(searchFocused?' is-search-active':'')}>
       <div className="top-inner">
         <button className="icon-button mobile-menu" onClick={()=>openDrawer('categories')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='categories'} aria-label={w.categories}><Menu/></button>
         <a className="brandmark" href="#" onClick={e=>{e.preventDefault();goHome()}} aria-label="MINI RC home">MINI <span>RC</span></a>
@@ -552,7 +559,7 @@ function App(){
           <button type="button" className={view==='catalog'||view==='combos'?'is-active':''} onClick={goCatalog}><LayoutGrid size={15}/><span>{w.products}</span></button>
         </nav>
         <div className="search-wrap" ref={searchWrapRef}>
-          <label className="search"><Search size={19}/><input ref={searchInputRef} value={q} onFocus={()=>{primeSearch();setFuzzyOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setFuzzyOpen(false);if(e.key==='Enter'){setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);setFuzzyOpen(true);if(e.target.value.trim()&&view!=='catalog')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('');setFuzzyHits([]);setFuzzyOpen(false)}} aria-label={w.clear}><X size={17}/></button>}</label>
+          <label className="search"><Search size={19}/><input ref={searchInputRef} value={q} onFocus={()=>{setSearchFocused(true);primeSearch();setFuzzyOpen(true)}} onBlur={()=>setSearchFocused(false)} onKeyDown={e=>{if(e.key==='Escape')setFuzzyOpen(false);if(e.key==='Enter'){setFuzzyOpen(false);if(q.trim())setView('catalog')}}} onChange={e=>{setPage(1);setQ(e.target.value);setFuzzyOpen(true);if(e.target.value.trim()&&view!=='catalog')setView('catalog')}} placeholder={w.search} aria-label={w.search}/>{q&&<button className="icon-button" onClick={()=>{setPage(1);setQ('');setFuzzyHits([]);setFuzzyOpen(false)}} aria-label={w.clear}><X size={17}/></button>}</label>
           {fuzzyOpen&&q.trim()&&fuzzyHits.length>0&&<div className="fuzzy-dropdown" role="listbox" aria-label={lang==='th'?'ผลลัพธ์แนะนำ':'Suggested products'}>
             <div className="fuzzy-head"><span>{lang==='th'?'ค้นหาด่วน (พิมพ์ผิดได้)':'Instant fuzzy search'}</span><small>{fuzzyMeta.engine==='wasm'?'Rust/WASM':'JS'} · {fuzzyMeta.ms} ms</small></div>
             {fuzzyHits.map(hit=><button key={hit.id} type="button" role="option" className="fuzzy-item" onClick={()=>{setFuzzyOpen(false);openSku(hit.sku)}}>
@@ -681,7 +688,7 @@ function App(){
     {view==='home'&&pinnedOpen&&pinnedPosts.length>0&&!active&&!nav.boardPost&&<PinnedAnnouncement posts={pinnedPosts} lang={lang} onClose={()=>setPinnedOpen(false)} onRead={p=>{setPinnedOpen(false);nav.setActivePost(p)}}/>}
     <dialog className="detail-dialog" ref={dialog} onCancel={e=>{e.preventDefault();setActive(null)}} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang} full={nav.galleryFull} onFullChange={nav.setGalleryFull} initialIndex={galleryState.sku===active.sku?galleryState.index:0} onIndexChange={i=>{if(latestSession.current.productSku===active.sku)latestSession.current.galleryIndex=i;setGalleryState(v=>v.sku===active.sku&&v.index===i?v:{sku:active.sku,index:i})}}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact info={shopContact}/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
 
-    {showSearchFab&&!drawer&&!active&&!captureProduct&&!nav.boardPost&&<button type="button" className="mobile-search-fab" onClick={openTopSearch} aria-label={w.search} title={w.search}><Search size={23}/></button>}
+    {showSearchFab&&!searchFocused&&!drawer&&!active&&!captureProduct&&!nav.boardPost&&<button type="button" className="mobile-search-fab" onClick={openTopSearch} aria-label={w.search} title={w.search}><Search size={23}/></button>}
 
     {captureProduct&&<ShareCard
       product={captureProduct}
