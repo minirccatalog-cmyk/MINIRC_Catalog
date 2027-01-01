@@ -1,8 +1,16 @@
 <script lang="ts">
-  import { Database, Image, RefreshCw, CloudUpload } from '@lucide/svelte';
+  import { Database, Image, RefreshCw, CloudUpload, Clock } from '@lucide/svelte';
   import { formatBytes, rpc } from './api';
 
-  let { onToast }: { onToast: (msg: string, isErr?: boolean) => void } = $props();
+  let {
+    onToast,
+    syncStatus = null,
+    nextSyncText = '',
+  }: {
+    onToast: (msg: string, isErr?: boolean) => void;
+    syncStatus?: any;
+    nextSyncText?: string;
+  } = $props();
 
   let d1 = $state<any>(null);
   let ik = $state<any>(null);
@@ -12,7 +20,9 @@
   let busy = $state('');
 
   const ikStorageBytes = $derived(Number(ik?.storageBytes ?? ik?.usedBytes ?? 0));
-  const ikStorageLimit = $derived(Number(ik?.storageLimitBytes ?? ik?.limitBytes ?? 3 * 1024 * 1024 * 1024));
+  const ikStorageLimit = $derived(
+    Number(ik?.storageLimitBytes ?? ik?.limitBytes ?? 3 * 1024 * 1024 * 1024)
+  );
   const ikPct = $derived(
     ikStorageLimit > 0 ? Math.min(100, Math.round((ikStorageBytes / ikStorageLimit) * 1000) / 10) : 0
   );
@@ -20,9 +30,9 @@
   const ikBandwidthLimit = $derived(Number(ik?.bandwidthLimitBytes ?? 20 * 1024 * 1024 * 1024));
   const ikTotalFiles = $derived(
     ik
-      ? (Number(ik.imagekitProductImages || 0) +
+      ? Number(ik.imagekitProductImages || 0) +
           Number(ik.boardImages || 0) +
-          Number(ik.heroImages || 0))
+          Number(ik.heroImages || 0)
       : null
   );
 
@@ -41,6 +51,7 @@
     const m = mins % 60;
     return h > 0 ? `${h} ชม. ${m} นาที` : `${m} นาที`;
   });
+  const versionText = $derived(d1?.revision ?? syncStatus?.revision ?? null);
 
   async function refresh() {
     loading = true;
@@ -52,10 +63,12 @@
         rpc('adminImageKitUsage'),
       ]);
       if (d1Res.status === 'fulfilled') d1 = d1Res.value;
-      else d1Error = String((d1Res.reason as Error)?.message || d1Res.reason || 'โหลดสถานะ D1 ไม่สำเร็จ');
+      else
+        d1Error = String((d1Res.reason as Error)?.message || d1Res.reason || 'โหลดสถานะฐานข้อมูลไม่สำเร็จ');
 
       if (ikRes.status === 'fulfilled') ik = ikRes.value;
-      else ikError = String((ikRes.reason as Error)?.message || ikRes.reason || 'โหลดข้อมูล ImageKit ไม่สำเร็จ');
+      else
+        ikError = String((ikRes.reason as Error)?.message || ikRes.reason || 'โหลดพื้นที่เก็บรูปภาพไม่สำเร็จ');
     } finally {
       loading = false;
     }
@@ -81,25 +94,57 @@
 
 <div class="adm-head">
   <div>
-    <h1>ระบบซิงก์ & โควตา</h1>
-    <p>ตรวจสอบสถานะฐานข้อมูล D1, พื้นที่รูป ImageKit, และสั่งสร้าง Snapshot / ซิงก์ Google Sheet</p>
+    <h1>สำรองข้อมูล & พื้นที่ใช้งาน</h1>
+    <p>ดูสถานะฐานข้อมูล พื้นที่เก็บรูปภาพ และสั่งอัปเดตหน้าร้านหรือสำรองข้อมูลไป Google Sheet</p>
   </div>
-  <button type="button" disabled={loading || !!busy} onclick={refresh} style="display:inline-flex;align-items:center;gap:7px">
+  <button
+    type="button"
+    disabled={loading || !!busy}
+    onclick={refresh}
+    style="display:inline-flex;align-items:center;gap:7px"
+  >
     <RefreshCw size={15} />
-    <span>{loading ? 'กำลังโหลด…' : 'รีเฟรชสถานะ'}</span>
+    <span>{loading ? 'กำลังโหลด…' : 'รีเฟรชข้อมูล'}</span>
   </button>
 </div>
+
+{#if syncStatus?.dirty}
+  <div
+    class="adm-card"
+    style="margin-bottom:14px;border-color:rgba(245,184,70,.42);background:rgba(245,184,70,.08);flex-direction:row;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"
+  >
+    <div style="display:flex;align-items:center;gap:10px">
+      <Clock size={18} style="color:var(--warn);flex:none" />
+      <div>
+        <strong style="color:#ffe09c">มีการแก้ไขที่รอสำรองไป Google Sheet</strong>
+        <div class="subtle">
+          ระบบจะสำรองให้อัตโนมัติในอีก <strong style="color:var(--text)">{nextSyncText || '—'}</strong> นาที หรือกดสำรองทันทีด้านล่างได้เลย
+        </div>
+      </div>
+    </div>
+    <button
+      type="button"
+      class="primary"
+      disabled={!!busy}
+      onclick={() => runAction('adminSync', 'สำรองข้อมูลสินค้าไป Google Sheet ')}
+      style="display:inline-flex;align-items:center;gap:6px"
+    >
+      <RefreshCw size={14} />
+      <span>{busy === 'adminSync' ? 'กำลังสำรอง…' : 'สำรองตอนนี้เลย'}</span>
+    </button>
+  </div>
+{/if}
 
 <div class="adm-grid-2" style="margin-bottom:14px">
   <div class="adm-card">
     <div style="display:flex;align-items:center;gap:8px">
       <Database size={18} style="color:var(--accent)" />
-      <strong>Cloudflare D1 Status</strong>
+      <strong>ฐานข้อมูลหลักของร้าน</strong>
       <span
         class={'adm-badge ' + (d1Healthy ? 'ok' : d1Error || d1?.status === 'quota_exceeded' ? 'err' : d1 ? 'warn' : '')}
         style="margin-left:auto"
       >
-        {d1Healthy ? 'พร้อมใช้งาน' : d1?.status === 'quota_exceeded' ? 'เกินโควตารายวัน' : d1Error ? 'เชื่อมต่อไม่ได้' : loading ? 'กำลังตรวจ…' : 'ตรวจสอบ'}
+        {d1Healthy ? 'ปกติ' : d1?.status === 'quota_exceeded' ? 'เต็มโควตาวันนี้' : d1Error ? 'เชื่อมต่อไม่ได้' : loading ? 'กำลังตรวจ…' : 'กำลังตรวจสอบ'}
       </span>
     </div>
     {#if d1Error}
@@ -107,23 +152,25 @@
     {:else}
       <div class="adm-donut-card">
         <div class="adm-donut" style={`--pct:${d1Pct};--donut-color:${d1Pct > 80 ? '#f08080' : '#f57825'}`}>
-          <div class="adm-donut-hole">{d1Reads != null ? `${d1Pct}%` : d1Healthy ? 'OK' : '—'}</div>
+          <div class="adm-donut-hole">{d1Reads != null ? `${d1Pct}%` : d1Healthy ? 'ปกติ' : '—'}</div>
         </div>
         <div style="display:grid;gap:4px">
-          <div class="subtle">
-            Revision: <strong style="color:var(--text)">{d1?.revision != null ? `R${d1.revision}` : '—'}</strong>
-          </div>
+          {#if versionText != null}
+            <div class="subtle">
+              เวอร์ชันข้อมูลล่าสุด: <strong style="color:var(--text)">ชุดที่ {versionText}</strong>
+            </div>
+          {/if}
           <div class="subtle">
             ขนาดฐานข้อมูล: <strong style="color:var(--text)">{d1?.sizeBytes != null ? formatBytes(Number(d1.sizeBytes)) : '—'}</strong>
           </div>
           <div class="subtle">
-            Daily Reads:
+            ยอดเปิดดูข้อมูลวันนี้:
             <strong style="color:var(--text)">
-              {d1Reads != null ? `${Number(d1Reads).toLocaleString()} / ${d1ReadLimit.toLocaleString()}` : 'ต้องตั้ง CF_API_TOKEN'}
+              {d1Reads != null ? `${Number(d1Reads).toLocaleString()} / ${d1ReadLimit.toLocaleString()} ครั้ง` : '—'}
             </strong>
           </div>
           <div class="subtle">
-            รีเซ็ตโควตาใน: <strong style="color:var(--text)">{d1ResetText}</strong>
+            รีเซ็ตยอดใช้งานใน: <strong style="color:var(--text)">{d1ResetText}</strong>
           </div>
         </div>
       </div>
@@ -133,9 +180,9 @@
   <div class="adm-card">
     <div style="display:flex;align-items:center;gap:8px">
       <Image size={18} style="color:#5cd085" />
-      <strong>ImageKit Storage</strong>
+      <strong>พื้นที่เก็บรูปภาพ (ImageKit)</strong>
       <span class={'adm-badge ' + (ik ? 'ok' : ikError ? 'err' : '')} style="margin-left:auto">
-        {ikTotalFiles != null ? `${ikTotalFiles.toLocaleString()} ไฟล์` : ikError ? 'เชื่อมต่อไม่ได้' : '—'}
+        {ikTotalFiles != null ? `${ikTotalFiles.toLocaleString()} รูป` : ikError ? 'เชื่อมต่อไม่ได้' : '—'}
       </span>
     </div>
     {#if ikError}
@@ -147,19 +194,19 @@
         </div>
         <div style="display:grid;gap:4px">
           <div class="subtle">
-            พื้นที่ที่ใช้: <strong style="color:var(--text)">{formatBytes(ikStorageBytes)} / {formatBytes(ikStorageLimit)}</strong>
+            พื้นที่ที่ใช้ไป: <strong style="color:var(--text)">{formatBytes(ikStorageBytes)} / {formatBytes(ikStorageLimit)}</strong>
           </div>
           <div class="subtle">
-            Bandwidth เดือนนี้: <strong style="color:var(--text)">{formatBytes(ikBandwidthBytes)} / {formatBytes(ikBandwidthLimit)}</strong>
+            ปริมาณโหลดรูปเดือนนี้: <strong style="color:var(--text)">{formatBytes(ikBandwidthBytes)} / {formatBytes(ikBandwidthLimit)}</strong>
           </div>
           <div class="subtle">
-            รูปสินค้า (ImageKit): <strong style="color:var(--text)">{ik?.imagekitProductImages ?? '—'}</strong>
+            รูปสินค้าทั้งหมด: <strong style="color:var(--text)">{ik?.imagekitProductImages ?? '—'} รูป</strong>
             {#if ik?.externalProductImages > 0}
-              <span style="color:var(--warn)"> (ภายนอก {ik.externalProductImages})</span>
+              <span style="color:var(--warn)"> (ลิงก์นอก {ik.externalProductImages})</span>
             {/if}
           </div>
           <div class="subtle">
-            รูปกระดานอัปเดต: <strong style="color:var(--text)">{ik?.boardImages ?? '—'}</strong>
+            รูปกระดานอัปเดต: <strong style="color:var(--text)">{ik?.boardImages ?? '—'} รูป</strong>
           </div>
         </div>
       </div>
@@ -168,38 +215,39 @@
 </div>
 
 <div class="adm-card">
-  <strong>คำสั่งซิงก์และจัดการแคช</strong>
+  <strong>อัปเดตหน้าร้านและสำรองข้อมูล</strong>
   <div style="display:flex;gap:10px;flex-wrap:wrap">
     <button
       type="button"
       class="primary"
       disabled={!!busy}
-      onclick={() => runAction('adminRebuildSnapshot', 'สร้าง Snapshot ใหม่')}
+      onclick={() => runAction('adminRebuildSnapshot', 'อัปเดตหน้าร้าน')}
       style="display:inline-flex;align-items:center;gap:7px"
     >
       <CloudUpload size={16} />
-      <span>{busy === 'adminRebuildSnapshot' ? 'กำลังสร้าง…' : 'Rebuild Snapshot (KV)'}</span>
+      <span>{busy === 'adminRebuildSnapshot' ? 'กำลังอัปเดต…' : 'อัปเดตหน้าร้านทันที'}</span>
     </button>
     <button
       type="button"
       disabled={!!busy}
-      onclick={() => runAction('adminSync', 'ซิงก์สินค้าไป Google Sheet ')}
+      onclick={() => runAction('adminSync', 'สำรองข้อมูลสินค้าไป Google Sheet ')}
       style="display:inline-flex;align-items:center;gap:7px"
     >
       <RefreshCw size={15} />
-      <span>{busy === 'adminSync' ? 'กำลังซิงก์…' : 'Sync สินค้าไป Sheet'}</span>
+      <span>{busy === 'adminSync' ? 'กำลังสำรอง…' : 'สำรองสินค้าไป Google Sheet'}</span>
     </button>
     <button
       type="button"
       disabled={!!busy}
-      onclick={() => runAction('adminBoardSync', 'ซิงก์กระดานอัปเดตไป Sheet ')}
+      onclick={() => runAction('adminBoardSync', 'สำรองประกาศไป Google Sheet ')}
       style="display:inline-flex;align-items:center;gap:7px"
     >
       <RefreshCw size={15} />
-      <span>{busy === 'adminBoardSync' ? 'กำลังซิงก์…' : 'Sync กระดานอัปเดต'}</span>
+      <span>{busy === 'adminBoardSync' ? 'กำลังสำรอง…' : 'สำรองประกาศไป Google Sheet'}</span>
     </button>
   </div>
   <p class="subtle">
-    ทุกครั้งที่แก้สินค้าหรือประกาศ ระบบจะซิงก์ให้เบื้องหลังอัตโนมัติ ปุ่มด้านบนใช้สำหรับบังคับอัปเดตทันทีเมื่อจำเป็น
+    • <strong>อัปเดตหน้าร้านทันที</strong>: ใช้เมื่อแก้ข้อมูลแล้วอยากให้ลูกค้าเห็นข้อมูลใหม่บนเว็บทันที<br />
+    • <strong>สำรองสินค้า / ประกาศไป Google Sheet</strong>: ระบบสำรองให้อัตโนมัติทุกต้นชั่วโมง กดปุ่มนี้เฉพาะเมื่อต้องการสำรองเดี๋ยวนี้
   </p>
 </div>

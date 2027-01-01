@@ -34,6 +34,22 @@
   let brandCounts = $state<Record<string, number>>({});
   let totalProducts = $state(0);
   let syncStatus = $state<any>(null);
+  let nextSyncText = $state('');
+
+  $effect(() => {
+    const updateCountdown = () => {
+      const now = new Date();
+      const next = new Date(now);
+      next.setMinutes(60, 0, 0);
+      const sec = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      nextSyncText = `${mm}:${ss}`;
+    };
+    updateCountdown();
+    const t = setInterval(updateCountdown, 1000);
+    return () => clearInterval(t);
+  });
 
   function showToast(msg: string, isErr = false) {
     toast = { msg, isErr };
@@ -168,20 +184,26 @@
       <Menu size={20} />
     </button>
     <div class="adm-logo">MINI <span>RC</span></div>
-    <span class="adm-header-badge">ADMIN · SVELTE 5</span>
+    <span class="adm-header-badge">ระบบจัดการร้าน</span>
     <div class="adm-header-right">
-      <span class="adm-status-pill">
+      <button
+        type="button"
+        class="adm-status-pill"
+        onclick={() => go('sync')}
+        title="คลิกเพื่อดูรายละเอียดและกดสำรองข้อมูลทันที"
+        style="cursor:pointer"
+      >
         <span class={'adm-dot' + (syncStatus?.error ? ' err' : syncStatus?.dirty ? ' dirty' : '')}></span>
         <span>
           {syncStatus?.error
-            ? 'ซิงค์มีปัญหา'
+            ? 'สำรองข้อมูลมีปัญหา'
             : syncStatus?.dirty
-              ? 'รอซิงก์ Sheet'
+              ? `รอสำรองอัตโนมัติ (${nextSyncText})`
               : syncStatus?.revision
-                ? `R${syncStatus.revision} พร้อมใช้`
+                ? `อัปเดตล่าสุดแล้ว`
                 : 'พร้อมใช้งาน'}
         </span>
-      </span>
+      </button>
     </div>
   </header>
 
@@ -239,14 +261,14 @@
       </div>
 
       <div class="adm-nav-group">
-        <div class="adm-nav-group-label">ระบบ & โควตา</div>
+        <div class="adm-nav-group-label">ระบบและพื้นที่เก็บข้อมูล</div>
         <button
           type="button"
           class={'adm-nav-item' + (activeView === 'sync' ? ' is-active' : '')}
           onclick={() => go('sync')}
         >
           <Database size={17} />
-          <span>ซิงก์ · D1 · รูปภาพ</span>
+          <span>สำรองข้อมูล & พื้นที่</span>
         </button>
       </div>
 
@@ -304,7 +326,7 @@
       {:else if activeView === 'shopInfo'}
         <ShopInfoView onToast={showToast} />
       {:else}
-        <SyncMediaView onToast={showToast} />
+        <SyncMediaView onToast={showToast} {syncStatus} {nextSyncText} />
       {/if}
     </main>
   </div>
