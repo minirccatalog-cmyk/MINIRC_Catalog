@@ -172,21 +172,33 @@ export default {scheduled(event,env,ctx){queueSnapshot(ctx,env,'all')},async fet
    const host=target.hostname.replace(/^www\./i,'').toLowerCase();
    const allowed=/^(?:(?:vt|vm|m)\.)?tiktok\.com$|^(?:(?:m|web)\.)?facebook\.com$|^fb\.watch$/;
    if(!allowed.test(host))return json({error:'Unsupported host'},400);
-   const cacheKey=new Request(url.origin+'/api/resolve-media?url='+encodeURIComponent(target.href),{method:'GET'});
+   const cacheKey=new Request(url.origin+'/api/resolve-media?v=2&url='+encodeURIComponent(target.href),{method:'GET'});
    if(typeof caches!=='undefined'){const hit=await caches.default.match(cacheKey);if(hit)return hit}
    let resolvedUrl=target.href;
    try{
-    const res=await fetch(target.href,{
-     method:'GET',
-     redirect:'follow',
-     headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36','Accept':'text/html,application/xhtml+xml'},
-     signal:AbortSignal.timeout(6000)
-    });
-    if(res.url&&/^https?:\/\//i.test(res.url))resolvedUrl=res.url;
-    if(/\/share\/|fb\.watch/i.test(resolvedUrl)){
-     const html=await res.text().catch(()=>'');
-     const og=html.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i)||html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i);
-     if(og&&/^https?:\/\//i.test(og[1]))resolvedUrl=og[1].replace(/&amp;/g,'&');
+    // Follow up to 4 redirects manually with a lightweight User-Agent so Facebook share/v and TikTok short links
+    // reveal their canonical Location header without hitting bot/login HTML walls.
+    let cur=target.href;
+    for(let hop=0;hop<4;hop++){
+     const res=await fetch(cur,{
+      method:'GET',
+      redirect:'manual',
+      headers:{'User-Agent':'curl/8.0.0','Accept':'*/*'},
+      signal:AbortSignal.timeout(5000)
+     });
+     const loc=res.headers.get('location');
+     if(loc&&res.status>=300&&res.status<400){
+      cur=new URL(loc,cur).href;
+      resolvedUrl=cur;
+      if(!/\/share\/|fb\.watch|vt\.tiktok|vm\.tiktok/i.test(cur))break;
+      continue;
+     }
+     if(/\/share\/|fb\.watch/i.test(cur)){
+      const html=await res.text().catch(()=>'');
+      const og=html.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i)||html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i);
+      if(og&&/^https?:\/\//i.test(og[1]))resolvedUrl=og[1].replace(/&amp;/g,'&');
+     }
+     break;
     }
    }catch{}
    // Clean Facebook host and tracking params that break plugins/video.php
@@ -199,7 +211,7 @@ export default {scheduled(event,env,ctx){queueSnapshot(ctx,env,'all')},async fet
     }
    }catch{}
    const mTik=resolvedUrl.match(/\/video\/(\d{10,25})/);
-   const isFbVideo=/fb\.watch|\/(videos|reel|watch)\b|[?&]v=\d+/i.test(resolvedUrl);
+   const isFbVideo=/fb\.watch|\/(videos|reel|watch)\b|\/share\/[vr]\//i.test(resolvedUrl)||/[?&]v=\d+/i.test(resolvedUrl);
    const out=new Response(JSON.stringify({resolvedUrl,tiktokId:mTik?mTik[1]:null,isFbVideo}),{
     status:200,
     headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=3600'}
