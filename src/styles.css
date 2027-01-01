@@ -619,16 +619,22 @@ dialog[open]::backdrop{animation:ui-backdrop-in var(--t-med) var(--ease-out) bot
 .detail-video .board-media-embed-wrap{border-radius:8px;overflow:hidden;border:1px solid var(--line)}
 
 /* Mobile Floating Search FAB (scrolls back up & focuses top search bar) */
+@media(max-width:720px){
+  html:has(.topbar.is-search-returning),html:has(.topbar.is-search-opening){overflow-anchor:none}
+}
 .mobile-search-fab{display:none}
 @media(max-width:720px){
   .topbar.is-slim .search-wrap{
     max-height:60px;opacity:1;overflow:visible;
     transition:max-height 220ms cubic-bezier(.22,1,.36,1),opacity 180ms ease,margin 220ms ease;
   }
-  .topbar.is-slim.is-scrolled:not(.is-search-active) .search-wrap{
+  .topbar.is-slim.is-search-returning .search-wrap,
+  .topbar.is-slim.is-scrolled:not(.is-search-active):not(.is-search-opening) .search-wrap{
     max-height:0;opacity:0;overflow:hidden;margin:0!important;padding:0!important;pointer-events:none;
   }
-  .topbar.is-slim.is-scrolled:not(.is-search-active) .top-inner{row-gap:6px;padding-bottom:8px}
+  .topbar.is-slim.is-search-returning .top-inner,
+  .topbar.is-slim.is-scrolled:not(.is-search-active):not(.is-search-opening) .top-inner{row-gap:6px;padding-bottom:8px}
+  .topbar.is-slim.is-search-opening .search-wrap{overflow:hidden;pointer-events:none}
   .topbar.is-slim.is-search-active .search-wrap{
     max-height:60px;opacity:1;overflow:visible;pointer-events:auto;transition:none;
   }

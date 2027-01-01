@@ -183,6 +183,8 @@ function App(){
   const [fuzzyOpen,setFuzzyOpen]=useState(false);
   const [showSearchFab,setShowSearchFab]=useState(false);
   const [searchFocused,setSearchFocused]=useState(false);
+  const [searchReturnPhase,setSearchReturnPhase]=useState<'idle'|'scrolling'|'opening'>('idle');
+  const searchReturnCancelRef=useRef<(()=>void)|null>(null);
   const searchInputRef=useRef<HTMLInputElement>(null);
   const [fuzzyMeta,setFuzzyMeta]=useState<{ms:number;engine:'wasm'|'js'}>({ms:0,engine:'wasm'});
   const [fuzzyHits,setFuzzyHits]=useState<SearchHit[]>([]);
@@ -285,18 +287,64 @@ function App(){
     window.addEventListener('scroll',onScroll,{passive:true});
     return()=>window.removeEventListener('scroll',onScroll);
   },[]);
+  useEffect(()=>()=>searchReturnCancelRef.current?.(),[view]);
   const openTopSearch=()=>{
-    // Reveal the input before the browser calculates its keyboard/focus scroll.
-    // Keep all three actions in the tap gesture (required by mobile Safari).
-    flushSync(()=>{
-      setSearchFocused(true);
-      setScrolled(false);
-      setHeroProgress(0);
-      setShowSearchFab(false);
-      setFuzzyOpen(true);
-    });
-    window.scrollTo({top:0,behavior:'instant'});
-    searchInputRef.current?.focus({preventScroll:true});
+    if(searchReturnCancelRef.current)return;
+    const input=searchInputRef.current;
+    const wrap=searchWrapRef.current;
+    if(!input||!wrap)return;
+    const finish=()=>{
+      flushSync(()=>{
+        setSearchReturnPhase('idle');
+        setSearchFocused(true);
+        setScrolled(false);
+        setHeroProgress(0);
+        setShowSearchFab(false);
+        setFuzzyOpen(true);
+      });
+      input.focus({preventScroll:true});
+    };
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      window.scrollTo({top:0,behavior:'instant'});
+      finish();
+      return;
+    }
+    // Keep the header collapsed while the browser scrolls. Opening it during
+    // the smooth scroll changes layout; focusing it early competes with the IME.
+    flushSync(()=>{setSearchReturnPhase('scrolling');setFuzzyOpen(false)});
+    let raf=0,topFrames=0,openingAt=0;
+    const started=performance.now();
+    const interrupts=['pointerdown','touchstart','wheel','keydown'] as const;
+    const cleanup=()=>{
+      if(raf)cancelAnimationFrame(raf);
+      for(const event of interrupts)window.removeEventListener(event,cancel,true);
+      searchReturnCancelRef.current=null;
+    };
+    const cancel=()=>{cleanup();setSearchReturnPhase('idle')};
+    searchReturnCancelRef.current=cancel;
+    for(const event of interrupts)window.addEventListener(event,cancel,{capture:true,passive:true});
+    const step=(now:number)=>{
+      if(!input.isConnected||!wrap.isConnected){cancel();return}
+      if(!openingAt){
+        topFrames=window.scrollY<=1?topFrames+1:0;
+        if(topFrames>=2){
+          openingAt=now;
+          flushSync(()=>{setScrolled(false);setHeroProgress(0);setSearchReturnPhase('opening')});
+          // Wait for actual CSS reveal before focusing the field.
+        }else if(now-started>2500){cancel();return}
+      }else{
+        const css=getComputedStyle(wrap);
+        if(Number(css.opacity)>=.999&&parseFloat(css.maxHeight)>=59.5&&wrap.getBoundingClientRect().height>20){
+          cleanup();
+          finish();
+          return;
+        }
+        if(now-openingAt>800){cancel();return}
+      }
+      raf=requestAnimationFrame(step);
+    };
+    window.scrollTo({top:0,behavior:'smooth'});
+    raf=requestAnimationFrame(step);
   };
 
   useEffect(()=>{if(!deepLink.current)return;const product=data.products.find(p=>p.sku===deepLink.current);if(product){deepLink.current=null;setView('catalog');setActive(product)}},[data]);
@@ -550,7 +598,7 @@ function App(){
   } as CSSProperties;
 
   return <div className="app">
-    <header className={'topbar is-slim'+(scrolled?' is-scrolled':'')+(searchFocused?' is-search-active':'')}>
+    <header className={'topbar is-slim'+(scrolled?' is-scrolled':'')+(searchFocused?' is-search-active':'')+(searchReturnPhase==='scrolling'?' is-search-returning':searchReturnPhase==='opening'?' is-search-opening':'')}>
       <div className="top-inner">
         <button className="icon-button mobile-menu" onClick={()=>openDrawer('categories')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='categories'} aria-label={w.categories}><Menu/></button>
         <a className="brandmark" href="#" onClick={e=>{e.preventDefault();goHome()}} aria-label="MINI RC home">MINI <span>RC</span></a>
@@ -688,7 +736,7 @@ function App(){
     {view==='home'&&pinnedOpen&&pinnedPosts.length>0&&!active&&!nav.boardPost&&<PinnedAnnouncement posts={pinnedPosts} lang={lang} onClose={()=>setPinnedOpen(false)} onRead={p=>{setPinnedOpen(false);nav.setActivePost(p)}}/>}
     <dialog className="detail-dialog" ref={dialog} onCancel={e=>{e.preventDefault();setActive(null)}} onClick={e=>{if(e.target===dialog.current)setActive(null)}}>{active&&<div className="detail"><button className="detail-close icon-button" onClick={()=>setActive(null)} aria-label={w.close}><X size={23}/></button><Gallery key={active.id} p={active} lang={lang} full={nav.galleryFull} onFullChange={nav.setGalleryFull} initialIndex={galleryState.sku===active.sku?galleryState.index:0} onIndexChange={i=>{if(latestSession.current.productSku===active.sku)latestSession.current.galleryIndex=i;setGalleryState(v=>v.sku===active.sku&&v.index===i?v:{sku:active.sku,index:i})}}/><div className="detail-info"><div className="sku">{active.sku} · {categoryName(active.category)}</div><h2>{active.name[lang]}</h2><div className="detail-price">{money(active,lang,w.contact)}</div><div className="capture-row"><button type="button" className="primary capture-btn" onClick={()=>setCaptureProduct(active)}><Camera size={18}/>{w.capture}</button></div><div className="detail-contact"><ContactLinks lang={lang} compact info={shopContact}/></div><button className="share-product" onClick={()=>shareProduct(active)}>{w.share}</button>{shareStatus&&<p className="share-result" role="status">{shareStatus}</p>}<div className="detail-availability"><Check size={16}/>{status(active)}</div><p>{active.description[lang]}</p><h3>{w.specs}</h3><dl>{active.brand&&<div><dt>{w.brand}</dt><dd>{active.brand}</dd></div>}{active.specs.map((s,i)=><div key={i}><dt>{s.label[lang]}</dt><dd>{s.value[lang]}</dd></div>)}</dl></div></div>}</dialog>
 
-    {showSearchFab&&!searchFocused&&!drawer&&!active&&!captureProduct&&!nav.boardPost&&<button type="button" className="mobile-search-fab" onClick={openTopSearch} aria-label={w.search} title={w.search}><Search size={23}/></button>}
+    {showSearchFab&&!searchFocused&&searchReturnPhase==='idle'&&!drawer&&!active&&!captureProduct&&!nav.boardPost&&<button type="button" className="mobile-search-fab" onClick={openTopSearch} aria-label={w.search} title={w.search}><Search size={23}/></button>}
 
     {captureProduct&&<ShareCard
       product={captureProduct}
