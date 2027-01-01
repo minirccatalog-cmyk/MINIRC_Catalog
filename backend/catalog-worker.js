@@ -164,6 +164,36 @@ export default {scheduled(event,env,ctx){queueSnapshot(ctx,env,'all')},async fet
  if(url.pathname==='/api/d1-health'&&request.method==='GET'){
   try{return await d1Health(env)}catch{return json({status:'error',error:'Health check unavailable'},503)}
  }
+ if(url.pathname==='/api/resolve-media'&&request.method==='GET'){
+  try{
+   const raw=String(url.searchParams.get('url')||'').trim();
+   let target;try{target=new URL(raw)}catch{return json({error:'Invalid URL'},400)}
+   if(target.protocol!=='https:'&&target.protocol!=='http:')return json({error:'Invalid protocol'},400);
+   const host=target.hostname.replace(/^www\./i,'').toLowerCase();
+   const allowed=/^(?:(?:vt|vm|m)\.)?tiktok\.com$|^(?:(?:m|web)\.)?facebook\.com$|^fb\.watch$/;
+   if(!allowed.test(host))return json({error:'Unsupported host'},400);
+   const cacheKey=new Request(url.origin+'/api/resolve-media?url='+encodeURIComponent(target.href),{method:'GET'});
+   if(typeof caches!=='undefined'){const hit=await caches.default.match(cacheKey);if(hit)return hit}
+   let resolvedUrl=target.href;
+   try{
+    const res=await fetch(target.href,{
+     method:'GET',
+     redirect:'follow',
+     headers:{'User-Agent':'Mozilla/5.0 (compatible; MiniRcBot/1.0)'},
+     signal:AbortSignal.timeout(6000)
+    });
+    if(res.url&&/^https?:\/\//i.test(res.url))resolvedUrl=res.url;
+   }catch{}
+   const mTik=resolvedUrl.match(/\/video\/(\d{10,25})/);
+   const isFbVideo=/fb\.watch|\/(videos|reel|watch)\b|[?&]v=\d+/i.test(resolvedUrl);
+   const out=new Response(JSON.stringify({resolvedUrl,tiktokId:mTik?mTik[1]:null,isFbVideo}),{
+    status:200,
+    headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=86400'}
+   });
+   if(typeof caches!=='undefined')ctx.waitUntil(caches.default.put(cacheKey,out.clone()));
+   return out;
+  }catch{return json({error:'Resolve failed'},502)}
+ }
  if(url.pathname==='/api/search-index'&&request.method==='GET'){
   try{
    const state=await env.DB.prepare('SELECT active_version,revision FROM catalog_state WHERE id=1').first();

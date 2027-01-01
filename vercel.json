@@ -28,6 +28,10 @@
     {
       "source": "/api/board",
       "destination": "https://minirc-api.minirc-catalog.workers.dev/api/board"
+    },
+    {
+      "source": "/api/resolve-media",
+      "destination": "https://minirc-api.minirc-catalog.workers.dev/api/resolve-media"
     }
   ],
   "headers": [

@@ -1,8 +1,8 @@
 export type EmbedInfo =
-  | { type: 'youtube'; id: string; short: boolean; url: string }
-  | { type: 'facebook'; isVideo: boolean; embedUrl: string; url: string }
-  | { type: 'tiktok'; id: string; url: string }
-  | { type: 'link'; label: string; url: string };
+  | { type: 'youtube'; id: string; short: boolean; url: string; needsResolve?: false }
+  | { type: 'facebook'; isVideo: boolean; embedUrl: string; url: string; needsResolve?: boolean }
+  | { type: 'tiktok'; id: string; url: string; needsResolve?: boolean }
+  | { type: 'link'; label: string; url: string; needsResolve?: boolean };
 
 export function parseMediaUrl(raw: string | undefined): EmbedInfo | null {
   if (!raw) return null;
@@ -44,21 +44,28 @@ export function parseMediaUrl(raw: string | undefined): EmbedInfo | null {
     host === 'web.facebook.com' ||
     host === 'fb.watch'
   ) {
+    const isShareLink = host === 'fb.watch' || /\/share\/[vrp]\//i.test(u.pathname);
     const isVideo =
       host === 'fb.watch' ||
       /\/(videos|reel|watch)\b/i.test(u.pathname) ||
+      /\/share\/[vr]\//i.test(u.pathname) ||
       u.searchParams.has('v');
     const encoded = encodeURIComponent(u.href);
     const embedUrl = isVideo
-      ? `https://www.facebook.com/plugins/video.php?href=${encoded}&show_text=false`
+      ? `https://www.facebook.com/plugins/video.php?href=${encoded}&show_text=false&width=500`
       : `https://www.facebook.com/plugins/post.php?href=${encoded}&show_text=true&width=500`;
-    return { type: 'facebook', isVideo, embedUrl, url: u.href };
+    return { type: 'facebook', isVideo, embedUrl, url: u.href, needsResolve: isShareLink };
   }
 
-  if (host === 'tiktok.com' || host === 'm.tiktok.com' || host === 'vm.tiktok.com') {
-    const m = u.pathname.match(/\/video\/(\d+)/);
+  if (
+    host === 'tiktok.com' ||
+    host === 'm.tiktok.com' ||
+    host === 'vm.tiktok.com' ||
+    host === 'vt.tiktok.com'
+  ) {
+    const m = u.pathname.match(/\/video\/(\d{10,25})/);
     if (m) return { type: 'tiktok', id: m[1], url: u.href };
-    return { type: 'link', label: 'TikTok', url: u.href };
+    return { type: 'link', label: 'TikTok', url: u.href, needsResolve: true };
   }
 
   return { type: 'link', label: host, url: u.href };
