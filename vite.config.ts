@@ -1,4 +1,15 @@
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { resolve } from 'node:path';
-export default defineConfig({ plugins: [react()], build: { rollupOptions: { input: { catalog: resolve(process.cwd(),'index.html'), admin: resolve(process.cwd(),'admin/index.html') } } } });
+
+export default defineConfig({
+  plugins: [svelte()],
+  build: {
+    rollupOptions: {
+      input: {
+        catalog: resolve(process.cwd(), 'index.html'),
+        admin: resolve(process.cwd(), 'admin/index.html'),
+      },
+    },
+  },
+});
