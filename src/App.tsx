@@ -697,7 +697,7 @@ function App(){
           onOpenSku={openSku}
           money={p=>money(p,lang,w.contact)}
           statusLabel={status}
-        /></>:view!=='catalog'?<ShopResources key={view} view={view} lang={lang} lineUrl={shopLineUrl} shopInfo={board.shopInfo} onOpen={goResources} onSearch={searchResourceProduct}/>:<>
+        /></>:view!=='catalog'?<ShopResources key={view} view={view} lang={lang} lineUrl={shopLineUrl} shopInfo={board.shopInfo} theme={theme} onOpen={goResources} onSearch={searchResourceProduct}/>:<>
           <div className="breadcrumbs"><button onClick={goHome}>{w.home}</button><ChevronRight size={13}/><button onClick={clear}>{w.products}</button>{category&&<><ChevronRight size={13}/><span>{categoryName(category)}</span></>}</div>
           <div className="title-row"><h1>{category?categoryName(category):w.all}<i/></h1>{data.demo&&<span className="demo-label"><Info size={15}/>{w.demo}</span>}</div>
           <div className="toolbar" ref={catalogTopRef}><div className="total"><strong>{loading&&!hasLoaded?'…':total}</strong> {w.count}</div><button className="mobile-filter" onClick={()=>openDrawer('filters')} aria-controls="catalog-sidebar" aria-expanded={drawer&&drawerMode==='filters'}><SlidersHorizontal size={17}/>{w.filters}</button>{any&&<button className="toolbar-clear" onClick={clear}>{w.clear}</button>}<div className="sort"><span className="sort-label">{w.sort}</span><AppSelect label={w.sort} value={sort} onChange={v=>{setPage(1);setSort(v as Sort)}} options={[{value:'featured',label:w.featured},{value:'price-asc',label:w.priceAsc},{value:'price-desc',label:w.priceDesc},{value:'name',label:w.name}]}/></div></div>

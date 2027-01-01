@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
-const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
  for(const width of [320,390,768,1440]){
-  const p=await browser.newPage({viewport:{width,height:844},locale:'en-US',permissions:['clipboard-read','clipboard-write']});
-  const errors=[],maps=[];p.on('pageerror',e=>errors.push(e.message));
+  const p=await browser.newPage({viewport:{width,height:844},locale:'en-US',permissions:['clipboard-read','clipboard-write','geolocation'],geolocation:{latitude:13.88,longitude:100.62}});
+  const errors=[],maps=[],tiles=[];p.on('pageerror',e=>errors.push(e.message));
   await p.route('https://maps.google.com/**',async r=>{maps.push(r.request().url());await r.fulfill({contentType:'text/html',body:'<h1>Map fixture</h1>'})});
-  await p.goto('http://127.0.0.1:5178/');
+  await p.route('https://tiles.openfreemap.org/styles/**',r=>{tiles.push(r.request().url());return r.fulfill({json:{version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':'#e6e8e8'}}]},headers:{'access-control-allow-origin':'*'}})});
+  await p.goto(process.env.MINIRC_QA_URL||'http://127.0.0.1:5178/');
+  const close=p.getByRole('button',{name:'Close announcements',exact:true});try{await close.waitFor({state:'visible',timeout:3500});await close.click()}catch(e){if(await p.locator('.pinned-announcement[open]').count())throw e}
   await p.locator('.resource-nav button').first().click();
   assert.equal(await p.locator('.download-card').count(),5);
   await p.getByRole('textbox',{name:'Search downloads'}).fill('Flysky');
@@ -22,6 +24,7 @@ try{
   await p.getByRole('button',{name:'Copied'}).waitFor();
   assert.match(await p.evaluate(()=>navigator.clipboard.readText()),/X2203 KV1450/);
   assert.equal(await p.locator('.combo-card a').first().getAttribute('href'),'https://line.me/R/ti/p/@kcv3426r');
+  assert.equal(tiles.length,0,'Map tiles lazy outside location page');
   await p.locator('.resource-nav button').nth(1).click();
   assert.equal(maps.length,0);
   assert.equal(await p.locator('.footer-resources button').count(),2);
@@ -29,13 +32,33 @@ try{
   assert.equal(await p.locator('.location-card a[href*="google.com/maps"]').count(),2);
   assert.match(await p.locator('.footer-credit').innerText(),/Designed & Developed by PHANToM/);
   assert.match(await p.locator('a',{hasText:'Get directions'}).getAttribute('href'),/destination_place_id=ChIJyZbEQL6C4jARchg9jAin6a4/);
-  await p.getByRole('button',{name:'Show map'}).click();
-  await p.frameLocator('.shop-map-frame').getByText('Map fixture').waitFor();
-  assert.equal(maps.length,1);
+  await p.locator('.shop-mapcn[data-map-ready="true"]').waitFor({timeout:20000});
+  assert.ok(tiles.some(u=>u.endsWith('/positron')));
+  await p.getByRole('button',{name:'MINI RC Shop',exact:true}).click();
+  await p.locator('.mapcn-popup-content').getByText('MINI RC Shop',{exact:true}).waitFor();
+  await p.getByRole('button',{name:'Close shop details'}).click();
+  await p.getByRole('button',{name:'Zoom in',exact:true}).click();
+  await p.getByRole('button',{name:'Zoom out',exact:true}).click();
+  await p.getByRole('button',{name:'My location',exact:true}).click();
+  await p.locator('.shop-map-distance').waitFor();
+  assert.match(await p.locator('.shop-map-distance').innerText(),/Straight-line distance/);
+  await p.getByRole('button',{name:'Center on shop'}).click();
+  await p.getByRole('button',{name:'Full screen',exact:true}).click();
+  await p.locator('.shop-mapcn.is-full').waitFor();
+  const full=await p.locator('.shop-mapcn.is-full').boundingBox();assert.ok(Math.abs(full.width-width)<3&&Math.abs(full.height-844)<3&&Math.abs(full.y)<3,'fullscreen sizing');
+  await p.getByRole('button',{name:'Exit full screen'}).click();
+  await p.locator('.shop-mapcn:not(.is-full)').waitFor();
+  await p.locator('.utility-menu summary').click();
+  await p.locator('.utility-popover > button').last().click();
+  await p.waitForFunction(()=>document.documentElement.dataset.theme==='obsidian');
+  await p.waitForFunction(()=>document.querySelector('.shop-mapcn')?.dataset.mapReady==='true');
+  await p.waitForTimeout(500);
+  assert.ok(tiles.some(u=>u.endsWith('/dark')));
+  assert.equal(maps.length,0);
   assert.equal(await p.locator('.footer-contact a[href="tel:+66814452649"]').count(),1);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow at '+width);
   assert.deepEqual(errors,[]);
-  await p.close();
+  console.log('PASS',width,'resource navigation and Mapcn');await p.close();
  }
- console.log('PASS: download search, combo copy and LINE, exact Maps destination, click-to-load map and alternate phone on 320/390/768/1440px.');
+ console.log('PASS: download search, combo copy and LINE, exact Maps destination, lazy Mapcn, theme switch, controls and location and alternate phone on 320/390/768/1440px.');
 }finally{await browser.close()}
