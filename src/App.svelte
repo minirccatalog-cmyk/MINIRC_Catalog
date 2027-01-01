@@ -202,12 +202,27 @@
   };
   const extractSpecPrices = (p: Product): number[] => {
     const nums: number[] = [];
-    for (const s of p.specs || []) {
+    const specs = p.specs || [];
+    for (const s of specs) {
       const txt = `${s.value?.th || ''} ${s.value?.en || ''}`;
       for (const m of txt.matchAll(/฿\s*([0-9][0-9,]*(?:\.[0-9]+)?)/g)) {
         const n = Number(m[1].replace(/,/g, ''));
         if (Number.isFinite(n) && n > 0) nums.push(n);
       }
+    }
+    if (nums.length >= 2) return nums;
+    // Google Sheet strips the "฿" symbol on plain numeric cells (e.g. "฿60" -> "60").
+    if (specs.length >= 2 && /฿/.test(`${p.description?.th || ''} ${p.description?.en || ''}`)) {
+      const plainNums: number[] = [];
+      for (const s of specs) {
+        const th = String(s.value?.th || '').trim();
+        const m = th.match(/^([0-9][0-9,]*(?:\.[0-9]+)?)(?:\s*\([^)]*\))?$/);
+        if (m) {
+          const n = Number(m[1].replace(/,/g, ''));
+          if (Number.isFinite(n) && n > 0) plainNums.push(n);
+        }
+      }
+      if (plainNums.length >= 2) return plainNums;
     }
     return nums;
   };
