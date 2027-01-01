@@ -15,6 +15,7 @@ import ShopResources,{ResourceNav,type ResourceView} from './ShopResources';
 import {useShopHistory} from './useShopHistory';
 import {getCachedCatalogSnapshot,loadCatalogSnapshot,snapshotPage} from './catalogSnapshot';
 import {loadFuzzyWasm,loadSearchIndex,runFuzzySearch,type SearchHit,type SearchItem} from './fuzzySearch';
+import {ENABLE_3D_HERO,ViperJetHero} from './ViperJetHero';
 
 type Theme='liquidglass'|'obsidian';
 const THEME_ORDER:Theme[]=['liquidglass','obsidian'];
@@ -636,7 +637,17 @@ function App(){
         </div>
       </div>
     </header>
-    {view==='home'&&<section className="hero-banner" style={heroStyle} aria-label={board.site.heroTitle[lang]}>
+    {view==='home'&&(ENABLE_3D_HERO?<ViperJetHero
+      lang={lang}
+      hoursSummary={hoursSummary}
+      shopLineId={shopLineId}
+      shopLineUrl={shopLineUrl}
+      shopFacebookName={shopFacebookName}
+      shopFacebookUrl={shopFacebookUrl}
+      facebookIcon={SHOP_FB_ICON}
+      onBrowseCatalog={goCatalog}
+      onOpenSku={(sku)=>openSku(sku)}
+    />:<section className="hero-banner" style={heroStyle} aria-label={board.site.heroTitle[lang]}>
       <HeroArtwork
         key={heroSrc+'|'+heroMobileSrc+'|'+(board.site.heroImageKey||'')+'|'+(boardInitial?'pending':'ready')}
         pending={boardInitial}
@@ -657,7 +668,7 @@ function App(){
           </div>
         </div>
       </div>
-    </section>}
+    </section>)}
 
     <div className={'shell'+(view!=='catalog'&&view!=='combos'?' is-home':'')}>
       <aside key={drawerMode} ref={sidebarRef} id="catalog-sidebar" className={'sidebar drawer-'+drawerMode+(drawer?' is-open':'')} aria-label={drawer&&drawerMode==='categories'?w.categories:w.filters} role={drawer&&mobileWheel?'dialog':undefined} aria-modal={drawer&&mobileWheel?true:undefined}>
