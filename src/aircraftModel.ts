@@ -4,7 +4,7 @@
 export type Vec = [number, number, number];
 export type Part = 'kit'|'motor'|'esc'|'battery'|'servo'|'receiver'|'prop';
 type Face={vertices:Vec[]; color:Vec; center:Vec; normal:Vec};
-type Mesh={part:Part;offset:Vec;anchor:Vec;faces:Face[]};
+export type Mesh={part:Part;offset:Vec;anchor:Vec;faces:Face[]};
 const add=(a:Vec,b:Vec):Vec=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 const sub=(a:Vec,b:Vec):Vec=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const mul=(a:Vec,n:number):Vec=>[a[0]*n,a[1]*n,a[2]*n];
@@ -87,13 +87,16 @@ export function buildAircraft():Mesh[]{
  return meshes;
 }
 export type AnchorMap=Partial<Record<Part,[number,number]>>;
-export function drawAircraft(ctx:CanvasRenderingContext2D,meshes:Mesh[],w:number,h:number,amount:number,yaw:number,pitch:number,selected:Part|null):AnchorMap{
+export type FlightCamera={target:Vec;zoom:number;blend:number;focus:Part|null};
+export function partTarget(meshes:Mesh[],part:Part|null,amount:number):Vec{const m=meshes.find(x=>x.part===part);return m?add(m.anchor,mul(m.offset,amount)):[0,0,0]}
+export const meshSlot=(m:Mesh,index:number)=>m.part==='kit'?['fuselage','wing-left','wing-right','tail-left','tail-right','canopy','fin','landing-gear'][index]||'airframe-'+index:m.part;
+export function drawAircraft(ctx:CanvasRenderingContext2D,meshes:Mesh[],w:number,h:number,amount:number,yaw:number,pitch:number,selected:Part|null,camera:FlightCamera={target:[0,0,0],zoom:1,blend:0,focus:null}):AnchorMap{
  const forward:Vec=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];
  const right:Vec=[Math.cos(yaw),0,-Math.sin(yaw)],up=cross(forward,right);
  const focal=(w>700?9.7:9)*Math.min(w/(6.4+amount*2),h/(4.9+amount*1.15)),dist=10.0;
- const project=(p:Vec):[number,number]=>{const f=focal/(dist-dot(p,forward));return [w/2+dot(p,right)*f,h*.53-dot(p,up)*f]};
+ const project=(p:Vec):[number,number]=>{const pos=sub(p,camera.target);const f=focal*camera.zoom/(dist-dot(pos,forward));return [w/2+dot(pos,right)*f,h*.53-dot(pos,up)*f]};
  const light=norm(add(mul(right,-.6),add(mul(up,.9),mul(forward,.65))));
- const faces:{points:[number,number][];depth:number;color:string}[]=[],anchors:AnchorMap={};
+ const faces:{points:[number,number][];depth:number;color:string;alpha:number}[]=[],anchors:AnchorMap={};
  for(const m of meshes){
   // Internal parts are hidden in the assembled airframe, avoiding bleed-through.
   if(!['kit','prop'].includes(m.part)&&amount<.035)continue;
@@ -105,12 +108,13 @@ export function drawAircraft(ctx:CanvasRenderingContext2D,meshes:Mesh[],w:number
    const spec=Math.pow(Math.max(0,dot(normal,norm(add(light,forward)))),19)*32;
    const highlight=selected===m.part&&amount>.2?12:0;
    const color=f.color.map((c,i)=>Math.min(255,Math.round(c*brightness+spec+(i===0?highlight:0))));
-   faces.push({points:f.vertices.map(p=>project(add(p,off))),depth:dot(add(f.center,off),forward),color:'rgb('+color.join(',')+')'});
+   faces.push({points:f.vertices.map(p=>project(add(p,off))),depth:dot(add(f.center,off),forward),color:'rgb('+color.join(',')+')',alpha:camera.focus&&m.part!==camera.focus?1-.87*camera.blend:1});
   }
  }
  ctx.clearRect(0,0,w,h);
  ctx.save();const shadow=ctx.createRadialGradient(w*.5,h*.79,0,w*.5,h*.79,Math.min(w,h)*.29);shadow.addColorStop(0,'rgba(0,0,0,.43)');shadow.addColorStop(1,'rgba(0,0,0,0)');ctx.translate(w*.5,h*.79);ctx.scale(1.65,.28);ctx.translate(-w*.5,-h*.79);ctx.fillStyle=shadow;ctx.fillRect(0,0,w,h);ctx.restore();
  faces.sort((a,b)=>a.depth-b.depth);
- for(const f of faces){ctx.beginPath();ctx.moveTo(...f.points[0]);for(let i=1;i<f.points.length;i++)ctx.lineTo(...f.points[i]);ctx.closePath();ctx.fillStyle=f.color;ctx.fill();ctx.strokeStyle=f.color;ctx.lineWidth=.45;ctx.stroke()}
+ for(const f of faces){ctx.globalAlpha=f.alpha;ctx.beginPath();ctx.moveTo(...f.points[0]);for(let i=1;i<f.points.length;i++)ctx.lineTo(...f.points[i]);ctx.closePath();ctx.fillStyle=f.color;ctx.fill();ctx.strokeStyle=f.color;ctx.lineWidth=.45;ctx.stroke()}
+ ctx.globalAlpha=1;
  return anchors;
 }

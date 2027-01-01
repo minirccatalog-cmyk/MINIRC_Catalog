@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "assets": {},
+  "references": [
+    {
+      "part": "kit",
+      "sku": "PH254",
+      "name": "Phoenix Model EXTRA NG 60″",
+      "imageUrl": "https://ik.imagekit.io/minirccatalog/tr:w-1200,q-90,f-auto/minirc/products/mrc-168201034db0a385/dd7239d3-f91e-4fcf-8805-9d17f06f2f5a.webp"
+    },
+    {
+      "part": "motor",
+      "sku": "MRC-MOT-2AA382",
+      "name": "X4130",
+      "imageUrl": "https://ik.imagekit.io/minirccatalog/tr:w-1200,q-90,f-auto/minirc/products/mrc-2aa3827590ae1221/5ca6fd52-2f31-431c-8ece-0c68819aba01.webp"
+    },
+    {
+      "part": "prop",
+      "sku": "MRC-PRO-DC224B",
+      "name": "SAIL 15×6",
+      "imageUrl": "https://ik.imagekit.io/minirccatalog/tr:w-1200,q-90,f-auto/minirc/products/mrc-dc224bcb3c7df226/f17fa149-712e-4a2d-967c-01aafe0d75cc.webp"
+    },
+    {
+      "part": "esc",
+      "sku": "MRC-ESC-0E7E2E",
+      "name": "SkyWalker 80A UBEC V2",
+      "imageUrl": "https://ik.imagekit.io/minirccatalog/tr:w-1200,q-90,f-auto/minirc/products/mrc-0e7e2e6af9feb7f0/4e2dde0e-e05a-4736-b919-7938e64a5b42.webp"
+    },
+    {
+      "part": "battery",
+      "sku": "MRC-BAT-ACC476",
+      "name": "VINNER Best 5200mAh 6S 75C",
+      "imageUrl": "https://ik.imagekit.io/minirccatalog/tr:w-1200,q-90,f-auto/minirc/products/mrc-acc476aebd94fdda/f2b05ea6-9c44-46c1-b9c9-23229fe16f79.webp"
+    },
+    {
+      "part": "servo",
+      "sku": "PTK-8862MG-D",
+      "name": "PTK-8862 MG-D",
+      "imageUrl": "https://ik.imagekit.io/minirccatalog/tr:w-1200,q-90,f-auto/minirc/products/bkk-ptk-8862mg-d/PTK-8862MG-D_A5yd_jNcO.webp"
+    },
+    {
+      "part": "receiver",
+      "sku": "MRC-RAD-3FD631",
+      "name": "Beta FPV SuperP 14CH",
+      "imageUrl": "https://ik.imagekit.io/minirccatalog/tr:w-1200,q-90,f-auto/minirc/products/mrc-3fd6314b72d7d6c0/d9828b8f-a904-4303-93ff-c4692ad7888b.webp"
+    }
+  ],
+  "slots": [
+    "fuselage",
+    "wing-left",
+    "wing-right",
+    "tail-left",
+    "tail-right",
+    "canopy",
+    "fin",
+    "landing-gear",
+    "motor",
+    "prop",
+    "esc",
+    "battery",
+    "servo",
+    "receiver"
+  ]
+}
