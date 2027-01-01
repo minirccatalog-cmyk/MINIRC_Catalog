@@ -97,16 +97,21 @@ export async function deleteImageKitFile(fileId,env,fetcher=fetch){
 }
 export async function getImageKitUsage(env,fetcher=fetch){
  if(!env.IMAGEKIT_PRIVATE_KEY)throw new Error('ImageKit is not configured');
+ const auth={Authorization:'Basic '+btoa(env.IMAGEKIT_PRIVATE_KEY+':')};
  const now=new Date();
  const endDate=now.toISOString().slice(0,10);
  const startDate=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)).toISOString().slice(0,10);
- const r=await fetcher(`https://api.imagekit.io/v1/accounts/usage?startDate=${startDate}&endDate=${endDate}`,{
-  method:'GET',
-  headers:{Authorization:'Basic '+btoa(env.IMAGEKIT_PRIVATE_KEY+':')}
- });
+ const r=await fetcher(`https://api.imagekit.io/v1/accounts/usage?startDate=${startDate}&endDate=${endDate}`,{method:'GET',headers:auth});
  if(!r.ok)throw new Error('ImageKit usage API error ('+r.status+')');
  const d=await r.json();
- const storageBytes=Number(d.mediaLibraryStorageBytes||0);
+ let storageBytes=Number(d.mediaLibraryStorageBytes||0);
+ // On the 1st of the month (when startDate===endDate), ImageKit may return 0 before today's UTC bucket finalizes.
+ // Fall back to the past 7 days so current Media Library storage stays accurate.
+ if(storageBytes===0){
+  const weekAgo=new Date(now.getTime()-7*86400000).toISOString().slice(0,10);
+  const r2=await fetcher(`https://api.imagekit.io/v1/accounts/usage?startDate=${weekAgo}&endDate=${endDate}`,{method:'GET',headers:auth});
+  if(r2.ok){const d2=await r2.json();storageBytes=Number(d2.mediaLibraryStorageBytes||0)}
+ }
  const bandwidthBytes=Number(d.bandwidthBytes||0);
  const storageLimitBytes=3*1024*1024*1024; // 3 GB Free Forever
  const bandwidthLimitBytes=20*1024*1024*1024; // 20 GB / month Free Forever
