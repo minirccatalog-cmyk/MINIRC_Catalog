@@ -209,6 +209,7 @@ export function cleanShopInfo(raw) {
     },
     downloads,
     combos,
+    dataSourceMode: o.dataSourceMode === 'd1' || o.dataSourceMode === 'sheet' ? o.dataSourceMode : 'auto',
   };
 }
 
