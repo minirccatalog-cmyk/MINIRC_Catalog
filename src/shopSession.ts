@@ -1,4 +1,4 @@
-import type {ShopFilters,View} from './useShopHistory';
+import type {ShopFilters,View} from './shopHistory.svelte';
 const KEY='minirc-shop-session-v1',TTL=24*60*60*1000;
 export const DEFAULT_FILTERS:ShopFilters={q:'',category:'',brand:'',stock:false,hasVideo:false,max:'',spec:'',sort:'featured'};
 export type ShopSession={view:View;filters:ShopFilters;page:number;scrollY:number;productSku:string;postId:string;galleryIndex:number};
