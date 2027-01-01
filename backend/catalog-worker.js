@@ -179,16 +179,30 @@ export default {scheduled(event,env,ctx){queueSnapshot(ctx,env,'all')},async fet
     const res=await fetch(target.href,{
      method:'GET',
      redirect:'follow',
-     headers:{'User-Agent':'Mozilla/5.0 (compatible; MiniRcBot/1.0)'},
+     headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36','Accept':'text/html,application/xhtml+xml'},
      signal:AbortSignal.timeout(6000)
     });
     if(res.url&&/^https?:\/\//i.test(res.url))resolvedUrl=res.url;
+    if(/\/share\/|fb\.watch/i.test(resolvedUrl)){
+     const html=await res.text().catch(()=>'');
+     const og=html.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i)||html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i);
+     if(og&&/^https?:\/\//i.test(og[1]))resolvedUrl=og[1].replace(/&amp;/g,'&');
+    }
+   }catch{}
+   // Clean Facebook host and tracking params that break plugins/video.php
+   try{
+    const ru=new URL(resolvedUrl);
+    if(/(?:^|\.)facebook\.com$/i.test(ru.hostname)){
+     ru.hostname='www.facebook.com';
+     for(const k of ['mibextid','rdid','share_url','ref','s'])ru.searchParams.delete(k);
+     resolvedUrl=ru.href;
+    }
    }catch{}
    const mTik=resolvedUrl.match(/\/video\/(\d{10,25})/);
    const isFbVideo=/fb\.watch|\/(videos|reel|watch)\b|[?&]v=\d+/i.test(resolvedUrl);
    const out=new Response(JSON.stringify({resolvedUrl,tiktokId:mTik?mTik[1]:null,isFbVideo}),{
     status:200,
-    headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=86400'}
+    headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=3600'}
    });
    if(typeof caches!=='undefined')ctx.waitUntil(caches.default.put(cacheKey,out.clone()));
    return out;

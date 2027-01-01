@@ -44,13 +44,18 @@ export function parseMediaUrl(raw: string | undefined): EmbedInfo | null {
     host === 'web.facebook.com' ||
     host === 'fb.watch'
   ) {
-    const isShareLink = host === 'fb.watch' || /\/share\/[vrp]\//i.test(u.pathname);
+    const clean = new URL(u.href);
+    if (host !== 'fb.watch') {
+      clean.hostname = 'www.facebook.com';
+      for (const k of ['mibextid', 'rdid', 'share_url', 'ref', 's']) clean.searchParams.delete(k);
+    }
+    const isShareLink = host === 'fb.watch' || /\/share\/[vrp]\//i.test(clean.pathname);
     const isVideo =
       host === 'fb.watch' ||
-      /\/(videos|reel|watch)\b/i.test(u.pathname) ||
-      /\/share\/[vr]\//i.test(u.pathname) ||
-      u.searchParams.has('v');
-    const encoded = encodeURIComponent(u.href);
+      /\/(videos|reel|watch)\b/i.test(clean.pathname) ||
+      /\/share\/[vr]\//i.test(clean.pathname) ||
+      clean.searchParams.has('v');
+    const encoded = encodeURIComponent(clean.href);
     const embedUrl = isVideo
       ? `https://www.facebook.com/plugins/video.php?href=${encoded}&show_text=false&width=500`
       : `https://www.facebook.com/plugins/post.php?href=${encoded}&show_text=true&width=500`;
