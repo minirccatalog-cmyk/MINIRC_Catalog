@@ -9,7 +9,7 @@ One Vercel project, same repository:
 Vercel build: Vite, root ./, npm run build, dist. Google Cloud OAuth client: Web application, authorized JavaScript origin is the exact production origin (no path). Login uses Google ID token verified by google-auth-library on the Vercel server; no OAuth client secret or Sheets scope is needed for this sign-in. Set the authorized owner's verified email explicitly.
 
 Required Vercel production environment variables:
-- MINIRC_ADMIN_ORIGIN=https://minirc-catalog.vercel.app
+- MINIRC_ADMIN_ORIGIN=https://minirc-catalog.com,https://www.minirc-catalog.com,https://minirc-catalog.vercel.app (comma-separated HTTPS origins)
 - MINIRC_ADMIN_EMAIL: dedicated owner email(s), comma-separated for multiple admins (not committed)
 - MINIRC_GOOGLE_CLIENT_ID: public OAuth web client ID
 - MINIRC_GAS_URL: deployed headless Apps Script /exec URL, not the legacy Admin webapp
