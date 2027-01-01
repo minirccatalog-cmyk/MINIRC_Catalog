@@ -446,6 +446,11 @@
     return out;
   });
 
+  const dataSourceMode = $derived<'auto' | 'd1' | 'sheet'>(
+    board.shopInfo?.dataSourceMode === 'd1' || board.shopInfo?.dataSourceMode === 'sheet'
+      ? board.shopInfo.dataSourceMode
+      : 'auto'
+  );
   const shopContact = $derived(board.shopInfo?.contact);
   const shopLineId = $derived(shopContact?.lineId || SHOP_LINE_ID);
   const shopLineUrl = $derived(shopContact?.lineUrl || SHOP_LINE_URL);
@@ -803,6 +808,7 @@
     const l = lang;
     const ps = snapshotPageSize;
     const rt = retry;
+    const mode = dataSourceMode;
     if (import.meta.env.DEV || sq !== q || smax !== max) return;
 
     const c = new AbortController();
@@ -819,7 +825,7 @@
       lang: l,
     });
     const key = params.toString();
-    const cacheKey = key + '&snapshotSize=' + ps;
+    const cacheKey = `${mode}:${key}&snapshotSize=${ps}`;
     const hit = cache.get(cacheKey);
     const filters = JSON.stringify([cat, br, st, hv, smax, srt, sp, l]);
     const previous = presented;
@@ -863,7 +869,7 @@
       if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
       present(result);
     };
-    const local = force ? null : getCachedCatalogSnapshot();
+    const local = force || mode !== 'auto' ? null : getCachedCatalogSnapshot();
     if (local) {
       remember(
         snapshotPage(
@@ -878,33 +884,51 @@
     loading = true;
     (async () => {
       let result: (Data & { source?: string }) | null = null;
-      const snapshot = await loadCatalogSnapshot(force);
-      if (c.signal.aborted) return;
-      if (snapshot) {
-        result = snapshotPage(
-          snapshot,
-          { q: sq, category: cat, brand: br, stock: st, video: hv, max: smax, sort: srt, spec: sp, page: pg, lang: l },
-          ps
-        );
-      }
-      if (!result) {
+      if (mode === 'sheet') {
         try {
-          const response = await fetch('/api/catalog?' + key, { signal: c.signal });
-          if (!response.ok) throw Error('API ' + response.status);
-          const json = await response.json();
-          if (!Array.isArray(json.products) || !Array.isArray(json.categories)) throw Error('shape');
-          result = json;
+          const fbRes = await fetch(SHEET_FALLBACK_URL + '?action=catalog&' + key, { signal: c.signal });
+          if (!fbRes.ok) throw Error('sheet ' + fbRes.status);
+          const fbJson = await fbRes.json();
+          if (!Array.isArray(fbJson.products) || !Array.isArray(fbJson.categories)) throw Error('sheet shape');
+          result = { ...fbJson, source: 'sheet' };
         } catch {
+          if (!c.signal.aborted) error = true;
+          return;
+        }
+      } else {
+        if (mode === 'auto') {
+          const snapshot = await loadCatalogSnapshot(force);
           if (c.signal.aborted) return;
+          if (snapshot) {
+            result = snapshotPage(
+              snapshot,
+              { q: sq, category: cat, brand: br, stock: st, video: hv, max: smax, sort: srt, spec: sp, page: pg, lang: l },
+              ps
+            );
+          }
+        }
+        if (!result) {
           try {
-            const fbRes = await fetch(SHEET_FALLBACK_URL + '?action=catalog&' + key, { signal: c.signal });
-            if (!fbRes.ok) throw Error('fallback ' + fbRes.status);
-            const fbJson = await fbRes.json();
-            if (!Array.isArray(fbJson.products) || !Array.isArray(fbJson.categories)) throw Error('fallback shape');
-            result = { ...fbJson, source: 'sheet' };
+            const response = await fetch('/api/catalog?' + key, { signal: c.signal });
+            if (!response.ok) throw Error('API ' + response.status);
+            const json = await response.json();
+            if (!Array.isArray(json.products) || !Array.isArray(json.categories)) throw Error('shape');
+            result = json;
           } catch {
-            if (!c.signal.aborted) error = true;
-            return;
+            if (c.signal.aborted || mode === 'd1') {
+              if (!c.signal.aborted) error = true;
+              return;
+            }
+            try {
+              const fbRes = await fetch(SHEET_FALLBACK_URL + '?action=catalog&' + key, { signal: c.signal });
+              if (!fbRes.ok) throw Error('fallback ' + fbRes.status);
+              const fbJson = await fbRes.json();
+              if (!Array.isArray(fbJson.products) || !Array.isArray(fbJson.categories)) throw Error('fallback shape');
+              result = { ...fbJson, source: 'sheet' };
+            } catch {
+              if (!c.signal.aborted) error = true;
+              return;
+            }
           }
         }
       }

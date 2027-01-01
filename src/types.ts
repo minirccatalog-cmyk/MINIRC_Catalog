@@ -13,5 +13,6 @@ export type ShopInfo={
   location:{shopName:string;address:Localized;mapUrl:string;directionsUrl:string;mapEmbed:string;note:Localized};
   downloads:ShopDownload[];
   combos:ShopCombo[];
+  dataSourceMode?:'auto'|'d1'|'sheet';
 };
 export type BoardData={site:SiteSettings;shopInfo?:ShopInfo;posts:BoardPost[]};

@@ -18,6 +18,9 @@
   let ikError = $state('');
   let loading = $state(false);
   let busy = $state('');
+  let shopInfoCache = $state<any>(null);
+  let dataSourceMode = $state<'auto' | 'd1' | 'sheet'>('auto');
+  let savingMode = $state(false);
 
   const ikStorageBytes = $derived(Number(ik?.storageBytes ?? ik?.usedBytes ?? 0));
   const ikStorageLimit = $derived(
@@ -58,9 +61,10 @@
     d1Error = '';
     ikError = '';
     try {
-      const [d1Res, ikRes] = await Promise.allSettled([
+      const [d1Res, ikRes, infoRes] = await Promise.allSettled([
         rpc('adminD1Quota'),
         rpc('adminImageKitUsage'),
+        rpc('adminShopInfoGet'),
       ]);
       if (d1Res.status === 'fulfilled') d1 = d1Res.value;
       else
@@ -69,6 +73,15 @@
       if (ikRes.status === 'fulfilled') ik = ikRes.value;
       else
         ikError = String((ikRes.reason as Error)?.message || ikRes.reason || 'โหลดพื้นที่เก็บรูปภาพไม่สำเร็จ');
+
+      if (infoRes.status === 'fulfilled') {
+        const infoData = infoRes.value?.shopInfo || infoRes.value;
+        if (infoData && typeof infoData === 'object') {
+          shopInfoCache = infoData;
+          const m = infoData.dataSourceMode;
+          dataSourceMode = m === 'd1' || m === 'sheet' ? m : 'auto';
+        }
+      }
     } finally {
       loading = false;
     }
@@ -88,6 +101,28 @@
       onToast(String((err as Error).message || err), true);
     } finally {
       busy = '';
+    }
+  }
+  async function saveSourceMode(nextMode: 'auto' | 'd1' | 'sheet') {
+    savingMode = true;
+    try {
+      const base = shopInfoCache ? JSON.parse(JSON.stringify(shopInfoCache)) : {};
+      base.dataSourceMode = nextMode;
+      await rpc('adminShopInfoSave', base);
+      shopInfoCache = base;
+      dataSourceMode = nextMode;
+      rpc('adminRebuildSnapshot').catch(() => {});
+      const label =
+        nextMode === 'auto'
+          ? 'อัตโนมัติ (D1 → Sheet)'
+          : nextMode === 'd1'
+            ? 'ฐานข้อมูลหลัก (D1) เท่านั้น'
+            : 'Google Sheet เท่านั้น';
+      onToast(`เปลี่ยนแหล่งข้อมูลหน้าร้านเป็น "${label}" แล้ว`);
+    } catch (err) {
+      onToast(String((err as Error).message || err), true);
+    } finally {
+      savingMode = false;
     }
   }
 </script>
@@ -211,6 +246,47 @@
         </div>
       </div>
     {/if}
+  </div>
+</div>
+
+<div class="adm-card" style="margin-bottom:14px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <div>
+      <strong>แหล่งข้อมูลที่แสดงบนหน้าร้าน</strong>
+      <div class="subtle">เลือกได้ว่าให้ลูกค้าดึงรายการสินค้าจากฐานข้อมูลหลัก (D1) หรือ Google Sheet</div>
+    </div>
+    <span class={'adm-badge ' + (dataSourceMode === 'auto' ? 'ok' : 'warn')}>
+      {dataSourceMode === 'auto' ? 'อัตโนมัติ' : dataSourceMode === 'd1' ? 'กำหนดเอง: D1' : 'กำหนดเอง: Sheet'}
+    </span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+    <button
+      type="button"
+      disabled={savingMode}
+      onclick={() => saveSourceMode('auto')}
+      style={`text-align:left;padding:12px 14px;display:grid;gap:4px;${dataSourceMode === 'auto' ? 'border-color:var(--accent);background:var(--accent-soft)' : ''}`}
+    >
+      <strong>อัตโนมัติ (แนะนำ)</strong>
+      <span class="subtle">ใช้ฐานข้อมูลหลักก่อน ถ้าเต็มโควตาจะสลับไป Google Sheet เอง</span>
+    </button>
+    <button
+      type="button"
+      disabled={savingMode}
+      onclick={() => saveSourceMode('d1')}
+      style={`text-align:left;padding:12px 14px;display:grid;gap:4px;${dataSourceMode === 'd1' ? 'border-color:var(--accent);background:var(--accent-soft)' : ''}`}
+    >
+      <strong>ฐานข้อมูลหลัก (D1) เท่านั้น</strong>
+      <span class="subtle">บังคับใช้ D1 เพื่อความเร็วสูงสุด (ไม่สลับไป Sheet)</span>
+    </button>
+    <button
+      type="button"
+      disabled={savingMode}
+      onclick={() => saveSourceMode('sheet')}
+      style={`text-align:left;padding:12px 14px;display:grid;gap:4px;${dataSourceMode === 'sheet' ? 'border-color:var(--accent);background:var(--accent-soft)' : ''}`}
+    >
+      <strong>Google Sheet เท่านั้น</strong>
+      <span class="subtle">บังคับให้ลูกค้าดึงข้อมูลจาก Sheet โดยตรง (พัก D1)</span>
+    </button>
   </div>
 </div>
 
