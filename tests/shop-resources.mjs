@@ -7,6 +7,15 @@ try{
   const errors=[],maps=[],tiles=[];p.on('pageerror',e=>errors.push(e.message));
   await p.route('https://maps.google.com/**',async r=>{maps.push(r.request().url());await r.fulfill({contentType:'text/html',body:'<h1>Map fixture</h1>'})});
   await p.route('https://tiles.openfreemap.org/styles/**',r=>{tiles.push(r.request().url());return r.fulfill({json:{version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':'#e6e8e8'}}]},headers:{'access-control-allow-origin':'*'}})});
+  let routeCalls=0;
+  await p.route('**/api/shop-route',r=>{
+   routeCalls++;
+   const body=r.request().postDataJSON();
+   assert.equal(r.request().method(),'POST');
+   assert.deepEqual(body.origin,[100.62,13.88]);assert.deepEqual(body.destination,[100.6342099,13.8799943]);
+   if(routeCalls>1)return r.fulfill({status:503,json:{error:'routing_not_configured'}});
+   return r.fulfill({json:{geometry:{type:'MultiLineString',coordinates:[[[100.62,13.88],[100.625,13.881],[100.63,13.881],[100.6342099,13.8799943]]]},distanceM:2400,durationS:420}});
+  });
   await p.goto(process.env.MINIRC_QA_URL||'http://127.0.0.1:5178/');
   const close=p.getByRole('button',{name:'Close announcements',exact:true});try{await close.waitFor({state:'visible',timeout:3500});await close.click()}catch(e){if(await p.locator('.pinned-announcement[open]').count())throw e}
   await p.locator('.resource-nav button').first().click();
@@ -39,9 +48,12 @@ try{
   await p.getByRole('button',{name:'Close shop details'}).click();
   await p.getByRole('button',{name:'Zoom in',exact:true}).click();
   await p.getByRole('button',{name:'Zoom out',exact:true}).click();
+  assert.equal(routeCalls,0);
   await p.getByRole('button',{name:'My location',exact:true}).click();
-  await p.locator('.shop-map-distance').waitFor();
-  assert.match(await p.locator('.shop-map-distance').innerText(),/Straight-line distance/);
+  await p.locator('.shop-map-distance[data-route=ready]').waitFor();
+  assert.match(await p.locator('.shop-map-distance').innerText(),/Driving distance/);
+  assert.match(await p.locator('.shop-map-distance').innerText(),/2\.4 km/);
+  assert.match(await p.locator('.shop-map-distance').innerText(),/7 min/);assert.equal(routeCalls,1);
   await p.getByRole('button',{name:'Center on shop'}).click();
   await p.getByRole('button',{name:'Full screen',exact:true}).click();
   await p.locator('.shop-mapcn.is-full').waitFor();
@@ -54,6 +66,13 @@ try{
   await p.waitForFunction(()=>document.querySelector('.shop-mapcn')?.dataset.mapReady==='true');
   await p.waitForTimeout(500);
   assert.ok(tiles.some(u=>u.endsWith('/dark')));
+  assert.equal(await p.locator('.shop-map-distance[data-route=ready]').count(),1);
+  await p.locator('.utility-menu summary').click();
+  await p.getByRole('button',{name:'My location',exact:true}).click();
+  await p.locator('.shop-map-distance[data-route=failed]').waitFor();
+  assert.match(await p.locator('.shop-map-distance').innerText(),/Straight-line distance/);
+  assert.match(await p.locator('.shop-map-distance').innerText(),/Road route unavailable/);
+  assert.equal(routeCalls,2);
   assert.equal(maps.length,0);
   assert.equal(await p.locator('.footer-contact a[href="tel:+66814452649"]').count(),1);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow at '+width);

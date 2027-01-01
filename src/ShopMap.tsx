@@ -3,11 +3,12 @@ import {Crosshair,LocateFixed,MapPin,Maximize2,Minimize2,Minus,Navigation,Plus,L
 import type {Lang} from './types';
 import {Map,MapMarker,MarkerContent,MarkerPopup,useMap} from './mapcn';
 import {straightDistanceKm,type ShopPoint} from './shopMapLocation';
+import {requestShopRoute,routeBounds,type ShopRoute} from './shopRoute';
 import './shop-map.css';
 
 const words={
- th:{loading:'กำลังโหลดแผนที่',unavailable:'ไม่สามารถโหลดแผนที่ได้',fallback:'ใช้แผนที่ Google Maps',zoomIn:'ซูมเข้า',zoomOut:'ซูมออก',shop:'กลับไปที่ร้าน',me:'ตำแหน่งของฉัน',locating:'กำลังหาตำแหน่ง',locationError:'ไม่สามารถเข้าถึงตำแหน่งของคุณได้',full:'ขยายเต็มหน้าจอ',exit:'ออกจากเต็มหน้าจอ',distance:'ระยะทางเส้นตรง',directions:'นำทางด้วย Google Maps',close:'ปิดข้อมูลร้าน',map:'แผนที่ร้าน MINI RC'},
- en:{loading:'Loading map',unavailable:'Map unavailable',fallback:'Use Google Maps',zoomIn:'Zoom in',zoomOut:'Zoom out',shop:'Center on shop',me:'My location',locating:'Finding your location',locationError:'Unable to get your location',full:'Full screen',exit:'Exit full screen',distance:'Straight-line distance',directions:'Directions in Google Maps',close:'Close shop details',map:'MINI RC shop map'}
+ th:{loading:'กำลังโหลดแผนที่',unavailable:'ไม่สามารถโหลดแผนที่ได้',fallback:'ใช้แผนที่ Google Maps',zoomIn:'ซูมเข้า',zoomOut:'ซูมออก',shop:'กลับไปที่ร้าน',me:'ตำแหน่งของฉัน',locating:'กำลังหาตำแหน่ง',locationError:'ไม่สามารถเข้าถึงตำแหน่งของคุณได้',full:'ขยายเต็มหน้าจอ',exit:'ออกจากเต็มหน้าจอ',distance:'ระยะทางเส้นตรง',driveDistance:'ระยะทางขับรถ',driveTime:'เวลาโดยประมาณ',routing:'กำลังคำนวณเส้นทาง',routeError:'ยังไม่สามารถคำนวณเส้นทางถนนได้',routeHint:'กดตำแหน่งของฉันเพื่อคำนวณเส้นทางผ่าน Geoapify',directions:'นำทางด้วย Google Maps',close:'ปิดข้อมูลร้าน',map:'แผนที่ร้าน MINI RC'},
+ en:{loading:'Loading map',unavailable:'Map unavailable',fallback:'Use Google Maps',zoomIn:'Zoom in',zoomOut:'Zoom out',shop:'Center on shop',me:'My location',locating:'Finding your location',locationError:'Unable to get your location',full:'Full screen',exit:'Exit full screen',distance:'Straight-line distance',driveDistance:'Driving distance',driveTime:'Estimated time',routing:'Calculating route',routeError:'Road route unavailable',routeHint:'Find my location to calculate directions via Geoapify',directions:'Directions in Google Maps',close:'Close shop details',map:'MINI RC shop map'}
 };
 type Props={lang:Lang;point:ShopPoint;name:string;address:string;directionsUrl:string;theme:'liquidglass'|'obsidian';onFallback:()=>void};
 class MapBoundary extends Component<{fallback:ReactNode;children:ReactNode},{failed:boolean}>{
@@ -22,8 +23,10 @@ function MapFailure({lang,onFallback}:{lang:Lang;onFallback:()=>void}){
 function Contents({lang,point,name,address,directionsUrl,onReady,expanded,onExpand}:{lang:Lang;point:ShopPoint;name:string;address:string;directionsUrl:string;onReady:(ready:boolean)=>void;expanded:boolean;onExpand:()=>void}){
  const t=words[lang],{map,isLoaded}=useMap();
  const [me,setMe]=useState<ShopPoint|null>(null),[locating,setLocating]=useState(false),[problem,setProblem]=useState(false);
+ const [route,setRoute]=useState<ShopRoute|null>(null),[routing,setRouting]=useState(false),[routeError,setRouteError]=useState(false);
+ const routeAbort=useRef<AbortController|null>(null);
  const alive=useRef(true);
- useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;routeAbort.current?.abort()}},[]);
  useEffect(()=>onReady(isLoaded),[isLoaded,onReady]);
  useEffect(()=>{if(!map)return;if(expanded)map.cooperativeGestures.disable();else map.cooperativeGestures.enable()},[map,expanded]);
  useEffect(()=>{
@@ -32,16 +35,34 @@ function Contents({lang,point,name,address,directionsUrl,onReady,expanded,onExpa
   observer.observe(map.getContainer());
   return()=>observer.disconnect();
  },[map]);
+ useEffect(()=>{
+  if(!map||!isLoaded||!route)return;
+  const source='shop-driving-route',outline='shop-route-outline',line='shop-route-line';
+  map.addSource(source,{type:'geojson',data:{type:'Feature',properties:{},geometry:route.geometry}});
+  map.addLayer({id:outline,type:'line',source,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#fff','line-width':9,'line-opacity':.86}});
+  map.addLayer({id:line,type:'line',source,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#e9651b','line-width':5}});
+  return()=>{try{if(map.getLayer(line))map.removeLayer(line);if(map.getLayer(outline))map.removeLayer(outline);if(map.getSource(source))map.removeSource(source)}catch{}};
+ },[map,isLoaded,route]);
  const duration=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:400;
  const locate=()=>{
   if(!map||!navigator.geolocation){setProblem(true);return}
+  routeAbort.current?.abort();setRoute(null);setRouteError(false);setRouting(false);
   setLocating(true);setProblem(false);
-  navigator.geolocation.getCurrentPosition(position=>{
+  navigator.geolocation.getCurrentPosition(async position=>{
     if(!alive.current)return;
     const p:ShopPoint=[position.coords.longitude,position.coords.latitude];
     setMe(p);setLocating(false);
     const west=Math.min(point[0],p[0]),east=Math.max(point[0],p[0]),south=Math.min(point[1],p[1]),north=Math.max(point[1],p[1]);
     map.fitBounds([[west,south],[east,north]],{padding:48,maxZoom:16,duration:duration()});
+    // Show both points immediately, then replace straight-line info with a real road route.
+    const controller=new AbortController();routeAbort.current=controller;setRouting(true);
+    try{
+      const result=await requestShopRoute(p,point,controller.signal);
+      if(!alive.current||controller.signal.aborted)return;
+      setRoute(result);
+      map.fitBounds(routeBounds(result,p,point),{padding:{top:115,right:65,bottom:48,left:48},maxZoom:16,duration:duration()});
+    }catch{if(alive.current&&!controller.signal.aborted)setRouteError(true)}
+    finally{if(alive.current&&!controller.signal.aborted)setRouting(false)}
   },()=>{if(alive.current){setLocating(false);setProblem(true)}},{enableHighAccuracy:false,timeout:12000,maximumAge:30000});
  };
  if(!map)return null;
@@ -53,9 +74,15 @@ function Contents({lang,point,name,address,directionsUrl,onReady,expanded,onExpa
   {me&&<MapMarker longitude={me[0]} latitude={me[1]} anchor="center"><MarkerContent><span className="shop-map-me" role="img" aria-label={t.me}/></MarkerContent></MapMarker>}
   <div className="shop-map-toolbar" role="group" aria-label={t.map}>
     <div className="shop-map-control-group"><button type="button" aria-label={t.zoomIn} title={t.zoomIn} disabled={!isLoaded} onClick={()=>map.zoomTo(map.getZoom()+1,{duration:duration()})}><Plus size={19}/></button><button type="button" aria-label={t.zoomOut} title={t.zoomOut} disabled={!isLoaded} onClick={()=>map.zoomTo(map.getZoom()-1,{duration:duration()})}><Minus size={19}/></button></div>
-    <div className="shop-map-control-group"><button type="button" aria-label={t.shop} title={t.shop} disabled={!isLoaded} onClick={()=>map.easeTo({center:point,zoom:16,bearing:0,pitch:0,duration:duration()})}><Crosshair size={19}/></button><button type="button" aria-label={locating?t.locating:t.me} title={t.me} disabled={!isLoaded||locating} onClick={locate}>{locating?<LoaderCircle size={19} className="shop-map-spin"/>:<LocateFixed size={19}/>}</button><button type="button" aria-label={expanded?t.exit:t.full} title={expanded?t.exit:t.full} onClick={onExpand}>{expanded?<Minimize2 size={19}/>:<Maximize2 size={19}/>}</button></div>
+    <div className="shop-map-control-group"><button type="button" aria-label={t.shop} title={t.shop} disabled={!isLoaded} onClick={()=>map.easeTo({center:point,zoom:16,bearing:0,pitch:0,duration:duration()})}><Crosshair size={19}/></button><button type="button" aria-label={locating?t.locating:t.me} title={t.me} disabled={!isLoaded||locating||routing} onClick={locate}>{locating?<LoaderCircle size={19} className="shop-map-spin"/>:<LocateFixed size={19}/>}</button><button type="button" aria-label={expanded?t.exit:t.full} title={expanded?t.exit:t.full} onClick={onExpand}>{expanded?<Minimize2 size={19}/>:<Maximize2 size={19}/>}</button></div>
   </div>
-  {me&&<div className="shop-map-distance"><span>{t.distance}</span><strong>{new Intl.NumberFormat(lang==='th'?'th-TH':'en-US',{maximumFractionDigits:1}).format(straightDistanceKm(me,point))} km</strong></div>}
+  {me&&<div className="shop-map-distance" data-route={route?'ready':routing?'loading':routeError?'failed':'idle'} role="status">
+   <span>{route?t.driveDistance:t.distance}</span>
+   <strong>{new Intl.NumberFormat(lang==='th'?'th-TH':'en-US',{maximumFractionDigits:1}).format(route?route.distanceM/1000:straightDistanceKm(me,point))} km</strong>
+   {route&&<><span>{t.driveTime}</span><strong className="shop-map-time">{Math.max(1,Math.round(route.durationS/60))} {lang==='th'?'นาที':'min'}</strong><a className="shop-route-attribution" href="https://www.geoapify.com/" target="_blank" rel="noopener">© Geoapify</a></>}
+   {routing&&<span>{t.routing}</span>}
+   {routeError&&<><span>{t.routeError}</span><a className="shop-route-attribution" href={directionsUrl} target="_blank" rel="noopener noreferrer">{t.directions}</a></>}
+  </div>}
   {problem&&<div role="alert" className="shop-map-message">{t.locationError}</div>}
  </>;
 }

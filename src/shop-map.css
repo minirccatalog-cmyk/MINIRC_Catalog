@@ -25,3 +25,5 @@
 .shop-mapcn .maplibregl-ctrl-attrib{font-size:10px;max-width:100%}
 @media(max-width:720px){.shop-mapcn{height:clamp(320px,49vh,430px);border-radius:10px}.shop-map-control-group button{width:40px;height:40px}.shop-map-toolbar{right:9px;bottom:36px}.shop-mapcn.is-full{height:100dvh}.shop-map-distance{max-width:calc(100% - 68px)}}
 @media(prefers-reduced-motion:reduce){.shop-map-spin{animation:none}}
+
+.shop-map-distance .shop-map-time{font-size:17px}.shop-route-attribution{font-size:11px;color:var(--accent);font-weight:650;text-decoration:none}.shop-route-hint{margin:0}.shop-map-distance[data-route=failed]{max-width:210px}
