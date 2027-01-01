@@ -35,7 +35,7 @@ export function snapshotPage(s:Snapshot,p:Params,pageSize:number){
  if(p.sort==='price-desc')items.sort((a,b)=>(b.price??-Infinity)-(a.price??-Infinity)||byId(a,b));
  if(p.sort==='name')items.sort((a,b)=>a.name[p.lang].localeCompare(b.name[p.lang],p.lang)||byId(a,b));
  const facets=new Map<string,{label:Localized;values:Localized[]}>();
- if(p.category)for(const x of s.products){if(x.category!==p.category)continue;for(const z of x.specs){let f=facets.get(z.label.en);if(!f){f={label:z.label,values:[]};facets.set(z.label.en,f)}if(!f.values.some(v=>v.en===z.value.en))f.values.push(z.value)}}
+ if(p.category)for(const x of s.products){if(x.category!==p.category&&cats.get(x.category)!==p.category)continue;for(const z of x.specs){let f=facets.get(z.label.en);if(!f){f={label:z.label,values:[]};facets.set(z.label.en,f)}if(!f.values.some(v=>v.en===z.value.en))f.values.push(z.value)}}
  selection={snapshot:s,key,items,facets:[...facets.values()]};
  }
  const {items,facets}=selection;
