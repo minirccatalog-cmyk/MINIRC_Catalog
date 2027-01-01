@@ -13,9 +13,15 @@
   let playing = $state(false);
   let resolvedInfo = $state<EmbedInfo | null>(null);
   let resolving = $state(false);
+  let thumbFallback = $state(false);
 
   $effect(() => {
     playing = expanded;
+  });
+
+  $effect(() => {
+    url;
+    thumbFallback = false;
   });
 
   const baseInfo = $derived(parseMediaUrl(url));
@@ -59,11 +65,12 @@
 </script>
 
 {#if info?.type === 'youtube'}
-  {@const src = `https://www.youtube-nocookie.com/embed/${info.id}?autoplay=1&rel=0`}
-  {@const thumb = `https://i.ytimg.com/vi/${info.id}/${expanded ? 'maxresdefault' : 'hqdefault'}.jpg`}
+  {@const src = `https://www.youtube-nocookie.com/embed/${info.id}?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1`}
+  {@const thumb = `https://i.ytimg.com/vi/${info.id}/${thumbFallback ? 'mqdefault' : 'maxresdefault'}.jpg`}
   <div
     class={'board-media-embed is-youtube' +
       (info.short ? ' is-short' : '') +
+      (playing ? ' is-playing' : '') +
       (expanded ? ' is-expanded' : '')}
   >
     {#if playing}
@@ -81,11 +88,17 @@
         onclick={() => (playing = true)}
         aria-label={(lang === 'th' ? 'เล่นวิดีโอ ' : 'Play video ') + title}
       >
-        <img src={thumb} alt={title} loading="lazy" />
+        <img
+          src={thumb}
+          alt={title}
+          loading="lazy"
+          onerror={() => {
+            if (!thumbFallback) thumbFallback = true;
+          }}
+        />
         <span class="board-play-btn" aria-hidden="true">
           <Play size={26} fill="currentColor" />
         </span>
-        <span class="board-media-badge">YouTube</span>
       </button>
     {/if}
   </div>

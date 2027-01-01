@@ -403,10 +403,10 @@ dialog:has(.gallery.is-full){width:100vw;max-width:100vw;height:100dvh;max-heigh
 /* Update Board video & post embeds (YouTube, Facebook, TikTok, generic links) */
 .board-media-embed-wrap{display:grid;background:#111417}
 .board-media-embed{position:relative;width:100%;background:#0e1114;overflow:hidden}
-.board-media-embed.is-youtube,.board-media-embed.is-fb-video{aspect-ratio:16/9}
-.board-media-embed.is-youtube.is-short{aspect-ratio:9/16;max-height:420px;margin:0 auto}
+.board-media-embed.is-youtube,.board-media-embed.is-tiktok{aspect-ratio:4/5;width:100%;margin:0}
+.board-media-embed.is-youtube:not(.is-short).is-playing,.board-media-embed.is-youtube:not(.is-short).is-expanded,.board-media-embed.is-fb-video{aspect-ratio:16/9}
 .board-media-embed.is-fb-post{min-height:320px;height:360px;background:#fff}
-.board-media-embed.is-tiktok{aspect-ratio:9/16;max-height:460px;margin:0 auto}
+.board-media-embed.is-youtube.is-short.is-expanded,.board-media-embed.is-tiktok.is-expanded{aspect-ratio:9/16;max-height:75dvh;width:auto;max-width:100%;margin:0 auto}
 .board-media-embed iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .board-yt-facade{position:relative;width:100%;height:100%;padding:0;border:0;background:#0e1114;display:block;overflow:hidden;cursor:pointer}
 .board-yt-facade img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s ease}
