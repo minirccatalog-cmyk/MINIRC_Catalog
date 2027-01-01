@@ -5,6 +5,7 @@ import {defaultSite,demo,demoBoard} from './demo';
 import Gallery,{Pic,ProductVideoBadge} from './Gallery';
 import Board from './Board';
 import PinnedAnnouncement from './PinnedAnnouncement';
+import ExplodedHero from './ExplodedHero';
 import {readShopSession,writeShopSession,DEFAULT_FILTERS,type ShopSession} from './shopSession';
 import ShareCard from './ShareCard';
 import Pagination from './Pagination';
@@ -581,6 +582,7 @@ function App(){
         </div>
       </div>
     </header>
+    {view==='home'&&<ExplodedHero lang={lang} products={data.products} onBrowse={goCatalog} onOpenSku={sku=>{const product=getCachedCatalogSnapshot()?.products.find(p=>p.sku===sku);if(product)setActive(product);else openSku(sku)}}/>}
     {view==='home'&&<section className="hero-banner" style={heroStyle} aria-label={board.site.heroTitle[lang]}>
       <HeroArtwork
         key={heroSrc+'|'+heroMobileSrc+'|'+(board.site.heroImageKey||'')+'|'+(boardInitial?'pending':'ready')}
