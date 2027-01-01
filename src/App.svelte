@@ -200,14 +200,33 @@
     cars: Car,
     fpv: Wind,
   };
-  const money = (p: Product, l: Lang, contact: string) =>
-    p.price === null
-      ? contact
-      : new Intl.NumberFormat(l === 'th' ? 'th-TH' : 'en-TH', {
-          style: 'currency',
-          currency: p.currency || 'THB',
-          maximumFractionDigits: p.price % 1 ? 2 : 0,
-        }).format(p.price);
+  const extractSpecPrices = (p: Product): number[] => {
+    const nums: number[] = [];
+    for (const s of p.specs || []) {
+      const txt = `${s.value?.th || ''} ${s.value?.en || ''}`;
+      for (const m of txt.matchAll(/฿\s*([0-9][0-9,]*(?:\.[0-9]+)?)/g)) {
+        const n = Number(m[1].replace(/,/g, ''));
+        if (Number.isFinite(n) && n > 0) nums.push(n);
+      }
+    }
+    return nums;
+  };
+  const money = (p: Product, l: Lang, contact: string) => {
+    const fmt = (val: number) =>
+      new Intl.NumberFormat(l === 'th' ? 'th-TH' : 'en-TH', {
+        style: 'currency',
+        currency: p.currency || 'THB',
+        maximumFractionDigits: val % 1 ? 2 : 0,
+      }).format(val);
+    const specPrices = extractSpecPrices(p);
+    if (specPrices.length >= 2) {
+      const min = Math.min(...specPrices);
+      const maxVal = Math.max(...specPrices);
+      if (maxVal > min) return `${fmt(min)} – ${fmt(maxVal)}`;
+      return fmt(min);
+    }
+    return p.price === null ? contact : fmt(p.price);
+  };
 
   const initialLang: Lang =
     localGet('minirc-lang') === 'en'
