@@ -139,4 +139,5 @@ export type AdminView =
   | 'brands'
   | 'board'
   | 'shopInfo'
-  | 'sync';
+  | 'sync'
+  | 'admins';

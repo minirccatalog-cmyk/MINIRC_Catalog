@@ -27,8 +27,32 @@ async function getProduct(env,s,pid){const p=await product(env,s,pid);const rows
 function insert(env,table,version,row){const cols=Object.keys(row);return query(env,'INSERT INTO '+table+' (version,'+cols.join(',')+') VALUES ('+Array(cols.length+1).fill('?').join(',')+')',version,...cols.map(k=>row[k]))}
 import {boardRpc} from './board.js';
 const BOARD_OPS=new Set(['adminSiteGet','adminSiteSave','adminSiteUploadHero','adminSiteResetHero','adminPostList','adminPostSave','adminPostUploadImage','adminPostRemoveImage','adminPostRemove','adminShopInfoGet','adminShopInfoSave']);
+const ADMIN_EMAIL_RE=/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+async function ensureAdminEmails(env){await query(env,'CREATE TABLE IF NOT EXISTS admin_emails (email TEXT PRIMARY KEY, added_by TEXT NOT NULL DEFAULT \'\', created_at TEXT NOT NULL)').run()}
 export async function rpc(method,args,env){
  if(BOARD_OPS.has(method))return boardRpc(method,args,env);
+ if(method==='adminEmailsList'){
+  await ensureAdminEmails(env);
+  const rows=await all(env,'SELECT email,added_by,created_at FROM admin_emails ORDER BY created_at ASC,email ASC');
+  return {emails:rows.map(r=>({email:r.email,addedBy:r.added_by||'',createdAt:r.created_at||''}))};
+ }
+ if(method==='adminEmailAdd'){
+  await ensureAdminEmails(env);
+  const email=text(args[0],200,true).toLowerCase();
+  if(!ADMIN_EMAIL_RE.test(email))throw Error('รูปแบบอีเมลไม่ถูกต้อง');
+  const addedBy=text(args[1],200,false).toLowerCase();
+  const now=new Date().toISOString();
+  await query(env,'INSERT OR IGNORE INTO admin_emails (email,added_by,created_at) VALUES (?,?,?)',email,addedBy,now).run();
+  const rows=await all(env,'SELECT email,added_by,created_at FROM admin_emails ORDER BY created_at ASC,email ASC');
+  return {emails:rows.map(r=>({email:r.email,addedBy:r.added_by||'',createdAt:r.created_at||''}))};
+ }
+ if(method==='adminEmailRemove'){
+  await ensureAdminEmails(env);
+  const email=text(args[0],200,true).toLowerCase();
+  await query(env,'DELETE FROM admin_emails WHERE email=?',email).run();
+  const rows=await all(env,'SELECT email,added_by,created_at FROM admin_emails ORDER BY created_at ASC,email ASC');
+  return {emails:rows.map(r=>({email:r.email,addedBy:r.added_by||'',createdAt:r.created_at||''}))};
+ }
  const s=await state(env),v=s.active_version,[a,b,c]=args;
  if(method==='adminStatus')return getStatus(env,s);
  if(method==='adminList'){
@@ -208,7 +232,7 @@ export async function routeD1(req,env,mirror,onChange){
   }
   if(req.method!=='POST')return json({error:'Method not allowed'},405);
   const max=admin?620000:4000000;if(Number(req.headers.get('Content-Length')||0)>max)return json({error:'Request too large'},413);const raw=await req.text();if(raw.length>max)return json({error:'Request too large'},413);const b=JSON.parse(raw);
-  if(admin){if(!Array.isArray(b.args)||b.args.length>4)return json({error:'Invalid operation'},400);if(b.method==='adminRebuildSnapshot'&&onChange)return json({ok:true,result:await onChange(b.method)});const result=await rpc(b.method,b.args,env);if(onChange)await onChange(b.method);return json({ok:true,result})}
+  if(admin){if(!Array.isArray(b.args)||b.args.length>4)return json({error:'Invalid operation'},400);if(b.method==='adminRebuildSnapshot'&&onChange)return json({ok:true,result:await onChange(b.method)});const result=await rpc(b.method,b.args,env);if(onChange&&!b.method.startsWith('adminEmail'))await onChange(b.method);return json({ok:true,result})}
 
   if(path==='/api/internal/mirror/provision'){
    if(!/^[a-f0-9]{64}$/.test(b.digest))throw Error('Invalid digest');

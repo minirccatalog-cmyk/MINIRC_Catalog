@@ -12,6 +12,7 @@
     X,
     Sun,
     Moon,
+    ShieldCheck,
   } from '@lucide/svelte';
   import { loadGoogleScript, type AdminView } from './api';
   import ProductsView from './ProductsView.svelte';
@@ -19,6 +20,7 @@
   import BoardView from './BoardView.svelte';
   import ShopInfoView from './ShopInfoView.svelte';
   import SyncMediaView from './SyncMediaView.svelte';
+  import AdminsView from './AdminsView.svelte';
 
   let authenticated = $state(false);
   let checkingAuth = $state(true);
@@ -306,6 +308,14 @@
           <Database size={17} />
           <span>สำรองข้อมูล & พื้นที่</span>
         </button>
+        <button
+          type="button"
+          class={'adm-nav-item' + (activeView === 'admins' ? ' is-active' : '')}
+          onclick={() => go('admins')}
+        >
+          <ShieldCheck size={17} />
+          <span>จัดการแอดมิน</span>
+        </button>
       </div>
 
       <div class="adm-sidebar-foot">
@@ -360,6 +370,8 @@
         <BoardView onToast={showToast} />
       {:else if activeView === 'shopInfo'}
         <ShopInfoView onToast={showToast} />
+      {:else if activeView === 'admins'}
+        <AdminsView onToast={showToast} />
       {:else}
         <SyncMediaView onToast={showToast} {syncStatus} {nextSyncText} />
       {/if}
