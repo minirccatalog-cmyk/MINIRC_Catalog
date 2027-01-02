@@ -228,6 +228,20 @@
   </div>
 </div>
 
+<div class="adm-card" style="margin-bottom:14px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+    <strong>แท็กเทศกาล & ลิงก์ทดสอบหน้าร้าน (ไม่ต้องรอวันจริง)</strong>
+    <span class="subtle" style="font-size:12px">ใส่แท็กไว้ในโพสต์ที่ปักหมุด แล้วเปิดลิงก์ด้านล่างเพื่อทดสอบได้ทันที</span>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="adm-chip" href="/?fx=newyear" target="_blank" rel="noopener noreferrer" style="text-decoration:none">✨ #newyear (ทดสอบปีใหม่)</a>
+    <a class="adm-chip" href="/?fx=songkran" target="_blank" rel="noopener noreferrer" style="text-decoration:none">💧 #songkran (ทดสอบสงกรานต์)</a>
+    <a class="adm-chip" href="/?fx=sale" target="_blank" rel="noopener noreferrer" style="text-decoration:none">🔥 #sale (ทดสอบโปรโมชั่น)</a>
+    <a class="adm-chip" href="/?fx=holiday" target="_blank" rel="noopener noreferrer" style="text-decoration:none">📣 #holiday (ทดสอบวันหยุด)</a>
+    <a class="adm-chip" href="/?fx=none" target="_blank" rel="noopener noreferrer" style="text-decoration:none">ปิดเอฟเฟกต์ (?fx=none)</a>
+  </div>
+</div>
+
 <div class="adm-panel">
   {#if loading}
     <div class="adm-empty">กำลังโหลดโพสต์…</div>

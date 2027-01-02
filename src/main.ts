@@ -6,6 +6,7 @@ import './liquidglass.css';
 import './catalog-performance.css';
 import './app-controls.css';
 import './pinned-announcement.css';
+import './seasonal.css';
 
 mount(App, {
   target: document.getElementById('root')!,

@@ -1,0 +1,143 @@
+/* Seasonal top notice strip & lightweight Hero Banner ambient effects */
+.seasonal-strip {
+  position: relative;
+  z-index: 35;
+  width: 100%;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #ffffff;
+  background: #e65b10;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+.seasonal-strip.is-newyear {
+  background: linear-gradient(90deg, #991b1b, #b45309 55%, #991b1b);
+}
+.seasonal-strip.is-songkran {
+  background: linear-gradient(90deg, #0369a1, #0891b2 55%, #0284c7);
+}
+.seasonal-strip.is-sale {
+  background: linear-gradient(90deg, #c2410c, #e11d48 60%, #ea580c);
+}
+.seasonal-strip.is-holiday {
+  background: linear-gradient(90deg, #334155, #475569);
+}
+.seasonal-strip-inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.seasonal-strip-msg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 2px 4px;
+  cursor: pointer;
+  text-align: left;
+}
+.seasonal-strip-msg.is-static {
+  cursor: default;
+}
+.seasonal-strip-msg:hover .seasonal-text {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.seasonal-strip-msg.is-static:hover .seasonal-text {
+  text-decoration: none;
+}
+.seasonal-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seasonal-emoji,
+.seasonal-arrow {
+  flex: none;
+}
+.seasonal-preview-badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+.seasonal-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  margin-left: auto;
+}
+.seasonal-close:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Lightweight ambient particles inside Hero Banner only */
+.seasonal-fx-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+.seasonal-particle {
+  position: absolute;
+  top: -12px;
+  left: var(--x, 50%);
+  width: var(--s, 6px);
+  height: var(--s, 6px);
+  border-radius: 999px;
+  opacity: 0;
+  animation: seasonal-fall var(--d, 7s) linear var(--delay, 0s) infinite;
+}
+.seasonal-fx-layer.is-newyear .seasonal-particle {
+  background: radial-gradient(circle, #fef3c7 0%, #fbbf24 65%, transparent 100%);
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.65);
+}
+.seasonal-fx-layer.is-songkran .seasonal-particle {
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: rgba(125, 211, 252, 0.85);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.55);
+}
+@keyframes seasonal-fall {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.82;
+  }
+  88% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(var(--drift, 20px), 320px, 0) scale(1.05);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-fx-layer {
+    display: none;
+  }
+}
