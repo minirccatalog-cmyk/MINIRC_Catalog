@@ -29,7 +29,7 @@ Baseline: source revision `edad655`, 2027-01-02.
 
 ## UX
 
-Thai/English, Liquid Glass (default light, vivid `#e65b10` accent) and Obsidian (dark), vertical wipe View Transition on theme switch (`src/themeTransition.ts`, shared with Admin, respects `prefers-reduced-motion`). Header contact trigger uses neutral surface with `MessagesSquare` icon while direct LINE buttons use `src/LineIcon.svelte`. Fixed desktop 5-column grid with mobile column selector, responsive wheel pagination, image/video gallery, pinned announcements and tab-scoped session restoration. Product name cards clamp to two lines. Catalog and contact-driven ordering are the current public workflow; no verified checkout or order-tracking module in this revision.
+Thai/English, Liquid Glass (default light, vivid `#e65b10` accent) and Obsidian (dark), vertical wipe View Transition on theme switch (`src/themeTransition.ts`, shared with Admin, respects `prefers-reduced-motion`). Header contact trigger uses neutral surface with `MessagesSquare` icon while direct LINE buttons use `src/LineIcon.svelte`. Both Storefront and Admin use `viewport-fit=cover`, `100dvh`, `env(safe-area-inset-*)`, fluid `%`/`vw`/`clamp()` sizing, `overflow-x: clip`, and `16px` mobile form controls to prevent iOS Safari auto-zoom, overlap, or squeezing across narrow phones, tablets, laptops, and wide displays. Fixed desktop 5-column grid with mobile column selector, responsive wheel pagination, image/video gallery, pinned announcements and tab-scoped session restoration. Product name cards clamp to two lines. Catalog and contact-driven ordering are the current public workflow; no verified checkout or order-tracking module in this revision.
 
 ## Limits
 

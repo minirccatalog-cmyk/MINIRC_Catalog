@@ -844,3 +844,63 @@ dialog[open]::backdrop{animation:ui-backdrop-in var(--t-med) var(--ease-out) bot
   :root .grid .card-bottom{font-size:clamp(14px,1.45vw,21px);min-height:calc(2.7em + 11px)}
   :root .grid .card-bottom strong{line-height:1.35;align-self:flex-start}
 }
+
+/* Fluid responsive & iOS Safari compatibility layer (percentage/clamp/dvh/safe-area) */
+html,body{overflow-x:clip;-webkit-text-size-adjust:100%}
+.app{min-height:100dvh;width:100%}
+.topbar{padding-top:env(safe-area-inset-top)}
+.top-inner{
+  width:100%;
+  max-width:min(100%,1680px);
+  padding-inline:max(clamp(10px,2.2vw,28px),env(safe-area-inset-left),env(safe-area-inset-right));
+  gap:clamp(8px,1.5vw,22px);
+}
+.brandmark{font-size:clamp(19px,3.2vw,29px);flex-shrink:0}
+.header-actions{gap:clamp(5px,0.8vw,10px);flex-shrink:0}
+.layout{
+  width:100%;
+  max-width:min(100%,1680px);
+  padding-inline:max(clamp(10px,2.2vw,28px),env(safe-area-inset-left),env(safe-area-inset-right));
+}
+.catalog-footer{
+  padding-inline:max(clamp(12px,2.4vw,28px),env(safe-area-inset-left),env(safe-area-inset-right));
+  padding-bottom:max(24px,calc(env(safe-area-inset-bottom) + 18px));
+}
+.contact-popover,.utility-popover{
+  max-width:min(320px,calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height:calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.fuzzy-dropdown{
+  max-width:100%;
+  max-height:min(420px,calc(100dvh - 110px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+dialog:not(:has(.gallery.is-full)){
+  width:min(94%,1040px);
+  max-width:calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height:calc(100dvh - max(24px,env(safe-area-inset-top) + env(safe-area-inset-bottom) + 16px));
+}
+.grid{width:100%;min-width:0}
+.card,.board-card,.resource-card{min-width:0}
+@media(min-width:901px){
+  .search-wrap{width:min(440px,34vw);min-width:200px}
+}
+@media(max-width:768px){
+  /* Prevent iOS Safari auto-zoom on focused form controls */
+  .search input,
+  .filter-group input:not([type=checkbox]),
+  .filter-group select,
+  .sort select,
+  .wheel-jump input{font-size:16px}
+  .mobile-search-fab{
+    right:max(14px,calc(env(safe-area-inset-right) + 12px));
+    bottom:max(14px,calc(env(safe-area-inset-bottom) + 12px));
+  }
+  .contact-popover{right:0}
+}
+@media(max-width:360px){
+  .top-inner{gap:5px}
+  .top-nav{gap:3px}
+  .top-nav button{padding-inline:clamp(6px,2vw,10px);font-size:clamp(12px,3.6vw,13.5px)}
+}

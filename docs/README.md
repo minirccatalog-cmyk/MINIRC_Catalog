@@ -1,6 +1,6 @@
 # Documentation index — MINI RC
 
-Current implementation baseline: source revision `edad655` (2027-01-02). Documentation lives alongside the project; changes must follow [AGENTS.md](../AGENTS.md).
+Current implementation baseline: source revision after `bd13c34` (2027-01-02; includes fluid responsive & iOS Safari safe-area updates). Documentation lives alongside the project; changes must follow [AGENTS.md](../AGENTS.md).
 
 | Topic | Document |
 |---|---|
