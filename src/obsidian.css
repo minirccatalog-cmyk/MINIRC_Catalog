@@ -19,10 +19,11 @@
 :root[data-theme=obsidian] .search{background:#191b1d;border:1px solid var(--line);border-radius:8px;box-shadow:none}
 :root[data-theme=obsidian] .search:focus-within{border-color:var(--accent)}
 :root[data-theme=obsidian] .utility-menu>summary,
-:root[data-theme=obsidian] .contact-menu>summary{border-radius:8px;min-height:44px;min-width:44px;background:#ff9957;border:1px solid #ff9957;color:#21150f}
-:root[data-theme=obsidian] .contact-menu>summary svg{color:#21150f}
-:root[data-theme=obsidian] .contact-menu[open]>summary,:root[data-theme=obsidian] .contact-menu>summary:hover{background:#ffb07a;border-color:#ffb07a}
-:root[data-theme=obsidian] .utility-menu>summary{background:#2a2c2f;border-color:var(--line);box-shadow:none}
+:root[data-theme=obsidian] .contact-menu>summary{border-radius:8px;min-height:44px;min-width:44px;background:#2a2c2f;border:1px solid #ff995788;color:#ff9957}
+:root[data-theme=obsidian] .contact-menu>summary svg{color:#ff9957}
+:root[data-theme=obsidian] .contact-menu[open]>summary,:root[data-theme=obsidian] .contact-menu>summary:hover{background:#3a302a;border-color:#ff9957;color:#ffc59d}
+:root[data-theme=obsidian] .contact-menu[open]>summary svg,:root[data-theme=obsidian] .contact-menu>summary:hover svg{color:#ffc59d}
+:root[data-theme=obsidian] .utility-menu>summary{background:#2a2c2f;border-color:var(--line);box-shadow:none;color:var(--text)}
 :root[data-theme=obsidian] .utility-popover,
 :root[data-theme=obsidian] .contact-popover,
 :root[data-theme=obsidian] .fuzzy-dropdown,
