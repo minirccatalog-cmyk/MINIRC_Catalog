@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Plus, Pin, Trash2, Upload, RotateCcw, Save, X, Image } from '@lucide/svelte';
   import { adminImageSrc, compressImageToWebP, rpc } from './api';
+  import { SEASONAL_PRESETS, stripSeasonalTags } from '../seasonal';
 
   let { onToast }: { onToast: (msg: string, isErr?: boolean) => void } = $props();
 
@@ -174,6 +175,22 @@
     }
   }
 
+  function hasSeasonalTag(tag: string) {
+    if (!editing) return false;
+    const raw = `${editing.titleTh || ''} ${editing.bodyTh || ''}`.toLowerCase();
+    return raw.includes(tag.toLowerCase());
+  }
+
+  function toggleSeasonalTag(tag: string) {
+    if (!editing) return;
+    const active = hasSeasonalTag(tag);
+    editing.titleTh = stripSeasonalTags(editing.titleTh || '');
+    editing.bodyTh = stripSeasonalTags(editing.bodyTh || '');
+    if (!active) {
+      editing.titleTh = `${editing.titleTh} ${tag}`.trim();
+    }
+  }
+
   async function removePost(id: string) {
     if (!confirm('ลบโพสต์ประกาศนี้?')) return;
     busy = true;
@@ -314,8 +331,27 @@
         <label>วันที่สิ้นสุดประกาศ (เว้นว่าง = แสดงตลอด) <input type="date" bind:value={editing.expiresAt} /></label>
         <label style="display:flex;align-items:center;gap:8px;padding-top:20px;cursor:pointer">
           <input type="checkbox" style="width:auto" bind:checked={editing.pinned} />
-          <span>ปักหมุดแสดงเป็น Popup หน้าแรก</span>
+          <span>ปักหมุดแสดงเป็น Popup & แถบประกาศหน้าแรก</span>
         </label>
+        <div class="adm-full" style="display:grid;gap:6px">
+          <span class="subtle" style="font-size:12px">
+            แท็กเทศกาล / สีแถบประกาศ (กดเพื่อเลือก ระบบจะซ่อนแท็กออกจากข้อความหน้าร้านให้อัตโนมัติ)
+          </span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            {#each SEASONAL_PRESETS as p (p.id)}
+              {@const selected = hasSeasonalTag(p.tag)}
+              <button
+                type="button"
+                class={selected ? 'primary' : ''}
+                style="padding:5px 10px;font-size:12px;border-radius:999px"
+                aria-pressed={selected}
+                onclick={() => toggleSeasonalTag(p.tag)}
+              >
+                {p.emoji} {p.label.th} ({p.tag})
+              </button>
+            {/each}
+          </div>
+        </div>
       </div>
 
       <div class="adm-card" style="background:var(--panel-alt)">
