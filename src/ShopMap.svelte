@@ -77,7 +77,7 @@
     name: string;
     address: string;
     directionsUrl: string;
-    theme: 'liquidglass' | 'obsidian' | 'nord' | 'sunset';
+    theme: 'liquidglass' | 'obsidian';
     onFallback: () => void;
   } = $props();
 
@@ -98,8 +98,8 @@
   let alive = true;
 
   const duration = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400);
-  const styleFor = (th: 'liquidglass' | 'obsidian' | 'nord' | 'sunset') =>
-    th === 'obsidian' || th === 'sunset'
+  const styleFor = (th: 'liquidglass' | 'obsidian') =>
+    th === 'obsidian'
       ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
       : 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 
