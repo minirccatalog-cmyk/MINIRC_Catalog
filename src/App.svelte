@@ -51,9 +51,13 @@
   import { getCachedCatalogSnapshot, loadCatalogSnapshot, snapshotPage } from './catalogSnapshot';
   import { loadFuzzyWasm, loadSearchIndex, runFuzzySearch, type SearchHit, type SearchItem } from './fuzzySearch';
 
-  type Theme = 'liquidglass' | 'obsidian';
-  const THEME_ORDER: Theme[] = ['liquidglass', 'obsidian'];
-  const nextTheme = (t: Theme) => THEME_ORDER[(THEME_ORDER.indexOf(t) + 1) % THEME_ORDER.length];
+  type Theme = 'liquidglass' | 'obsidian' | 'nord' | 'sunset';
+  const THEME_OPTIONS: { id: Theme; th: string; en: string; swatch: string; color: string }[] = [
+    { id: 'liquidglass', th: 'สว่าง', en: 'Light', swatch: '#e65b10', color: '#f5f7fa' },
+    { id: 'obsidian', th: 'มืด', en: 'Dark', swatch: '#ff9957', color: '#222629' },
+    { id: 'nord', th: 'Nord', en: 'Nord', swatch: '#5e81ac', color: '#eceff4' },
+    { id: 'sunset', th: 'Sunset', en: 'Sunset', swatch: '#fd6f9c', color: '#121c22' },
+  ];
   type GridCols = 2 | 3 | 4;
   type Sort = 'featured' | 'price-asc' | 'price-desc' | 'name';
   type Data = Catalog & {
@@ -253,7 +257,13 @@
           : 'th';
   const savedTheme = localGet('minirc-theme');
   const initialTheme: Theme =
-    savedTheme === 'obsidian' || savedTheme === 'performance' ? 'obsidian' : 'liquidglass';
+    savedTheme === 'obsidian' || savedTheme === 'performance'
+      ? 'obsidian'
+      : savedTheme === 'nord'
+        ? 'nord'
+        : savedTheme === 'sunset'
+          ? 'sunset'
+          : 'liquidglass';
   const savedCols = localGet('minirc-mobile-cols');
   const initialCols: GridCols = savedCols === '2' ? 2 : savedCols === '4' ? 4 : 3;
 
@@ -509,7 +519,10 @@
     document.documentElement.dataset.theme = theme;
     document
       .querySelector('meta[name=theme-color]')
-      ?.setAttribute('content', theme === 'liquidglass' ? '#f5f7fa' : '#222629');
+      ?.setAttribute(
+        'content',
+        THEME_OPTIONS.find((t) => t.id === theme)?.color ?? '#f5f7fa'
+      );
     document.documentElement.dataset.mobileCols = String(gridCols);
     localSet('minirc-lang', lang);
     localSet('minirc-theme', theme);
@@ -1431,20 +1444,29 @@
                 {/each}
               </div>
             </div>
-            <button type="button" onclick={() => (theme = nextTheme(theme))} aria-label={w.theme}>
-              {#if theme === 'liquidglass'}<Moon size={19} />{:else}<Sun size={19} />{/if}
-              <span>{lang === 'th' ? 'ธีม' : 'Theme'}</span>
-              <strong>
-                {theme === 'liquidglass'
-                  ? lang === 'th'
-                    ? 'สว่าง'
-                    : 'Light'
-                  : lang === 'th'
-                    ? 'มืด'
-                    : 'Dark'}
-              </strong>
-              <ChevronRight size={15} />
-            </button>
+            <div class="utility-cols" role="group" aria-label={w.theme}>
+              <div class="utility-cols-label">
+                {#if theme === 'obsidian' || theme === 'sunset'}
+                  <Moon size={18} />
+                {:else}
+                  <Sun size={18} />
+                {/if}
+                <span>{lang === 'th' ? 'ธีม' : 'Theme'}</span>
+              </div>
+              <div class="utility-theme-grid">
+                {#each THEME_OPTIONS as opt (opt.id)}
+                  <button
+                    type="button"
+                    class={theme === opt.id ? 'is-active' : ''}
+                    aria-pressed={theme === opt.id}
+                    onclick={() => (theme = opt.id)}
+                  >
+                    <span class="theme-swatch" style={'background:' + opt.swatch} aria-hidden="true"></span>
+                    <span>{opt[lang]}</span>
+                  </button>
+                {/each}
+              </div>
+            </div>
           </div>
         </details>
       </div>
@@ -1880,7 +1902,7 @@
           </div>
         {/if}
         {#if !error}
-          {#if (theme === 'obsidian' || theme === 'liquidglass') && mobileWheel}
+          {#if mobileWheel}
             {#if pages > 1}
               <WheelPagination
                 {page}

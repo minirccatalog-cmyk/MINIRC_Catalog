@@ -83,7 +83,7 @@
     lang: Lang;
     lineUrl: string;
     shopInfo?: ShopInfo;
-    theme: 'liquidglass' | 'obsidian';
+    theme: 'liquidglass' | 'obsidian' | 'nord' | 'sunset';
     onOpen: (v: ResourceView) => void;
     onSearch: (v: string) => void;
   } = $props();

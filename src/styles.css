@@ -401,6 +401,11 @@ dialog:has(.gallery.is-full){width:100vw;max-width:100vw;height:100dvh;max-heigh
 }
 
 /* Update Board video & post embeds (YouTube, Facebook, TikTok, generic links) */
+.utility-theme-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.utility-popover .utility-theme-grid button{min-height:36px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--body);color:var(--text);display:flex;align-items:center;justify-content:flex-start;gap:7px;font-size:12.5px;font-weight:600}
+.utility-popover .utility-theme-grid button.is-active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--text)}
+.utility-popover .utility-theme-grid button+button{border-top:1px solid var(--line)}
+.theme-swatch{width:10px;height:10px;border-radius:999px;flex:none;box-shadow:0 0 0 1px #0002}
 .board-media-embed-wrap{display:grid;background:#111417}
 .board-media-embed{position:relative;width:100%;background:#0e1114;overflow:hidden}
 .board-media-embed.is-youtube,.board-media-embed.is-tiktok{aspect-ratio:4/5;width:100%;margin:0}
