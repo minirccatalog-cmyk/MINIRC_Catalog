@@ -27,7 +27,8 @@ function doPost(e){
    adminUploadImage:sheetAdminUploadImage,
    adminSiteGet:sheetSiteGet,adminSiteSave:sheetSiteSave,
    adminPostList:sheetPostList,adminPostSave:sheetPostSave,adminPostRemove:sheetPostRemove,adminBoardSync:syncBoardNow,
-   adminShopInfoGet:sheetShopInfoGet,adminShopInfoSave:sheetShopInfoSave
+   adminShopInfoGet:sheetShopInfoGet,adminShopInfoSave:sheetShopInfoSave,
+   adminEmailsList:sheetAdminEmailsList,adminEmailAdd:sheetAdminEmailAdd,adminEmailRemove:sheetAdminEmailRemove
   };
   if(!Object.prototype.hasOwnProperty.call(operations,p.method))throw Error('Invalid operation');
   const cache=CacheService.getScriptCache(),lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Busy');

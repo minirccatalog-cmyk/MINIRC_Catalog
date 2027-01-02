@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 
-const SHEET_FALLBACK_OPS = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminCreateCategory','adminCreateBrand','adminUploadImage','adminSetCover','adminRemoveImage','adminSiteGet','adminSiteSave','adminPostList','adminPostSave','adminPostRemove','adminShopInfoGet','adminShopInfoSave']);
+const SHEET_FALLBACK_OPS = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminCreateCategory','adminCreateBrand','adminUploadImage','adminSetCover','adminRemoveImage','adminSiteGet','adminSiteSave','adminPostList','adminPostSave','adminPostRemove','adminShopInfoGet','adminShopInfoSave','adminEmailsList','adminEmailAdd','adminEmailRemove']);
 const operations = new Set(['adminStatus','adminList','adminGetProduct','adminSaveProduct','adminRemoveProduct','adminUploadImage','adminSetCover','adminRemoveImage','adminCreateCategory','adminCreateBrand','adminSync','adminPreview','adminImport','adminSiteGet','adminSiteSave','adminSiteUploadHero','adminSiteResetHero','adminPostList','adminPostSave','adminPostUploadImage','adminPostRemoveImage','adminPostRemove','adminBoardSync','adminExternalImagesList','adminFetchExternalImage','adminReplaceExternalImage','adminImageKitUsage','adminD1Quota','adminRebuildSnapshot','adminShopInfoGet','adminShopInfoSave','adminEmailsList','adminEmailAdd','adminEmailRemove']);
 const ADMIN_LOCKED_OPS = new Set(['adminEmailsList','adminEmailAdd','adminEmailRemove']);
 const client = new OAuth2Client();
@@ -18,7 +18,8 @@ function parseAdmins(raw){return String(raw||'').split(',').map(e=>e.trim().toLo
 function parseOrigins(raw){return String(raw||'').split(',').map(o=>o.trim().replace(/\/+$/,'')).filter(o=>/^https:\/\/[^/\s]+$/.test(o))}
 function settings(env){const admins=parseAdmins(env.MINIRC_ADMIN_EMAIL),origins=parseOrigins(env.MINIRC_ADMIN_ORIGIN);const config={clientId:env.MINIRC_GOOGLE_CLIENT_ID,owners:admins,origins,sessionSecret:env.MINIRC_SESSION_SECRET,bridgeSecret:env.MINIRC_BRIDGE_TOKEN,gasUrl:env.MINIRC_GAS_URL,passcode:String(env.MINIRC_ADMIN_PASSCODE||'')};if(!config.clientId||!config.owners.length||!config.origins.length||!config.sessionSecret||config.sessionSecret.length<43||!config.bridgeSecret||config.bridgeSecret.length<43||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(config.gasUrl||''))return null;return config}
 async function d1RpcRaw(c,method,args,fetcher){const token=createHmac('sha256',c.bridgeSecret).update('MINIRC-D1-v1').digest('hex');const r=await fetcher('https://minirc-api.minirc-catalog.workers.dev/api/admin-d1/rpc',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({method,args}),redirect:'error',signal:AbortSignal.timeout(15000)});const d=await r.json();return {ok:r.ok&&d.ok,status:r.status,data:d}}
-async function fetchExtraAdmins(c,fetcher){try{const res=await d1RpcRaw(c,'adminEmailsList',[],fetcher);if(res.ok&&Array.isArray(res.data?.result?.emails))return res.data.result.emails.map(x=>String(x.email||'').trim().toLowerCase()).filter(Boolean)}catch{}return []}
+async function bridgeJson(c,method,args,fetcher){const payload=JSON.stringify({method,args,ts:Date.now(),nonce:randomBytes(18).toString('hex')}).replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));const signature=mac(c.bridgeSecret,payload);const r=await fetcher(c.gasUrl,{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify({payload,signature}),redirect:'follow',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Sheet backend unavailable');return r.json()}
+async function fetchExtraAdmins(c,fetcher){try{const res=await d1RpcRaw(c,'adminEmailsList',[],fetcher);if(res.ok&&Array.isArray(res.data?.result?.emails))return res.data.result.emails.map(x=>String(x.email||'').trim().toLowerCase()).filter(Boolean)}catch{}try{const sd=await bridgeJson(c,'adminEmailsList',[],fetcher);if(sd.ok&&Array.isArray(sd.result?.emails))return sd.result.emails.map(x=>String(x.email||'').trim().toLowerCase()).filter(Boolean)}catch{}return []}
 async function isAllowedAdmin(c,email,fetcher){const e=String(email||'').trim().toLowerCase();if(!e)return false;if(c.owners.includes(e))return true;const extra=await fetchExtraAdmins(c,fetcher);return extra.includes(e)}
 async function bridge(c,method,args,fetcher){const payload=JSON.stringify({method,args,ts:Date.now(),nonce:randomBytes(18).toString('hex')}).replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));const signature=mac(c.bridgeSecret,payload);const r=await fetcher(c.gasUrl,{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify({payload,signature}),redirect:'follow',signal:AbortSignal.timeout(45000)});if(!r.ok)throw Error('Backend unavailable');const d=await r.json();if(!d.ok)return response({error:String(d.error||'Operation failed').slice(0,250)},400);return response({result:d.result})}
 export async function handle(request,env=process.env,verify=async token=>{const ticket=await client.verifyIdToken({idToken:token,audience:env.MINIRC_GOOGLE_CLIENT_ID});return ticket.getPayload()},fetcher=fetch){
@@ -53,21 +54,45 @@ export async function handle(request,env=process.env,verify=async token=>{const 
  if(ADMIN_LOCKED_OPS.has(body.method)){
    if(!adminsUnlocked)return response({error:'กรุณาใส่รหัสยืนยันก่อนเข้าจัดการสิทธิ์แอดมิน'},403);
    if(body.method==='adminEmailsList'){
-     const res=await d1RpcRaw(c,'adminEmailsList',[],fetcher);
-     if(!res.ok)return response({error:String(res.data?.error||'โหลดรายชื่อไม่สำเร็จ')},502);
-     return response({result:{owners:c.owners,emails:res.data?.result?.emails||[]}});
+     try{
+       const res=await d1RpcRaw(c,'adminEmailsList',[],fetcher);
+       if(res.ok)return response({result:{owners:c.owners,emails:res.data?.result?.emails||[],source:'d1'}});
+     }catch{}
+     try{
+       const sd=await bridgeJson(c,'adminEmailsList',[],fetcher);
+       if(sd.ok)return response({result:{owners:c.owners,emails:sd.result?.emails||[],source:'sheet'}});
+     }catch{}
+     return response({error:'โหลดรายชื่อแอดมินไม่สำเร็จทั้งจาก D1 และ Sheet'},502);
    }
    if(body.method==='adminEmailAdd'){
-     const res=await d1RpcRaw(c,'adminEmailAdd',[body.args[0],session.email],fetcher);
-     if(!res.ok)return response({error:String(res.data?.error||'เพิ่มอีเมลไม่สำเร็จ')},400);
-     return response({result:{owners:c.owners,emails:res.data?.result?.emails||[]}});
+     const emailArg=String(body.args[0]||'').trim().toLowerCase();
+     let emails=null, d1Ok=false, sheetOk=false;
+     try{
+       const res=await d1RpcRaw(c,'adminEmailAdd',[emailArg,session.email],fetcher);
+       if(res.ok){d1Ok=true;emails=res.data?.result?.emails||[]}
+       else if(res.status===400)return response({error:String(res.data?.error||'เพิ่มอีเมลไม่สำเร็จ')},400);
+     }catch{}
+     try{
+       const sd=await bridgeJson(c,'adminEmailAdd',[emailArg,session.email],fetcher);
+       if(sd.ok){sheetOk=true;if(!emails)emails=sd.result?.emails||[]}
+     }catch{}
+     if(!d1Ok&&!sheetOk)return response({error:'เพิ่มอีเมลไม่สำเร็จทั้งใน D1 และ Sheet'},502);
+     return response({result:{owners:c.owners,emails:emails||[],d1Ok,sheetOk}});
    }
    if(body.method==='adminEmailRemove'){
      const target=String(body.args[0]||'').trim().toLowerCase();
      if(c.owners.includes(target))return response({error:'ไม่สามารถลบผู้ดูแลหลักที่ตั้งไว้ใน Vercel Env ได้'},400);
-     const res=await d1RpcRaw(c,'adminEmailRemove',[target],fetcher);
-     if(!res.ok)return response({error:String(res.data?.error||'ลบอีเมลไม่สำเร็จ')},400);
-     return response({result:{owners:c.owners,emails:res.data?.result?.emails||[]}});
+     let emails=null, d1Ok=false, sheetOk=false;
+     try{
+       const res=await d1RpcRaw(c,'adminEmailRemove',[target],fetcher);
+       if(res.ok){d1Ok=true;emails=res.data?.result?.emails||[]}
+     }catch{}
+     try{
+       const sd=await bridgeJson(c,'adminEmailRemove',[target],fetcher);
+       if(sd.ok){sheetOk=true;if(!emails)emails=sd.result?.emails||[]}
+     }catch{}
+     if(!d1Ok&&!sheetOk)return response({error:'ลบอีเมลไม่สำเร็จทั้งใน D1 และ Sheet'},502);
+     return response({result:{owners:c.owners,emails:emails||[],d1Ok,sheetOk}});
    }
  }
  try{
