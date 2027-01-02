@@ -5,7 +5,6 @@
     Check,
     Copy,
     MapPin,
-    MessageCircle,
     Navigation,
     Package,
     Plane,
@@ -22,6 +21,7 @@
   } from './shopResourceData';
   import { resolveShopPoint } from './shopMapLocation';
   import ResourceNav, { type ResourceView } from './ResourceNav.svelte';
+  import LineIcon from './LineIcon.svelte';
 
   const labels = {
     th: {
@@ -241,7 +241,7 @@
               {copied === c.id ? w.copied : w.copy}
             </button>
             <a class="resource-action" href={lineUrl} target="_blank" rel="noopener noreferrer">
-              <MessageCircle size={17} />{w.inquire}
+              <LineIcon size={19} />{w.inquire}
             </a>
           </div>
         </article>

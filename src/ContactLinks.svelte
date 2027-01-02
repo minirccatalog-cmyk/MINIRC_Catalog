@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { MessageCircle, Phone } from '@lucide/svelte';
+  import { Phone } from '@lucide/svelte';
+  import LineIcon from './LineIcon.svelte';
   import type { Lang, ShopInfo } from './types';
 
   const SHOP_LINE_URL = 'https://line.me/R/ti/p/@kcv3426r';
@@ -34,7 +35,7 @@
     rel="noopener noreferrer"
     aria-label={(lang === 'th' ? 'ติดต่อผ่าน LINE ' : 'Contact on LINE ') + lineId}
   >
-    <MessageCircle size={19} aria-hidden="true" />
+    <LineIcon size={21} aria-hidden="true" />
     <span><strong>{lang === 'th' ? 'แชท LINE' : 'Chat on LINE'}</strong><small>{lineId}</small></span>
   </a>
   <a

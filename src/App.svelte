@@ -20,7 +20,6 @@
     ArrowRight,
     Info,
     Check,
-    MessageCircle,
     MoreVertical,
     Globe,
     Camera,
@@ -46,6 +45,7 @@
   import ResourceNav, { type ResourceView } from './ResourceNav.svelte';
   import ContactLinks from './ContactLinks.svelte';
   import HeroArtwork from './HeroArtwork.svelte';
+  import LineIcon from './LineIcon.svelte';
   import { createShopHistory } from './shopHistory.svelte';
   import { readShopSession, writeShopSession, DEFAULT_FILTERS, type ShopSession } from './shopSession';
   import { getCachedCatalogSnapshot, loadCatalogSnapshot, snapshotPage } from './catalogSnapshot';
@@ -1372,7 +1372,7 @@
               aria-label={lang === 'th' ? 'ติดต่อร้าน' : 'Contact shop'}
               title={lang === 'th' ? 'ติดต่อร้าน' : 'Contact shop'}
             >
-              <MessageCircle size={21} aria-hidden="true" />
+              <LineIcon size={22} aria-hidden="true" />
               <span>{lang === 'th' ? 'ติดต่อร้าน' : 'Contact shop'}</span>
             </summary>
             <div class="contact-popover"><ContactLinks {lang} info={shopContact} /></div>
@@ -1476,7 +1476,7 @@
               <ArrowRight size={17} />
             </button>
             <a class="hero-btn-line" href={shopLineUrl} target="_blank" rel="noopener noreferrer">
-              <MessageCircle size={17} />
+              <LineIcon size={19} />
               <span>{lang === 'th' ? 'แชท LINE' : 'LINE'} {shopLineId}</span>
             </a>
             <a
