@@ -20,7 +20,7 @@
 :root[data-theme=liquidglass] .topbar.is-slim{
   color:var(--text);background:rgba(250,251,252,.86);border:0;border-bottom:1px solid var(--line);
   border-radius:0;box-shadow:none;
-  transition:background-color .24s var(--glass-ease),box-shadow .24s var(--glass-ease);
+  transition:background-color .34s var(--glass-ease),box-shadow .34s var(--glass-ease);
 }
 :root[data-theme=liquidglass] .topbar.is-slim.is-scrolled{background:rgba(250,251,252,.79);box-shadow:0 2px 10px #27374b13}
 :root[data-theme=liquidglass] .brandmark{color:#20252b}
@@ -75,13 +75,13 @@
   :root[data-theme=liquidglass] .top-nav::before{
     content:"";position:absolute;z-index:-1;top:4px;bottom:4px;left:4px;width:calc((100% - 12px)/2);
     border-radius:6px;background:var(--glass-orange);box-shadow:none;
-    transform:translateX(0);transition:transform .32s var(--glass-ease);pointer-events:none;
+    transform:translateX(0);transition:transform .4s var(--glass-ease);pointer-events:none;
   }
   :root[data-theme=liquidglass] .top-nav:has(button:nth-child(2).is-active)::before{transform:translateX(calc(100% + 4px))}
   :root[data-theme=liquidglass] .top-nav:not(:has(.is-active))::before{opacity:0}
   :root[data-theme=liquidglass] .top-nav button.is-active{background:transparent;box-shadow:none}
   :root[data-theme=liquidglass] .utility-cols-options{position:relative;isolation:isolate;gap:3px;padding:3px;border:1px solid #dde3eb;background:#f0f2f5;border-radius:9px}
-  :root[data-theme=liquidglass] .utility-cols-options::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc((100% - 12px)/3);border-radius:6px;background:var(--glass-orange);box-shadow:none;transition:transform .32s var(--glass-ease);pointer-events:none}
+  :root[data-theme=liquidglass] .utility-cols-options::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc((100% - 12px)/3);border-radius:6px;background:var(--glass-orange);box-shadow:none;transition:transform .4s var(--glass-ease);pointer-events:none}
   :root[data-theme=liquidglass] .utility-cols-options:has(button:nth-child(2).is-active)::before{transform:translateX(calc(100% + 3px))}
   :root[data-theme=liquidglass] .utility-cols-options:has(button:nth-child(3).is-active)::before{transform:translateX(calc(200% + 6px))}
   :root[data-theme=liquidglass] .utility-popover .utility-cols-options button,
@@ -95,7 +95,7 @@
   border-radius:var(--glass-radius);background:var(--glass-surface);border:1px solid var(--glass-edge);
   box-shadow:var(--glass-shadow)
 }
-:root[data-theme=liquidglass] .card{padding:4px;transition:border-color .16s ease,background-color .16s ease}
+:root[data-theme=liquidglass] .card{padding:4px;transition:border-color .26s var(--glass-ease),background-color .26s var(--glass-ease)}
 :root[data-theme=liquidglass] .card .media{border-radius:var(--glass-inner);border:0;background:#edf0f3}
 :root[data-theme=liquidglass] .card .card-body{padding:12px 10px 9px}
 :root[data-theme=liquidglass] .card .card-bottom{border-color:#d4dce5}
@@ -179,8 +179,8 @@
 :root[data-theme=liquidglass] .catalog-motion{animation:none}
 :root[data-theme=liquidglass] .catalog-motion.grid:not(.is-updating)>.card{animation:none}
 :root[data-theme=liquidglass] .catalog-motion .media{animation:none;background:#edf0f3}
-:root[data-theme=liquidglass] .catalog-motion.motion-next.grid:not(.is-updating)>.card:nth-child(-n+6){animation:obsidian-card-next .24s var(--glass-ease) both}
-:root[data-theme=liquidglass] .catalog-motion.motion-prev.grid:not(.is-updating)>.card:nth-child(-n+6){animation:obsidian-card-prev .24s var(--glass-ease) both}
+:root[data-theme=liquidglass] .catalog-motion.motion-next.grid:not(.is-updating)>.card:nth-child(-n+6){animation:obsidian-card-next .36s var(--glass-ease) both}
+:root[data-theme=liquidglass] .catalog-motion.motion-prev.grid:not(.is-updating)>.card:nth-child(-n+6){animation:obsidian-card-prev .36s var(--glass-ease) both}
 :root[data-theme=liquidglass] .catalog-page-skeleton .skeleton-card div,
 :root[data-theme=liquidglass] .catalog-page-skeleton .skeleton-card span,
 :root[data-theme=liquidglass] .hero-loading-placeholder.motion-shimmer{background-image:linear-gradient(105deg,#e2e7ee 20%,#f8fafd 48%,#e2e7ee 76%)}

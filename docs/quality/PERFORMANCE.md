@@ -2,7 +2,7 @@
 
 Current implementation (2027-01-02, `58d2982`): Svelte 5/Vite 6, Rust/WASM fuzzy search and field merge, Snapshot client-side pagination 35 desktop/36 mobile, API fallback default 12, lazy responsive images, cached selections/revisions, debounced queries, abort stale requests. Render profile lite is selected based on reduced motion, saveData, memory/CPU capability; animation and 120 Hz are engineering goals, not guarantees.
 
-MapLibre and its worker are lazy-loaded on location page. Avoid large new effects or dependencies in initial storefront. ImageKit delivers responsive thumbnails; product upload compression current max 1400px, quality 0.82. Keep web performance and device compatibility ahead of decorative effects.
+MapLibre and its worker are lazy-loaded on location page. Avoid large new effects or dependencies in initial storefront. ImageKit delivers responsive thumbnails; product upload compression current max 1400px, quality 0.82. UI transitions stay GPU-friendly (`transform`, `opacity`, `clip-path`, `border-color`, `background-color`) with `cubic-bezier(0.22, 1, 0.36, 1)` pacing (`0.22s–0.56s`) and disable under `prefers-reduced-motion`. Keep web performance and device compatibility ahead of decorative effects.
 
 ## Audit build measurements (local)
 
