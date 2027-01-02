@@ -37,8 +37,8 @@
   color:var(--text);background:var(--glass-surface);border:1px solid var(--line);box-shadow:none
 }
 :root[data-theme=liquidglass] .utility-menu[open]>summary{border-color:#e65b10;background:#ffe0cc;color:#9a3406}
-:root[data-theme=liquidglass] .contact-menu>summary{background:#087c3d;border:1px solid #087c3d;box-shadow:none;color:#fff}
-:root[data-theme=liquidglass] .contact-menu[open]>summary{background:#09693b}
+:root[data-theme=liquidglass] .contact-menu>summary{background:#e65b10;border:1px solid #e65b10;box-shadow:none;color:#fff}
+:root[data-theme=liquidglass] .contact-menu[open]>summary,:root[data-theme=liquidglass] .contact-menu>summary:hover{background:#cf4e0a;border-color:#cf4e0a}
 :root[data-theme=liquidglass] .utility-popover,
 :root[data-theme=liquidglass] .contact-popover,
 :root[data-theme=liquidglass] .fuzzy-dropdown,

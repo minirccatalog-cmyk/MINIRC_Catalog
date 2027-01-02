@@ -20,6 +20,7 @@
     ArrowRight,
     Info,
     Check,
+    MessagesSquare,
     MoreVertical,
     Globe,
     Camera,
@@ -1372,7 +1373,7 @@
               aria-label={lang === 'th' ? 'ติดต่อร้าน' : 'Contact shop'}
               title={lang === 'th' ? 'ติดต่อร้าน' : 'Contact shop'}
             >
-              <LineIcon size={22} aria-hidden="true" />
+              <MessagesSquare size={20} aria-hidden="true" />
               <span>{lang === 'th' ? 'ติดต่อร้าน' : 'Contact shop'}</span>
             </summary>
             <div class="contact-popover"><ContactLinks {lang} info={shopContact} /></div>
