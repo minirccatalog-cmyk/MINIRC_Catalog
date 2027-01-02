@@ -1227,6 +1227,16 @@
 </script>
 
 <div class="app">
+  {#if seasonal?.preset && seasonal.preset.particles > 0}
+    <div class={'seasonal-fx-layer is-' + seasonal.preset.id} aria-hidden="true">
+      {#each Array.from({ length: seasonal.preset.particles }, (_, i) => i) as i (i)}
+        <span
+          class="seasonal-particle"
+          style={`--x:${((i * 37 + 5) % 94) + 3}%;--s:${10 + (i % 4) * 3}px;--d:${6.5 + (i % 5) * 1.3}s;--delay:-${(i * 0.7).toFixed(2)}s;--drift:${(i % 2 === 0 ? 1 : -1) * (18 + (i % 3) * 14)}px`}
+        ></span>
+      {/each}
+    </div>
+  {/if}
   {#if seasonal}
     <SeasonalNotice
       preset={seasonal.preset}
@@ -1469,16 +1479,6 @@
 
   {#if view === 'home'}
     <section class="hero-banner" style={heroStyle} aria-label={board.site.heroTitle[lang]}>
-      {#if seasonal?.preset && seasonal.preset.particles > 0}
-        <div class={'seasonal-fx-layer is-' + seasonal.preset.id} aria-hidden="true">
-          {#each Array.from({ length: seasonal.preset.particles }, (_, i) => i) as i (i)}
-            <span
-              class="seasonal-particle"
-              style={`--x:${((i * 37 + 5) % 94) + 3}%;--s:${9 + (i % 4) * 3}px;--d:${4.2 + (i % 5) * 0.9}s;--delay:-${(i * 0.55).toFixed(2)}s;--drift:${(i % 2 === 0 ? 1 : -1) * (16 + (i % 3) * 14)}px`}
-            ></span>
-          {/each}
-        </div>
-      {/if}
       {#key heroSrc + '|' + heroMobileSrc + '|' + (board.site.heroImageKey || '') + '|' + (boardInitial ? 'pending' : 'ready')}
         <HeroArtwork
           pending={boardInitial}
