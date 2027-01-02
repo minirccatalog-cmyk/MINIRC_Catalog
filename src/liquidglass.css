@@ -11,7 +11,7 @@
   --glass-float:0 10px 28px #19212624;
   --glass-radius:10px;--glass-inner:7px;
   --glass-ease:cubic-bezier(.22,1,.36,1);
-  --glass-orange:#ffe4d1;
+  --glass-orange:#e65b10;
   --shadow:var(--glass-shadow);
   background:var(--body);color:var(--text);
 }
@@ -29,14 +29,14 @@
   background:#fff;border:1px solid #dce1e6;border-radius:8px;
   box-shadow:none;color:var(--muted);
 }
-:root[data-theme=liquidglass] .search:focus-within{border-color:#c96638;box-shadow:0 0 0 3px #ef9f6b38}
+:root[data-theme=liquidglass] .search:focus-within{border-color:#e65b10;box-shadow:0 0 0 3px #e65b1033}
 :root[data-theme=liquidglass] .utility-menu{color:var(--text)}
 :root[data-theme=liquidglass] .utility-menu>summary,
 :root[data-theme=liquidglass] .contact-menu>summary{border-radius:8px;min-height:44px;min-width:44px}
 :root[data-theme=liquidglass] .utility-menu>summary{
   color:var(--text);background:var(--glass-surface);border:1px solid var(--line);box-shadow:none
 }
-:root[data-theme=liquidglass] .utility-menu[open]>summary{border-color:#edac86;background:#ffe5d3}
+:root[data-theme=liquidglass] .utility-menu[open]>summary{border-color:#e65b10;background:#ffe0cc;color:#9a3406}
 :root[data-theme=liquidglass] .contact-menu>summary{background:#087c3d;border:1px solid #087c3d;box-shadow:none;color:#fff}
 :root[data-theme=liquidglass] .contact-menu[open]>summary{background:#09693b}
 :root[data-theme=liquidglass] .utility-popover,
@@ -55,7 +55,7 @@
 :root[data-theme=liquidglass] .utility-cols{border-color:#d5dce5}
 :root[data-theme=liquidglass] .utility-cols-label{color:var(--muted)}
 :root[data-theme=liquidglass] .utility-popover .utility-cols-options button{color:var(--text);border-color:#d3dbe5;background:#fff9}
-:root[data-theme=liquidglass] .utility-popover .utility-cols-options button.is-active{background:var(--glass-orange);color:#552610;border-color:#efad84}
+:root[data-theme=liquidglass] .utility-popover .utility-cols-options button.is-active{background:var(--glass-orange);color:#ffffff;border-color:#e65b10;font-weight:700}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   :root[data-theme=liquidglass] .topbar.is-slim,
   :root[data-theme=liquidglass] .utility-popover,
@@ -68,7 +68,7 @@
 /* Sliding glass selection, matching the Obsidian arrangement. */
 :root[data-theme=liquidglass] .top-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--line);border-radius:9px;background:#f0f2f5;isolation:isolate;position:relative;box-shadow:none}
 :root[data-theme=liquidglass] .top-nav button{justify-content:center;background:transparent;color:var(--text);border:0;border-radius:6px;min-height:36px;padding:8px 13px}
-:root[data-theme=liquidglass] .top-nav button.is-active{background:var(--glass-orange);color:#55250d;box-shadow:none}
+:root[data-theme=liquidglass] .top-nav button.is-active{background:var(--glass-orange);color:#ffffff;box-shadow:none;font-weight:700}
 @supports selector(:has(*)){
   :root[data-theme=liquidglass] .top-nav::before{
     content:"";position:absolute;z-index:-1;top:4px;bottom:4px;left:4px;width:calc((100% - 12px)/2);
@@ -127,11 +127,11 @@
 :root[data-theme=liquidglass] .hero-btn-primary,
 :root[data-theme=liquidglass] .primary,
 :root[data-theme=liquidglass] .apply,
-:root[data-theme=liquidglass] .hp-btn.hp-num.is-current{border:1px solid #eeb48d;border-radius:8px;background:var(--glass-orange);color:#54250e;box-shadow:none}
+:root[data-theme=liquidglass] .hp-btn.hp-num.is-current{border:1px solid #e65b10;border-radius:8px;background:var(--glass-orange);color:#ffffff;box-shadow:none;font-weight:700}
 :root[data-theme=liquidglass] .hero-btn-line,
 :root[data-theme=liquidglass] .hero-btn-fb{border-radius:8px;box-shadow:none}
 :root[data-theme=liquidglass] .title-row h1 i,
-:root[data-theme=liquidglass] .board-title i{width:5px;border-radius:3px;transform:none;background:#d26a35}
+:root[data-theme=liquidglass] .board-title i{width:5px;border-radius:3px;transform:none;background:#e65b10}
 :root[data-theme=liquidglass] .board-filters button,
 :root[data-theme=liquidglass] .board-sku-btn,
 :root[data-theme=liquidglass] .board-expand-btn,
@@ -139,8 +139,8 @@
 :root[data-theme=liquidglass] .mobile-filter,
 :root[data-theme=liquidglass] .hp-btn{border-radius:8px;background:var(--glass-surface);border-color:var(--line);color:var(--text)}
 :root[data-theme=liquidglass] .board-filters button.is-active,
-:root[data-theme=liquidglass] .hp-btn.hp-num.is-current{background:var(--glass-orange);color:#54250e;border-color:#e9b18e}
-:root[data-theme=liquidglass] .board-card.is-pinned{border-color:#e5b28e}
+:root[data-theme=liquidglass] .hp-btn.hp-num.is-current{background:var(--glass-orange);color:#ffffff;border-color:#e65b10;font-weight:700}
+:root[data-theme=liquidglass] .board-card.is-pinned{border-color:#e65b1099}
 :root[data-theme=liquidglass] dialog:not(:has(.gallery.is-full)){background:#f9fbfdf5;color:var(--text);border-radius:12px;border-color:var(--line);box-shadow:var(--glass-float)}
 :root[data-theme=liquidglass] .gallery-stage{border-radius:15px}
 :root[data-theme=liquidglass] .gallery-thumbs button{border-radius:10px}
@@ -171,7 +171,7 @@
 :root[data-theme=liquidglass] .wheel-number{color:#536170}
 :root[data-theme=liquidglass] .wheel-number[data-near]{color:#232b35}
 :root[data-theme=liquidglass] .wheel-number[data-current],
-:root[data-theme=liquidglass] .wheel-number[data-current][data-near]{color:#bd481a}
+:root[data-theme=liquidglass] .wheel-number[data-current][data-near]{color:#e65b10}
 :root[data-theme=liquidglass] .wheel-count{color:var(--accent)}
 /* Keep page changes cheap, as in Obsidian. */
 :root[data-theme=liquidglass] .catalog-motion{animation:none}
