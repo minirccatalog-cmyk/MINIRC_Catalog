@@ -1038,6 +1038,33 @@ label {
   color: #7f1d1d;
 }
 
+@keyframes adm-wipe-from-right {
+  from { clip-path: inset(0 0 0 100%); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes adm-wipe-from-left {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+:root[data-theme-dir='to-dark']::view-transition-new(root) {
+  animation: adm-wipe-from-right 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+:root[data-theme-dir='to-light']::view-transition-new(root) {
+  animation: adm-wipe-from-left 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme-dir]::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+
 .adm-empty {
   padding: 36px 18px;
   text-align: center;

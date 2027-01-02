@@ -47,6 +47,7 @@
   import ContactLinks from './ContactLinks.svelte';
   import HeroArtwork from './HeroArtwork.svelte';
   import LineIcon from './LineIcon.svelte';
+  import { switchThemeWithTransition } from './themeTransition';
   import { createShopHistory } from './shopHistory.svelte';
   import { readShopSession, writeShopSession, DEFAULT_FILTERS, type ShopSession } from './shopSession';
   import { getCachedCatalogSnapshot, loadCatalogSnapshot, snapshotPage } from './catalogSnapshot';
@@ -1432,7 +1433,14 @@
                 {/each}
               </div>
             </div>
-            <button type="button" onclick={() => (theme = nextTheme(theme))} aria-label={w.theme}>
+            <button
+              type="button"
+              onclick={() => {
+                const next = nextTheme(theme);
+                switchThemeWithTransition(next, () => (theme = next));
+              }}
+              aria-label={w.theme}
+            >
               {#if theme === 'liquidglass'}<Moon size={19} />{:else}<Sun size={19} />{/if}
               <span>{lang === 'th' ? 'ธีม' : 'Theme'}</span>
               <strong>

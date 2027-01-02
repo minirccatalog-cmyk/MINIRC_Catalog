@@ -401,6 +401,16 @@ dialog:has(.gallery.is-full){width:100vw;max-width:100vw;height:100dvh;max-heigh
 }
 
 /* Update Board video & post embeds (YouTube, Facebook, TikTok, generic links) */
+@keyframes theme-wipe-from-right{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0)}}
+@keyframes theme-wipe-from-left{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
+:root[data-theme-dir=to-dark]::view-transition-new(root){animation:theme-wipe-from-right .42s cubic-bezier(.22,1,.36,1) both}
+:root[data-theme-dir=to-light]::view-transition-new(root){animation:theme-wipe-from-left .42s cubic-bezier(.22,1,.36,1) both}
+@media(prefers-reduced-motion:reduce){
+  :root[data-theme-dir]::view-transition-new(root){animation:none!important}
+}
 .board-media-embed-wrap{display:grid;background:#111417}
 .board-media-embed{position:relative;width:100%;background:#0e1114;overflow:hidden}
 .board-media-embed.is-youtube,.board-media-embed.is-tiktok{aspect-ratio:4/5;width:100%;margin:0}

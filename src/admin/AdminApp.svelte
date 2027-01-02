@@ -15,6 +15,7 @@
     ShieldCheck,
   } from '@lucide/svelte';
   import { loadGoogleScript, type AdminView } from './api';
+  import { switchThemeWithTransition } from '../themeTransition';
   import ProductsView from './ProductsView.svelte';
   import TaxonomyView from './TaxonomyView.svelte';
   import BoardView from './BoardView.svelte';
@@ -212,7 +213,10 @@
       <button
         type="button"
         class="adm-theme-btn"
-        onclick={() => (theme = theme === 'liquidglass' ? 'obsidian' : 'liquidglass')}
+        onclick={() => {
+          const next = theme === 'liquidglass' ? 'obsidian' : 'liquidglass';
+          switchThemeWithTransition(next, () => (theme = next));
+        }}
         aria-label={theme === 'liquidglass' ? 'สลับเป็นโหมดมืด' : 'สลับเป็นโหมดสว่าง'}
         title={theme === 'liquidglass' ? 'สลับเป็นโหมดมืด' : 'สลับเป็นโหมดสว่าง'}
       >
