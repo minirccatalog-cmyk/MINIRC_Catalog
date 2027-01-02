@@ -38,8 +38,6 @@
   import ProductVideoBadge from './ProductVideoBadge.svelte';
   import Board from './Board.svelte';
   import PinnedAnnouncement from './PinnedAnnouncement.svelte';
-  import SeasonalNotice from './SeasonalNotice.svelte';
-  import { resolveSeasonalBanner } from './seasonal';
   import ShareCard from './ShareCard.svelte';
   import Pagination from './Pagination.svelte';
   import AppSelect from './AppSelect.svelte';
@@ -451,7 +449,6 @@
         (!p.expiresAt || Date.parse(p.expiresAt) > Date.now())
     )
   );
-  const seasonal = $derived(resolveSeasonalBanner(pinnedPosts, lang));
   const any = $derived(Boolean(q || category || brand || stock || hasVideo || max || spec));
   const chips = $derived.by(() => {
     const out: [string, () => void][] = [];
@@ -1227,29 +1224,6 @@
 </script>
 
 <div class="app">
-  {#if seasonal?.preset && seasonal.preset.particles > 0}
-    <div class={'seasonal-fx-layer is-' + seasonal.preset.id} aria-hidden="true">
-      {#each Array.from({ length: seasonal.preset.particles }, (_, i) => i) as i (i)}
-        <span
-          class="seasonal-particle"
-          style={`--x:${((i * 37 + 5) % 94) + 3}%;--s:${10 + (i % 4) * 3}px;--d:${6.5 + (i % 5) * 1.3}s;--delay:-${(i * 0.7).toFixed(2)}s;--drift:${(i % 2 === 0 ? 1 : -1) * (18 + (i % 3) * 14)}px`}
-        ></span>
-      {/each}
-    </div>
-  {/if}
-  {#if seasonal}
-    <SeasonalNotice
-      preset={seasonal.preset}
-      text={seasonal.text}
-      post={seasonal.post}
-      {lang}
-      isPreview={seasonal.isPreview}
-      onOpenPost={(p) => {
-        nav.setView('home');
-        nav.setActivePost(p);
-      }}
-    />
-  {/if}
   <header
     class={'topbar is-slim' +
       (scrolled ? ' is-scrolled' : '') +
