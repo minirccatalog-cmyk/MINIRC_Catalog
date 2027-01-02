@@ -1474,7 +1474,7 @@
           {#each Array.from({ length: seasonal.preset.particles }, (_, i) => i) as i (i)}
             <span
               class="seasonal-particle"
-              style={`--x:${((i * 83 + 7) % 94) + 3}%;--s:${5 + (i % 4)}px;--d:${6 + (i % 5) * 1.1}s;--delay:-${(i * 0.85).toFixed(2)}s;--drift:${(i % 2 === 0 ? 1 : -1) * (12 + (i % 3) * 10)}px`}
+              style={`--x:${((i * 37 + 5) % 94) + 3}%;--s:${9 + (i % 4) * 3}px;--d:${4.2 + (i % 5) * 0.9}s;--delay:-${(i * 0.55).toFixed(2)}s;--drift:${(i % 2 === 0 ? 1 : -1) * (16 + (i % 3) * 14)}px`}
             ></span>
           {/each}
         </div>

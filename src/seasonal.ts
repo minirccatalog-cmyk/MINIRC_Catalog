@@ -20,7 +20,7 @@ export const SEASONAL_PRESETS: SeasonalPreset[] = [
       th: 'สวัสดีปีใหม่! ขอบคุณลูกค้าทุกท่านที่สนับสนุน MINI RC',
       en: 'Happy New Year! Thank you for supporting MINI RC',
     },
-    particles: 12,
+    particles: 26,
     emoji: '✨',
   },
   {
@@ -31,7 +31,7 @@ export const SEASONAL_PRESETS: SeasonalPreset[] = [
       th: 'สุขสันต์วันสงกรานต์! ชุ่มฉ่ำปลอดภัยทุกการเดินทาง',
       en: 'Happy Songkran! Stay safe and have a wonderful holiday',
     },
-    particles: 10,
+    particles: 24,
     emoji: '💧',
   },
   {
@@ -42,7 +42,7 @@ export const SEASONAL_PRESETS: SeasonalPreset[] = [
       th: 'โปรโมชั่นพิเศษ! กดดูรายละเอียดสินค้าและราคาพิเศษได้เลย',
       en: 'Special promotion! Tap to view featured deals',
     },
-    particles: 0,
+    particles: 14,
     emoji: '🔥',
   },
   {

@@ -92,52 +92,113 @@
   background: rgba(255, 255, 255, 0.28);
 }
 
-/* Lightweight ambient particles inside Hero Banner only */
+/* Lightweight but clearly visible ambient effects inside Hero Banner */
 .seasonal-fx-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
-  z-index: 2;
+  z-index: 4;
+}
+.seasonal-fx-layer.is-newyear {
+  background: radial-gradient(circle at 18% 12%, rgba(251, 191, 36, 0.22), transparent 40%),
+    radial-gradient(circle at 82% 18%, rgba(239, 68, 68, 0.18), transparent 42%);
+  box-shadow: inset 0 4px 0 0 rgba(251, 191, 36, 0.75);
+}
+.seasonal-fx-layer.is-songkran {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.18) 0%, transparent 45%, rgba(6, 182, 212, 0.22) 100%);
+  box-shadow: inset 0 4px 0 0 rgba(56, 189, 248, 0.8);
+}
+.seasonal-fx-layer.is-sale {
+  background: linear-gradient(90deg, rgba(234, 88, 12, 0.18), transparent 35%, transparent 65%, rgba(225, 29, 72, 0.18));
+  box-shadow: inset 0 -4px 0 0 rgba(249, 115, 22, 0.85);
 }
 .seasonal-particle {
   position: absolute;
-  top: -12px;
+  top: -24px;
   left: var(--x, 50%);
-  width: var(--s, 6px);
-  height: var(--s, 6px);
+  width: var(--s, 12px);
+  height: var(--s, 12px);
   border-radius: 999px;
   opacity: 0;
-  animation: seasonal-fall var(--d, 7s) linear var(--delay, 0s) infinite;
+  animation: seasonal-fall var(--d, 5.5s) linear var(--delay, 0s) infinite;
+  will-change: transform, opacity;
 }
 .seasonal-fx-layer.is-newyear .seasonal-particle {
-  background: radial-gradient(circle, #fef3c7 0%, #fbbf24 65%, transparent 100%);
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.65);
+  background: radial-gradient(circle, #ffffff 0%, #fde68a 40%, #f59e0b 85%, transparent 100%);
+  box-shadow: 0 0 12px 2px rgba(251, 191, 36, 0.9), 0 0 4px rgba(255, 255, 255, 0.95);
+}
+.seasonal-fx-layer.is-newyear .seasonal-particle:nth-child(3n) {
+  background: radial-gradient(circle, #ffffff 0%, #fca5a5 45%, #ef4444 85%, transparent 100%);
+  box-shadow: 0 0 12px 2px rgba(239, 68, 68, 0.85);
+}
+.seasonal-fx-layer.is-newyear .seasonal-particle:nth-child(4n) {
+  background: radial-gradient(circle, #ffffff 0%, #f1f5f9 75%, transparent 100%);
+  box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.9);
 }
 .seasonal-fx-layer.is-songkran .seasonal-particle {
   border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-  background: rgba(125, 211, 252, 0.85);
-  box-shadow: 0 0 6px rgba(56, 189, 248, 0.55);
+  background: linear-gradient(135deg, #ffffff 0%, #bae6fd 35%, #0284c7 100%);
+  box-shadow: 0 0 10px 2px rgba(56, 189, 248, 0.85);
+  animation-name: seasonal-drop;
+}
+.seasonal-fx-layer.is-sale .seasonal-particle {
+  top: auto;
+  bottom: -18px;
+  background: radial-gradient(circle, #fef08a 0%, #fb923c 55%, #e11d48 100%);
+  box-shadow: 0 0 12px 2px rgba(249, 115, 22, 0.9);
+  animation-name: seasonal-rise;
 }
 @keyframes seasonal-fall {
   0% {
-    transform: translate3d(0, 0, 0) scale(0.9);
+    transform: translate3d(0, 0, 0) scale(0.85);
     opacity: 0;
   }
-  12% {
-    opacity: 0.82;
+  8% {
+    opacity: 1;
   }
-  88% {
-    opacity: 0.72;
+  85% {
+    opacity: 0.95;
   }
   100% {
-    transform: translate3d(var(--drift, 20px), 320px, 0) scale(1.05);
+    transform: translate3d(var(--drift, 28px), 560px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+@keyframes seasonal-drop {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-45deg) scale(0.9);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(var(--drift, 14px), 560px, 0) rotate(-45deg) scale(1.05);
+    opacity: 0;
+  }
+}
+@keyframes seasonal-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(var(--drift, 20px), -420px, 0) scale(1.15);
     opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .seasonal-fx-layer {
+  .seasonal-fx-layer .seasonal-particle {
     display: none;
   }
 }
