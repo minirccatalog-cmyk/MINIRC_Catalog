@@ -2,7 +2,7 @@
 
 Current implementation: `src/ShopResources.svelte`, `src/ShopMap.svelte`, `src/shopMapLocation.ts`, `src/shopRoute.ts`, `src/shop-map.css`, `api/shop-route.js`.
 
-MapLibre GL and its worker are loaded on demand on the shop location page; theme follows Liquid Glass/Obsidian. Basemap provider is OpenFreeMap; map attribution is displayed. The location and contact details are managed through shop info. Valid map coordinates are selected by the resolver; if an interactive map is unavailable, the UI offers Google Maps fallback.
+MapLibre GL and its worker are loaded on demand on the shop location page; theme follows Liquid Glass/Obsidian. Basemap provider is CARTO (`basemaps.cartocdn.com` positron/dark-matter GL styles); map attribution is displayed. The location and contact details are managed through shop info. Valid map coordinates are selected by the resolver; if an interactive map is unavailable, the UI offers Google Maps fallback.
 
 Location access is user initiated. Road routing uses the Vercel function and Geoapify when available. The route is an estimated road-network route, not live traffic. If unavailable, distinguish straight-line distance from driving distance and retain the Google Maps directions link. Location and route display are conditional on browser permission, mapping service availability and compatible hardware.
 

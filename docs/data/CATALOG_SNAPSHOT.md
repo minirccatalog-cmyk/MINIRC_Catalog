@@ -16,6 +16,6 @@ The Vercel static JSON redundancy is refreshed by `scripts/refresh-catalog-snaps
 
 ## Local observation (2027-01-02)
 
-Tracked static snapshot: revision 110, 2,006 products, 28 categories, 20 brands; 2,291,081 bytes raw / 284,085 bytes gzip (Python gzip level 6). These are measured at the audit, not a permanent count or live network transfer measurement.
+Tracked static snapshot: revision 111, 2,006 products, 28 categories, 20 brands; 2,291,081 bytes raw / 284,085 bytes gzip (Python gzip level 6; `verifiedAt: 2027-01-02T08:47:37.575Z`). These are measured at the audit, not a permanent count or live network transfer measurement.
 
 See [testing](../quality/TESTING.md) for validated local scenarios.
