@@ -170,7 +170,7 @@
       </button>
     </div>
     {#each info.downloads as d, i (i)}
-      <div class="adm-card" style="background:#14181c;padding:12px">
+      <div class="adm-card" style="background:var(--panel-alt);padding:12px">
         <div class="adm-form-grid">
           <label>ชื่อไฟล์/โปรแกรม <input bind:value={d.name} /></label>
           <label>ผู้ผลิต <input bind:value={d.provider} /></label>

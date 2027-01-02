@@ -151,7 +151,7 @@
     <div style="display:flex;align-items:center;gap:10px">
       <Clock size={18} style="color:var(--warn);flex:none" />
       <div>
-        <strong style="color:#ffe09c">มีการแก้ไขที่รอสำรองไป Google Sheet</strong>
+        <strong style="color:var(--warn)">มีการแก้ไขที่รอสำรองไป Google Sheet</strong>
         <div class="subtle">
           ระบบจะสำรองให้อัตโนมัติในอีก <strong style="color:var(--text)">{nextSyncText || '—'}</strong> นาที หรือกดสำรองทันทีด้านล่างได้เลย
         </div>
@@ -214,7 +214,7 @@
 
   <div class="adm-card">
     <div style="display:flex;align-items:center;gap:8px">
-      <Image size={18} style="color:#5cd085" />
+      <Image size={18} style="color:var(--ok)" />
       <strong>พื้นที่เก็บรูปภาพ (ImageKit)</strong>
       <span class={'adm-badge ' + (ik ? 'ok' : ikError ? 'err' : '')} style="margin-left:auto">
         {ikTotalFiles != null ? `${ikTotalFiles.toLocaleString()} รูป` : ikError ? 'เชื่อมต่อไม่ได้' : '—'}

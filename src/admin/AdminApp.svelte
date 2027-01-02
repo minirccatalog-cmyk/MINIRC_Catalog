@@ -10,6 +10,8 @@
     ExternalLink,
     LogOut,
     X,
+    Sun,
+    Moon,
   } from '@lucide/svelte';
   import { loadGoogleScript, type AdminView } from './api';
   import ProductsView from './ProductsView.svelte';
@@ -27,6 +29,25 @@
   let navOpen = $state(false);
   let toast = $state<{ msg: string; isErr: boolean } | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  type AdminTheme = 'liquidglass' | 'obsidian';
+  const savedTheme = (() => {
+    try {
+      return localStorage.getItem('minirc-theme');
+    } catch {
+      return null;
+    }
+  })();
+  let theme = $state<AdminTheme>(
+    savedTheme === 'liquidglass' ? 'liquidglass' : 'obsidian'
+  );
+
+  $effect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('minirc-theme', theme);
+    } catch {}
+  });
 
   let categories = $state<any[]>([]);
   let brands = $state<any[]>([]);
@@ -188,6 +209,21 @@
     <div class="adm-header-right">
       <button
         type="button"
+        class="adm-theme-btn"
+        onclick={() => (theme = theme === 'liquidglass' ? 'obsidian' : 'liquidglass')}
+        aria-label={theme === 'liquidglass' ? 'สลับเป็นโหมดมืด' : 'สลับเป็นโหมดสว่าง'}
+        title={theme === 'liquidglass' ? 'สลับเป็นโหมดมืด' : 'สลับเป็นโหมดสว่าง'}
+      >
+        {#if theme === 'liquidglass'}
+          <Moon size={16} />
+          <span class="adm-theme-label">มืด</span>
+        {:else}
+          <Sun size={16} />
+          <span class="adm-theme-label">สว่าง</span>
+        {/if}
+      </button>
+      <button
+        type="button"
         class="adm-status-pill"
         onclick={() => go('sync')}
         title="คลิกเพื่อดูรายละเอียดและกดสำรองข้อมูลทันที"
@@ -279,9 +315,8 @@
         </a>
         <button
           type="button"
-          class="adm-nav-item"
+          class="adm-nav-item adm-logout-btn"
           onclick={logout}
-          style="color:#f0a3a3"
         >
           <LogOut size={16} />
           <span>ออกจากระบบ</span>

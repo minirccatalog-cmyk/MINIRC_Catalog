@@ -368,10 +368,10 @@
     </div>
 
     <div class="adm-drawer-body">
-      <div class="adm-card" style="background:#14181c">
+      <div class="adm-card" style="background:var(--panel-alt)">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <strong>รูปภาพสินค้า (WebP → ImageKit)</strong>
-          <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--border);border-radius:8px;background:#232a30;color:var(--text)">
+          <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--border);border-radius:8px;background:var(--panel-alt);color:var(--text)">
             <Upload size={14} /> {uploadProgress > 0 ? `กำลังอัปโหลด ${uploadProgress}%` : 'เพิ่มรูปภาพ'}
             <input type="file" accept="image/*" multiple hidden onchange={uploadImages} disabled={drawerBusy || !editing.Product_ID} />
           </label>
@@ -441,7 +441,7 @@
         <label class="adm-full">Description (EN) <textarea bind:value={editing.Description_EN}></textarea></label>
       </div>
 
-      <div class="adm-card" style="background:#14181c">
+      <div class="adm-card" style="background:var(--panel-alt)">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
           <strong>ข้อมูลทางเทคนิค / ตัวเลือกขนาด–ราคา</strong>
           <button

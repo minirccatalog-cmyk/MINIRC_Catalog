@@ -818,6 +818,226 @@ label {
   color: #ffe8e8;
 }
 
+.adm-logout-btn {
+  color: #f0a3a3;
+}
+
+.adm-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .adm-theme-label {
+    display: none;
+  }
+  .adm-theme-btn {
+    padding: 6px 9px;
+  }
+}
+
+/* Light mode (matches storefront Liquid Glass theme) */
+:root[data-theme='liquidglass'] {
+  color-scheme: light;
+  color: #192126;
+  background: #edf0f2;
+  --bg: #edf0f2;
+  --sidebar: #f8f9fb;
+  --panel: #ffffff;
+  --panel-alt: #f4f6f9;
+  --border: #d8dfe6;
+  --border-hi: #b5c0cc;
+  --accent: #e65b10;
+  --accent-hi: #cf4e0a;
+  --accent-soft: rgba(230, 91, 16, 0.12);
+  --text: #192126;
+  --muted: #56616f;
+  --ink: #ffffff;
+  --ok: #15803d;
+  --ok-soft: rgba(21, 128, 61, 0.12);
+  --warn: #b45309;
+  --warn-soft: rgba(180, 83, 9, 0.12);
+  --err: #b91c1c;
+  --err-soft: rgba(185, 28, 28, 0.11);
+}
+
+:root[data-theme='liquidglass'] button {
+  background: #ffffff;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+:root[data-theme='liquidglass'] button:hover:not(:disabled) {
+  background: #f3f6f9;
+  border-color: var(--border-hi);
+}
+
+:root[data-theme='liquidglass'] button.primary {
+  background: var(--accent);
+  color: #ffffff;
+  border: 0;
+}
+
+:root[data-theme='liquidglass'] button.primary:hover:not(:disabled) {
+  background: var(--accent-hi);
+}
+
+:root[data-theme='liquidglass'] button.quiet {
+  background: transparent;
+  border-color: transparent;
+}
+
+:root[data-theme='liquidglass'] button.danger {
+  color: #b91c1c;
+  border-color: #f1b7b7;
+  background: #fef2f2;
+}
+
+:root[data-theme='liquidglass'] button.danger:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #e48c8c;
+}
+
+:root[data-theme='liquidglass'] input,
+:root[data-theme='liquidglass'] textarea,
+:root[data-theme='liquidglass'] select {
+  background: #ffffff;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+:root[data-theme='liquidglass'] label {
+  color: #36414d;
+}
+
+:root[data-theme='liquidglass'] .adm-header {
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--text);
+}
+
+:root[data-theme='liquidglass'] .adm-header-badge {
+  color: #9a3406;
+  background: rgba(230, 91, 16, 0.1);
+  border-color: rgba(230, 91, 16, 0.28);
+}
+
+:root[data-theme='liquidglass'] .adm-status-pill {
+  background: #f3f6f9;
+  color: var(--text);
+}
+
+:root[data-theme='liquidglass'] .adm-nav-group-label {
+  color: #64707d;
+}
+
+:root[data-theme='liquidglass'] .adm-nav-item {
+  color: #2f3a45;
+  background: transparent;
+  border-color: transparent;
+}
+
+:root[data-theme='liquidglass'] .adm-nav-item:hover:not(:disabled) {
+  background: #edf1f5;
+  color: #111820;
+}
+
+:root[data-theme='liquidglass'] .adm-nav-item.is-active {
+  background: #e65b10;
+  color: #ffffff;
+  border-color: #e65b10;
+}
+
+:root[data-theme='liquidglass'] .adm-nav-badge {
+  background: #e6ecf2;
+  color: #414e5b;
+}
+
+:root[data-theme='liquidglass'] .adm-nav-item.is-active .adm-nav-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+:root[data-theme='liquidglass'] .adm-sidebar-link {
+  color: #3a4652;
+}
+
+:root[data-theme='liquidglass'] .adm-sidebar-link:hover {
+  background: #edf1f5;
+  color: #111820;
+}
+
+:root[data-theme='liquidglass'] .adm-logout-btn {
+  color: #b91c1c;
+}
+
+:root[data-theme='liquidglass'] .adm-chip,
+:root[data-theme='liquidglass'] .adm-pill {
+  background: #f0f3f7;
+  color: #36414d;
+  border-color: var(--border);
+}
+
+:root[data-theme='liquidglass'] .adm-pill.ok {
+  color: #166534;
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+:root[data-theme='liquidglass'] .adm-pill.err {
+  color: #991b1b;
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+:root[data-theme='liquidglass'] .adm-pill.warn {
+  color: #92400e;
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+:root[data-theme='liquidglass'] .adm-card,
+:root[data-theme='liquidglass'] .adm-prod-card,
+:root[data-theme='liquidglass'] .adm-modal,
+:root[data-theme='liquidglass'] .adm-dropzone,
+:root[data-theme='liquidglass'] .adm-login-card {
+  background: #ffffff;
+  border-color: var(--border);
+}
+
+:root[data-theme='liquidglass'] .adm-media-item {
+  background: #f4f6f9;
+  border-color: var(--border);
+}
+
+:root[data-theme='liquidglass'] .adm-source-btn {
+  background: #f8fafc;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+:root[data-theme='liquidglass'] .adm-source-btn.is-active {
+  background: rgba(230, 91, 16, 0.08);
+  border-color: #e65b10;
+}
+
+:root[data-theme='liquidglass'] .adm-toast {
+  background: #ecfdf5;
+  border-color: #86efac;
+  color: #14532d;
+}
+
+:root[data-theme='liquidglass'] .adm-toast.err {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #7f1d1d;
+}
+
 .adm-empty {
   padding: 36px 18px;
   text-align: center;

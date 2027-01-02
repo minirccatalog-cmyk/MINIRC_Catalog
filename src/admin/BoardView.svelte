@@ -205,7 +205,7 @@
   <div style="display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap">
     <strong style="display:inline-flex;align-items:center;gap:7px"><Image size={16} /> แบนเนอร์หน้าแรก</strong>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--border);border-radius:9px;background:#232a30;font-weight:600;color:var(--text)">
+      <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--border);border-radius:9px;background:var(--panel-alt);font-weight:600;color:var(--text)">
         <Upload size={14} /> อัปโหลดรูปแบนเนอร์
         <input type="file" accept="image/*" hidden onchange={uploadHero} disabled={busy} />
       </label>
@@ -304,7 +304,7 @@
         </label>
       </div>
 
-      <div class="adm-card" style="background:#14181c">
+      <div class="adm-card" style="background:var(--panel-alt)">
         <strong>รูปภาพประกอบ (บีบเป็น WebP อัตโนมัติ)</strong>
         {#if pendingImagePreview || editing.imageUrl}
           <img
@@ -313,7 +313,7 @@
             style="max-height:180px;object-fit:contain;border-radius:8px;background:#edf0f2"
           />
         {/if}
-        <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;width:fit-content;padding:8px 12px;border:1px solid var(--border);border-radius:9px;background:#232a30">
+        <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;width:fit-content;padding:8px 12px;border:1px solid var(--border);border-radius:9px;background:var(--panel-alt);color:var(--text)">
           <Upload size={14} /> เลือกรูปภาพ
           <input type="file" accept="image/*" hidden onchange={pickPostImage} />
         </label>
